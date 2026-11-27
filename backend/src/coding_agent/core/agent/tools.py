@@ -21,7 +21,7 @@ def create_sandbox(runtime: ToolRuntime[AgentContext]) -> str:
 def run_github_command(
     runtime: ToolRuntime[AgentContext], command: str, require_creds: bool = False
 ) -> str:
-    """Run a git command in the sandbox. If this command require GitHub credentials, e.g. `git clone https://github.com/owner/repo.git .`, set require_creds to True"""
+    """Run a git command in the sandbox. If this command requires credentials for the git host (e.g. clone, fetch, push), set require_creds to True"""
     args = shlex.split(command)
 
     if require_creds and args and args[0] == "git":
@@ -41,7 +41,7 @@ def call_github_api(
     url: str,
     payload: dict | None = None,
 ) -> dict:
-    """Call the GitHub REST API (https://api.github.com/...) and return the JSON response."""
+    """Call the git host's REST API (base URL given in the instructions) and return the JSON response."""
     return runtime.context.git_helper.request(
         runtime.context.repo, method, url, payload
     )

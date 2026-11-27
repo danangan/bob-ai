@@ -12,6 +12,20 @@ podman compose -f docker-compose.yaml exec -u git gitea \
 
 UI at http://localhost:3001 (override with `GITEA_HTTP_PORT`), SSH on `GITEA_SSH_PORT` (default 2222). Registration is disabled; create users with `gitea admin user create`. See [Gitea config docs](https://docs.gitea.com/administration/config-cheat-sheet) for `GITEA__section__KEY` env vars.
 
+## Evals
+
+End-to-end [DeepEval](https://deepeval.com/docs/getting-started) suite in [src/coding_agent/tests/evals](src/coding_agent/tests/evals). Each golden in `.dataset.json` is a task on a fresh copy of a fixture repo ([evals/repo_fixtures](src/coding_agent/tests/evals/repo_fixtures)) pushed to a Gitea testcontainer; the agent runs in a real Lima sandbox and is scored on task completion, step efficiency, correctness of the PR diff, and whether the repo's tests pass on the PR branch. Requires Podman/Docker, Lima, and `src/coding_agent/.env`.
+
+```sh
+# at most 2 in parallel on 18 GB RAM (one 4 GB VM each)
+uv run deepeval test run src/coding_agent/tests/evals/test_coding_agent.py -n 2 --identifier <purpose>
+
+# regenerate goldens from the fixture repos
+uv run python src/coding_agent/tests/evals/generate_dataset.py
+```
+
+The judge is `claude-sonnet-5-5` with `LLM_API_KEY`; override with `EVAL_JUDGE_MODEL`. Plain `pytest` skips evals.
+
 ## Implementation Phase
 
 ### Phase 1

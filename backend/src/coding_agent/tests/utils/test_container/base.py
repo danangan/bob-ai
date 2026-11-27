@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 from abc import ABC, abstractmethod
 from functools import cache
@@ -9,30 +10,36 @@ from testcontainers.core.container import DockerContainer
 
 @cache
 def _setup_container_runtime() -> None:
-    """Points Testcontainers at Podman's socket when there's no Docker."""
-    if os.environ.get("DOCKER_HOST") or os.path.exists("/var/run/docker.sock"):
-        return
-    try:
-        socket = subprocess.run(
-            [
-                "podman",
-                "machine",
-                "inspect",
-                "--format",
-                "{{.ConnectionInfo.PodmanSocket.Path}}",
-            ],
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError) as e:
+    # Check in cascading order, first check if docker is and running
+    if shutil.which("docker"):
+        socket = "/var/run/docker.sock"
+    elif shutil.which("podman"):
+        try:
+            socket = subprocess.run(
+                [
+                    "podman",
+                    "machine",
+                    "inspect",
+                    "--format",
+                    "{{.ConnectionInfo.PodmanSocket.Path}}",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+        except (OSError, subprocess.CalledProcessError) as e:
+            raise RuntimeError(
+                "Failed to setup container runtime, make sure your container runtime is running"
+            ) from e
+    else:
         raise RuntimeError(
-            "Failed to setup container runtime, make sure your container runtime is running"
-        ) from e
-    if not socket:
-        return
+            "No running container runtime detected. Please run your container runtime."
+        )
+
     os.environ["DOCKER_HOST"] = f"unix://{socket}"
+
     # Ryuk doesn't work with Podman: stop() must be called to remove the container.
+    # To be safe, we just disable for both docker and podman and make sure to call stop
     os.environ.setdefault("TESTCONTAINERS_RYUK_DISABLED", "true")
 
 
@@ -41,7 +48,7 @@ class BaseTestContainer[Config](ABC):
 
     def __init__(self, config: Config):
         self.config = config
-        self._started: DockerContainer | None = None
+        self._container: DockerContainer | None = None
 
     @abstractmethod
     def _create(self) -> DockerContainer:
@@ -51,20 +58,20 @@ class BaseTestContainer[Config](ABC):
         """Runs once after the container is ready."""
 
     def start(self) -> Self:
-        if self._started is None:
+        if self._container is None:
             _setup_container_runtime()
-            container = self._create().start()
+            container: DockerContainer = self._create()
             try:
-                self._started = container
+                self._container = container
                 self._on_started()
             except BaseException:
-                self._started = None
+                self._container = None
                 container.stop()
                 raise
         return self
 
     def stop(self) -> None:
-        started, self._started = self._started, None
+        started, self._container = self._container, None
         if started is not None:
             started.stop()
 
@@ -76,9 +83,9 @@ class BaseTestContainer[Config](ABC):
 
     @property
     def container(self) -> DockerContainer:
-        if self._started is None:
+        if self._container is None:
             raise RuntimeError("Testcontainer is not ready, call start() first")
-        return self._started
+        return self._container
 
     def get_host(self) -> str:
         return self.container.get_container_host_ip()

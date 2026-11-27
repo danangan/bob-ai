@@ -7,6 +7,7 @@ from testcontainers.core.wait_strategies import HttpWaitStrategy
 
 from .base import BaseTestContainer
 
+
 @dataclass(frozen=True)
 class GiteaUser:
     username: str

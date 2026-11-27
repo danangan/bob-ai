@@ -21,7 +21,9 @@ async def run_worker(queue_name: str, db_url: str, agent: Agent, task_store: Tas
         task = TaskRequest.model_validate(job.data["task"])
         task_store.update_task(task_id, TaskStatus.RUNNING)
         try:
-            result = agent.start_task(task_id, task.instruction, task.repo, task.base_branch)
+            result = agent.start_task(
+                task_id, task.instruction, task.repo, task.base_branch
+            )
         except Exception as e:
             task_store.update_task(task_id, TaskStatus.FAILED, str(e))
             raise

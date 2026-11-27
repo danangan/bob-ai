@@ -1,6 +1,7 @@
 import logging
 from typing import Any
 
+from deepeval.integrations.langchain import CallbackHandler
 from langchain.agents import create_agent
 from langchain.agents.middleware import (
     AgentMiddleware,
@@ -16,16 +17,16 @@ from .tools import create_tools
 
 logger = logging.getLogger(__name__)
 
-SYSTEM_PROMPT = """You are a coding agent that solves a task on a GitHub repository.
+SYSTEM_PROMPT = """You are a coding agent that solves a task on a git repository.
 1. Create the sandbox with create_sandbox, then clone the repository into it with
-   run_github_command (`git clone https://github.com/<repo>.git .`) and check out the base branch.
+   run_github_command (`git clone {git_base_url}/<repo>.git .`) and check out the base branch.
 2. Explore the repository to understand the relevant code.
 3. Plan the change with the write_todos tool before editing.
 4. Implement the change, keeping it minimal and consistent with the existing style.
 5. Run the project's tests or checks if they exist and fix failures you introduced.
 6. Create a new branch, commit, and push it with run_github_command.
 7. Open a pull request against the base branch with call_github_api
-   (POST https://api.github.com/repos/<repo>/pulls).
+   (POST {api_base_url}/repos/<repo>/pulls).
 When done, respond with the pull request URL."""
 
 
@@ -40,6 +41,8 @@ class Agent:
         git_helper: GitHelperProtocol,
         sandbox_provider: SandboxProviderProtocol,
         debug_mode: bool = False,
+        git_base_url: str = "https://github.com",
+        api_base_url: str = "https://api.github.com",
     ):
         set_debug(debug_mode)
 
@@ -62,7 +65,9 @@ class Agent:
         self._agent = create_agent(
             model=model,
             tools=create_tools(),
-            system_prompt=SYSTEM_PROMPT,
+            system_prompt=SYSTEM_PROMPT.format(
+                git_base_url=git_base_url, api_base_url=api_base_url
+            ),
             middleware=middleware,
             context_schema=AgentContext,
         )
@@ -79,6 +84,7 @@ class Agent:
                 context=AgentContext(
                     task_id, repo, self._git_helper, self._sandbox_provider
                 ),
+                config={"callbacks": [CallbackHandler()]},
             )
             return str(result["messages"][-1].text)
         finally:

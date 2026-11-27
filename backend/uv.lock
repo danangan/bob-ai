@@ -301,6 +301,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "bullmq" },
+    { name = "deepeval" },
     { name = "fastapi", extra = ["standard"] },
     { name = "httpx" },
     { name = "langchain", extra = ["anthropic"] },
@@ -322,6 +323,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "bullmq", specifier = ">=3.6.4" },
+    { name = "deepeval", specifier = ">=4.3.6" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.165.0" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "langchain", extras = ["anthropic"], specifier = ">=1.5.2" },
