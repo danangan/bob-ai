@@ -25,7 +25,7 @@ class LimaSandboxProvider:
         return pathlib.Path.home() / self._workspace_dir / id
 
     def _run_cmd(self, args: list[str]):
-        result = subprocess.run(args, capture_output=True, text=True)
+        result = subprocess.run(args, check=False, capture_output=True, text=True)
         if result.returncode != 0:
             raise RuntimeError(
                 f"{' '.join(args)} failed ({result.returncode}): {result.stderr.strip()}"

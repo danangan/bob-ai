@@ -17,3 +17,20 @@ Coding Agent built using Langchain and FastApi. User request a coding task on a 
   - No validation loop
   - No human loop
   - No context manipulation
+
+## Implementation Phase 2
+
+- DB persistence
+- Async worker architecture:
+  - User create tasks, api put the task into a queue
+  - Worker picks up the task and run agent to work on the task
+- UI for:
+  - Inspecting task statuses and see result
+  - Inspecting errors
+  - Inspecting sandboxes
+
+### Implementation Phase 3
+
+- Evaluator agent loop (extra evaluator)
+- Human loop
+- Building eval
