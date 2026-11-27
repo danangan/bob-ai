@@ -1,5 +1,4 @@
 import logging
-from pathlib import Path
 from typing import Any
 
 from langchain.agents import create_agent
@@ -12,8 +11,7 @@ from langchain.chat_models import init_chat_model
 from langchain.messages import HumanMessage
 from langchain_core.globals import set_debug
 
-from .context import AgentContext, SandboxProviderProtocol
-from .github import GitCredentialHelper
+from .context import AgentContext, GitHelperProtocol, SandboxProviderProtocol
 from .tools import create_tools
 
 logger = logging.getLogger(__name__)
@@ -38,11 +36,8 @@ class Agent:
         model_name: str,
         llm_api_url: str,
         llm_api_key: str,
-        gh_app_client_id: str,
-        gh_author_name: str,
-        gh_author_email: str,
-        gh_key_path: Path,
         max_model_calls: int,
+        git_helper: GitHelperProtocol,
         sandbox_provider: SandboxProviderProtocol,
         debug_mode: bool = False,
     ):
@@ -55,12 +50,7 @@ class Agent:
             api_key=llm_api_key,
         )
 
-        self.github_helper = GitCredentialHelper(
-            gh_app_client_id,
-            gh_key_path,
-            gh_author_name,
-            gh_author_email,
-        )
+        self._git_helper = git_helper
 
         self._sandbox_provider = sandbox_provider
 
@@ -87,7 +77,7 @@ class Agent:
             result = self._agent.invoke(
                 {"messages": [message]},
                 context=AgentContext(
-                    task_id, repo, self.github_helper, self._sandbox_provider
+                    task_id, repo, self._git_helper, self._sandbox_provider
                 ),
             )
             return str(result["messages"][-1].text)

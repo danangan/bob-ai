@@ -3,13 +3,14 @@ import logging
 
 import uvicorn
 
-from .libs.agent.agent import Agent
-from .libs.agent.lima import LimaSandboxProvider
-from .libs.api import create_app
-from .libs.config import Config
-from .libs.queue import Queue
-from .libs.task import TaskStore
-from .libs.worker import run_worker
+from .core.agent.agent import Agent
+from .core.api import create_app
+from .core.config import Config
+from .core.git.github import GitHubHelper
+from .core.queue import Queue
+from .core.sandbox.lima import LimaSandboxProvider
+from .core.task import TaskStore
+from .core.worker import run_worker
 
 
 def _load_config() -> Config:
@@ -23,6 +24,7 @@ def api():
     app = create_app(
         queue=Queue(config.queue_name, config.database_url),
         task_store=TaskStore(config.database_url),
+        cors_origin_regex=config.cors_origin_regex,
     )
     uvicorn.run(app, host=config.host, port=config.port)
 
@@ -34,10 +36,12 @@ def worker():
         model_name=config.llm_model,
         llm_api_url=config.llm_base_url,
         llm_api_key=config.llm_api_key.get_secret_value(),
-        gh_app_client_id=config.gh_app_client_id,
-        gh_author_name=config.gh_author_name,
-        gh_author_email=config.gh_author_email,
-        gh_key_path=config.gh_app_private_key_path,
+        git_helper=GitHubHelper(
+            config.gh_app_client_id,
+            config.gh_app_private_key_path,
+            config.gh_author_name,
+            config.gh_author_email,
+        ),
         max_model_calls=config.max_model_calls,
         sandbox_provider=LimaSandboxProvider(),
         debug_mode=config.debug,

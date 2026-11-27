@@ -8,7 +8,9 @@ import requests
 BASE_URL = "https://api.github.com"
 
 
-class GitCredentialHelper:
+class GitHubHelper:
+    """Implements GitHelperProtocol with GitHub App installation tokens."""
+
     def __init__(
         self, gh_app_client_id: str, key_path: Path, author_name: str, author_email: str
     ):
@@ -67,16 +69,18 @@ class GitCredentialHelper:
         )
         return self._requests("POST", url)["token"]
 
-    def git_args(self, repo: str) -> list[str]:
+    def auth_command(self, repo: str, args: list[str]) -> list[str]:
         token = self.get_installation_access_token(repo)
         basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
         return [
+            args[0],
             "-c",
             f"http.https://github.com/.extraheader=AUTHORIZATION: basic {basic}",
             *self._author_args,
+            *args[1:],
         ]
 
-    def api_call(self, repo: str, method: str, url: str, payload: dict | None) -> dict:
+    def request(self, repo: str, method: str, url: str, payload: dict | None) -> dict:
         resp = requests.request(
             method,
             url,

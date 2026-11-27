@@ -27,6 +27,7 @@ class Config(BaseSettings):
     # api server config
     host: str = "0.0.0.0"
     port: int = 8000
+    cors_origin_regex: str = r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
 
     # Agent config
     max_model_calls: int = 50

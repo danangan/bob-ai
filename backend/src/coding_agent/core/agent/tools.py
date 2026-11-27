@@ -25,11 +25,7 @@ def run_github_command(
     args = shlex.split(command)
 
     if require_creds and args and args[0] == "git":
-        args = [
-            "git",
-            *runtime.context.github_helper.git_args(runtime.context.repo),
-            *args[1:],
-        ]
+        args = runtime.context.git_helper.auth_command(runtime.context.repo, args)
 
     return _format(
         runtime.context.sandbox_provider.run_command(
@@ -46,7 +42,7 @@ def call_github_api(
     payload: dict | None = None,
 ) -> dict:
     """Call the GitHub REST API (https://api.github.com/...) and return the JSON response."""
-    return runtime.context.github_helper.api_call(
+    return runtime.context.git_helper.request(
         runtime.context.repo, method, url, payload
     )
 

@@ -3,6 +3,7 @@ from typing import Protocol
 
 from fastapi import FastAPI, HTTPException, Query, status
 from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.cors import CORSMiddleware
 
 from .models import TaskRequest
 from .queue import CODING_TASK_JOB
@@ -24,7 +25,11 @@ class TaskStoreProtocol(Protocol):
     def close(self) -> None: ...
 
 
-def create_app(queue: QueueProtocol, task_store: TaskStoreProtocol) -> FastAPI:
+def create_app(
+    queue: QueueProtocol,
+    task_store: TaskStoreProtocol,
+    cors_origin_regex: str | None = None,
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         yield
@@ -32,6 +37,12 @@ def create_app(queue: QueueProtocol, task_store: TaskStoreProtocol) -> FastAPI:
         task_store.close()
 
     app = FastAPI(lifespan=lifespan)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origin_regex=cors_origin_regex,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
     @app.get("/healthz")
     def healthz():

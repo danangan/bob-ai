@@ -1,34 +1,37 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import './App.css'
+import { useCallback } from 'react'
+import { listTasks } from '@/api'
+import { TaskDetail } from '@/components/TaskDetail'
+import { TaskForm } from '@/components/TaskForm'
+import { TaskList } from '@/components/TaskList'
+import { taskHref, useHashRoute } from '@/hooks/useHashRoute'
+import { usePolling } from '@/hooks/usePolling'
+
+const LIST_POLL_MS = 5000
 
 function App() {
-  const [count, setCount] = useState(0)
+  const route = useHashRoute()
+  const { data: tasks, error, refresh } = usePolling(listTasks, LIST_POLL_MS)
+
+  const onCreated = useCallback(
+    (id: string) => {
+      refresh()
+      window.location.hash = taskHref(id)
+    },
+    [refresh],
+  )
 
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
+    <div className="flex h-screen flex-col">
+      <header className="border-b px-5 py-3">
+        <h1 className="font-heading text-base font-semibold">Coding Agent</h1>
+      </header>
+      <div className="grid min-h-0 flex-1 grid-rows-[auto_1fr] md:grid-cols-[320px_1fr] md:grid-rows-1">
+        <TaskList tasks={tasks} error={error} selectedId={route.page === 'task' ? route.id : null} />
+        <main className="overflow-y-auto p-4 md:p-6">
+          {route.page === 'task' ? <TaskDetail id={route.id} /> : <TaskForm onCreated={onCreated} />}
+        </main>
       </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
+    </div>
   )
 }
 
