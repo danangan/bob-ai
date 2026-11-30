@@ -1,11 +1,19 @@
 import base64
 import time
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import jwt
 import requests
 
+from ..models import Repository
+
 BASE_URL = "https://api.github.com"
+
+
+class GitHubUnavailableError(Exception):
+    pass
 
 
 class GitHubHelper:
@@ -40,20 +48,62 @@ class GitHubHelper:
 
         return jwt.encode(payload, key=signing_key, algorithm="RS256")
 
-    def _requests(self, method, url, json_payload=None):
+    def _send(
+        self, method: str, url: str, token: str, json_payload: dict | None = None
+    ) -> requests.Response:
         resp = requests.request(
             method=method,
             url=url,
             headers={
                 "Accept": "application/vnd.github+json",
-                "Authorization": f"Bearer {self._create_jwt()}",
+                "Authorization": f"Bearer {token}",
                 "X-GitHub-Api-Version": "2026-03-10",
             },
             json=json_payload,
             timeout=30,
         )
         resp.raise_for_status()
-        return resp.json()
+        return resp
+
+    def _requests(self, method, url, json_payload=None):
+        return self._send(method, url, self._create_jwt(), json_payload).json()
+
+    def _get_pages(self, url: str, token: str) -> Iterator[Any]:
+        next_url: str | None = f"{url}?per_page=100"
+        while next_url:
+            resp = self._send("GET", next_url, token)
+            yield resp.json()
+            next_url = resp.links.get("next", {}).get("url")
+
+    def _create_installation_token(self, installation_id: int) -> str:
+        return self._requests(
+            "POST", f"{BASE_URL}/app/installations/{installation_id}/access_tokens"
+        )["token"]
+
+    def list_repositories(self) -> list[Repository]:
+        """Lists the repos the agent can push to, across all installations of the app."""
+        try:
+            repos = [
+                Repository.model_validate(repo)
+                for installations in self._get_pages(
+                    f"{BASE_URL}/app/installations", self._create_jwt()
+                )
+                for installation in installations
+                if not installation["suspended_at"]
+                for page in self._get_pages(
+                    f"{BASE_URL}/installation/repositories",
+                    self._create_installation_token(installation["id"]),
+                )
+                for repo in page["repositories"]
+                if not (repo["archived"] or repo["disabled"])
+            ]
+        except requests.RequestException as e:
+            raise GitHubUnavailableError(str(e)) from e
+        except (OSError, jwt.PyJWTError) as e:
+            raise GitHubUnavailableError(
+                "could not sign in as the GitHub App, check GH_APP_PRIVATE_KEY_PATH"
+            ) from e
+        return sorted(repos, key=lambda repo: repo.full_name.lower())
 
     # This is the token used for git cli operation
     def get_installation_access_token(self, repo: str) -> str:
@@ -64,10 +114,7 @@ class GitHubHelper:
             )
             self._installation_ids[repo] = installation["id"]
 
-        url = (
-            f"{BASE_URL}/app/installations/{self._installation_ids[repo]}/access_tokens"
-        )
-        return self._requests("POST", url)["token"]
+        return self._create_installation_token(self._installation_ids[repo])
 
     def auth_command(self, repo: str, args: list[str]) -> list[str]:
         token = self.get_installation_access_token(repo)

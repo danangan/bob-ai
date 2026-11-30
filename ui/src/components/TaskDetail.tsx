@@ -6,6 +6,7 @@ import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePolling } from '@/hooks/usePolling'
 import { cn } from '@/lib/utils'
+import { DeleteTaskButton } from './DeleteTaskButton'
 import { Linkify } from './Linkify'
 import { StatusBadge } from './StatusBadge'
 
@@ -22,7 +23,12 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 const preClass = 'bg-muted rounded-md p-3 text-sm whitespace-pre-wrap break-words'
 
-export function TaskDetail({ id }: { id: string }) {
+interface Props {
+  id: string
+  onDeleted: () => void
+}
+
+export function TaskDetail({ id, onDeleted }: Props) {
   const fetcher = useCallback(() => getTask(id), [id])
   const { data, error } = usePolling(fetcher, POLL_MS)
   const task = data?.id === id ? data : null
@@ -45,12 +51,19 @@ export function TaskDetail({ id }: { id: string }) {
         <div className="flex items-center gap-3">
           <CardTitle>{task.repo}</CardTitle>
           <StatusBadge status={task.status} />
+          <DeleteTaskButton key={task.id} task={task} onDeleted={onDeleted} />
         </div>
         <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
           <dt className="text-muted-foreground">ID</dt>
           <dd className="font-mono">{task.id}</dd>
           <dt className="text-muted-foreground">Base branch</dt>
           <dd className="font-mono">{task.base_branch}</dd>
+          {task.model && (
+            <>
+              <dt className="text-muted-foreground">Model</dt>
+              <dd className="font-mono break-all">{task.model}</dd>
+            </>
+          )}
           <dt className="text-muted-foreground">Created</dt>
           <dd>{new Date(task.created_at).toLocaleString()}</dd>
           <dt className="text-muted-foreground">Updated</dt>

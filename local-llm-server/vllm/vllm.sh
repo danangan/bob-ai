@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+DIR="$(cd "$(dirname "$0")" && pwd)"
+
 usage() {
   cat >&2 <<USAGE
 Usage: VLLM_API_KEY=<key> $0 <preset> [vllm serve options...]
@@ -32,7 +34,7 @@ case "${1:-}" in
       --reasoning-parser qwen3 --max-model-len 32768 --max-num-seqs 2 "$@"
     ;;
   inkling-2-mini | unsloth/Inkling-2-Mini-GGUF*)
-    echo "Inkling 2 Mini does not fit a 12 GB GPU in vLLM; use ./llama-cpp.sh" >&2
+    echo "Inkling 2 Mini is not set up for vLLM on a 12 GB GPU; use $(dirname "$DIR")/llama-cpp/llama-cpp.sh" >&2
     exit 1
     ;;
 esac
@@ -46,10 +48,12 @@ shift 2
 # vLLM reads the key from the environment, which keeps it out of `ps` output.
 export VLLM_API_KEY="${VLLM_API_KEY:?VLLM_API_KEY is required}"
 
-if ! command -v vllm >/dev/null; then
-  echo "vllm is required: https://docs.vllm.ai/en/latest/getting_started/installation/" >&2
+if [ ! -x "$DIR/.venv/bin/vllm" ]; then
+  echo "vllm is required: run 'uv sync' in $DIR (x86_64 Linux only)" >&2
   exit 1
 fi
+
+source "$DIR/.venv/bin/activate"
 
 # The agent needs automatic tool calling. Extra options come last so they can override defaults.
 exec vllm serve "$MODEL" \

@@ -15,3 +15,6 @@ wheels/
 
 # Auth keys
 *.pem
+
+# Evals
+.deepeval/

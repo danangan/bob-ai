@@ -24,7 +24,8 @@ export function TaskList({ tasks, error, selectedId }: Props) {
           </a>
         </Button>
       </div>
-      <ScrollArea className="max-h-[40vh] min-h-0 flex-1 md:max-h-none">
+      {/* Radix's display: table wrapper would grow with long repo names */}
+      <ScrollArea className="max-h-[40vh] min-h-0 flex-1 md:max-h-none [&>[data-slot=scroll-area-viewport]>div]:block!">
         <div className="flex flex-col gap-1 px-3 pb-3">
           {error && (
             <Alert variant="destructive">

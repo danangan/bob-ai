@@ -26,6 +26,15 @@ uv run python src/coding_agent/tests/evals/generate_dataset.py
 
 The judge is `claude-sonnet-5-5` with `LLM_API_KEY`; override with `EVAL_JUDGE_MODEL`. Plain `pytest` skips evals.
 
+## Sandbox cleanup
+
+Tasks leave a stopped Lima VM and a workspace behind. This removes the ones unused for 24 hours (change with `--hours`); running VMs are kept.
+
+```sh
+uv run cleanup-sandboxes           # preview
+uv run cleanup-sandboxes --delete
+```
+
 ## Implementation Phase
 
 ### Phase 1

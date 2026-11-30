@@ -300,12 +300,14 @@ name = "coding-agent"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "anthropic" },
     { name = "bullmq" },
     { name = "deepeval" },
     { name = "fastapi", extra = ["standard"] },
     { name = "httpx" },
     { name = "langchain", extra = ["anthropic"] },
     { name = "langchain-openai" },
+    { name = "openai" },
     { name = "psycopg", extra = ["binary", "pool"] },
     { name = "pydantic-settings" },
     { name = "pyjwt", extra = ["crypto"] },
@@ -323,12 +325,14 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "anthropic", specifier = ">=2.13.0" },
     { name = "bullmq", specifier = ">=3.6.4" },
     { name = "deepeval", specifier = ">=4.3.6" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.165.0" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "langchain", extras = ["anthropic"], specifier = ">=1.5.2" },
     { name = "langchain-openai", specifier = ">=1.8.5" },
+    { name = "openai", specifier = ">=3.60.0" },
     { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.3.9" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.1" },

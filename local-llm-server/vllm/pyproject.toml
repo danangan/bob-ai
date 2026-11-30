@@ -1,0 +1,13 @@
+[project]
+name = "vllm-server"
+version = "0.1.0"
+description = "vLLM server for the coding agent"
+readme = "README.md"
+authors = [
+    { name = "Danang Nur", email = "danang.arbansa@gmail.com" }
+]
+requires-python = ">=3.12,<3.15"
+dependencies = ["vllm>=0.34.0"]
+
+[tool.uv]
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]

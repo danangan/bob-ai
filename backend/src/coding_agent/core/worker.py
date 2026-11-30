@@ -12,23 +12,31 @@ from .task import TaskStore
 logger = logging.getLogger(__name__)
 
 
+def run_task(
+    task_id: str, task: TaskRequest, agent: Agent, task_store: TaskStore
+) -> str | None:
+    # Deleting a task leaves its job in the queue
+    if not task_store.update_task(task_id, TaskStatus.RUNNING):
+        logger.info("Skipping deleted task %s", task_id)
+        return None
+    try:
+        result = agent.start_task(
+            task_id, task.instruction, task.repo, task.base_branch, task.model
+        )
+    except Exception as e:
+        task_store.update_task(task_id, TaskStatus.FAILED, str(e))
+        raise
+    task_store.update_task(task_id, TaskStatus.SUCCESS, result)
+    return result
+
+
 async def run_worker(queue_name: str, db_url: str, agent: Agent, task_store: TaskStore):
     async def process(job: Job, token: str):
         if job.name != CODING_TASK_JOB:
             raise UnrecoverableError(f"Unknown job: {job.name}")
 
-        task_id = job.data["task_id"]
         task = TaskRequest.model_validate(job.data["task"])
-        task_store.update_task(task_id, TaskStatus.RUNNING)
-        try:
-            result = agent.start_task(
-                task_id, task.instruction, task.repo, task.base_branch
-            )
-        except Exception as e:
-            task_store.update_task(task_id, TaskStatus.FAILED, str(e))
-            raise
-        task_store.update_task(task_id, TaskStatus.SUCCESS, result)
-        return result
+        return run_task(job.data["task_id"], task, agent, task_store)
 
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()

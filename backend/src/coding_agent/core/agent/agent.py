@@ -48,41 +48,58 @@ class Agent:
     ):
         set_debug(debug_mode)
 
-        model = init_chat_model(
-            model_provider=provider,
-            model=model_name,
-            base_url=llm_api_url,
-            api_key=llm_api_key,
+        self._provider = provider
+        self._default_model = model_name
+        self._llm_api_url = llm_api_url
+        self._llm_api_key = llm_api_key
+        self._max_model_calls = max_model_calls
+        self._context_window = context_window
+        self._system_prompt = SYSTEM_PROMPT.format(
+            git_base_url=git_base_url, api_base_url=api_base_url
         )
 
         self._git_helper = git_helper
 
         self._sandbox_provider = sandbox_provider
 
+    def _create_agent(self, model_name: str):
+        model = init_chat_model(
+            model_provider=self._provider,
+            model=model_name,
+            base_url=self._llm_api_url,
+            api_key=self._llm_api_key,
+        )
+
         middleware: list[AgentMiddleware[Any, Any]] = [
             TodoListMiddleware(),
-            *create_context_middleware(model, context_window),
-            ModelCallLimitMiddleware(run_limit=max_model_calls, exit_behavior="error"),
+            *create_context_middleware(model, self._context_window),
+            ModelCallLimitMiddleware(
+                run_limit=self._max_model_calls, exit_behavior="error"
+            ),
         ]
 
-        self._agent = create_agent(
+        return create_agent(
             model=model,
             tools=create_tools(),
-            system_prompt=SYSTEM_PROMPT.format(
-                git_base_url=git_base_url, api_base_url=api_base_url
-            ),
+            system_prompt=self._system_prompt,
             middleware=middleware,
             context_schema=AgentContext,
         )
 
     def start_task(
-        self, task_id: str, instruction: str, repo: str, base_branch: str
+        self,
+        task_id: str,
+        instruction: str,
+        repo: str,
+        base_branch: str,
+        model: str | None = None,
     ) -> str:
+        agent = self._create_agent(model or self._default_model)
         message = HumanMessage(
             f"Repository: {repo}\nBase branch: {base_branch}\n\nTask:\n{instruction}"
         )
         try:
-            result = self._agent.invoke(
+            result = agent.invoke(
                 {"messages": [message]},
                 context=AgentContext(
                     task_id, repo, self._git_helper, self._sandbox_provider

@@ -2,12 +2,17 @@ import pathlib
 import shutil
 import subprocess
 
+WORKSPACE_DIR = ".coding-agent-sandbox"
+VM_PREFIX = "coding-agent-sandbox"
+# Lima's socket path (~/.lima/<name>/ssh.sock.<16 chars>) must stay under 104 chars on macOS
+VM_ID_LENGTH = 12
+
 
 class LimaSandboxProvider:
     def __init__(
         self,
-        workspace_dir=".coding-agent-sandbox",
-        vm_instance_prefix="coding-agent-sandbox",
+        workspace_dir=WORKSPACE_DIR,
+        vm_instance_prefix=VM_PREFIX,
         template: str = "ubuntu-20.04",
     ):
         if not shutil.which("limactl"):
@@ -18,8 +23,7 @@ class LimaSandboxProvider:
         self._template = template
 
     def _name(self, id: str):
-        # Lima's socket path (~/.lima/<name>/ssh.sock.<16 chars>) must stay under 104 chars on macOS
-        return f"{self._vm_instance_prefix}-{id[:12]}"
+        return f"{self._vm_instance_prefix}-{id[:VM_ID_LENGTH]}"
 
     def _workspace(self, id: str) -> pathlib.Path:
         return pathlib.Path.home() / self._workspace_dir / id
