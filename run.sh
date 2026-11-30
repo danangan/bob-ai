@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 BACKEND="$ROOT/backend"
 UI="$ROOT/ui"
-ENV_FILE="$BACKEND/src/coding_agent/.env"
+ENV_FILE="$BACKEND/.env"
 
 trap 'kill 0' EXIT
 

@@ -5,7 +5,7 @@ Coding Agent built using Langchain and FastApi. User request a coding task on a 
 ## Local Gitea (for evals)
 
 ```sh
-podman compose -f docker-compose.yaml --env-file src/coding_agent/.env up -d gitea
+podman compose -f docker-compose.yaml --env-file .env up -d gitea
 podman compose -f docker-compose.yaml exec -u git gitea \
   gitea admin user create --admin --username agent --password <password> --email agent@localhost
 ```
@@ -14,7 +14,7 @@ UI at http://localhost:3001 (override with `GITEA_HTTP_PORT`), SSH on `GITEA_SSH
 
 ## Evals
 
-End-to-end [DeepEval](https://deepeval.com/docs/getting-started) suite in [src/coding_agent/tests/evals](src/coding_agent/tests/evals). Each golden in `.dataset.json` is a task on a fresh copy of a fixture repo ([evals/repo_fixtures](src/coding_agent/tests/evals/repo_fixtures)) pushed to a Gitea testcontainer; the agent runs in a real Lima sandbox and is scored on task completion, step efficiency, correctness of the PR diff, and whether the repo's tests pass on the PR branch. Requires Podman/Docker, Lima, and `src/coding_agent/.env`.
+End-to-end [DeepEval](https://deepeval.com/docs/getting-started) suite in [src/coding_agent/tests/evals](src/coding_agent/tests/evals). Each golden in `.dataset.json` is a task on a fresh copy of a fixture repo ([evals/repo_fixtures](src/coding_agent/tests/evals/repo_fixtures)) pushed to a Gitea testcontainer; the agent runs in a real Lima sandbox and is scored on task completion, step efficiency, correctness of the PR diff, and whether the repo's tests pass on the PR branch. Requires Podman/Docker, Lima, and `.env`.
 
 ```sh
 # at most 2 in parallel on 18 GB RAM (one 4 GB VM each)
