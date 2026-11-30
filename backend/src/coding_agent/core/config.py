@@ -1,7 +1,7 @@
 from pathlib import Path
 from urllib.parse import quote
 
-from pydantic import SecretStr, field_validator
+from pydantic import PositiveInt, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
@@ -15,6 +15,8 @@ class Config(BaseSettings):
     llm_api_key: SecretStr
     llm_base_url: str
     llm_model: str
+    # Must not exceed the context size the LLM server runs with
+    llm_context_window: PositiveInt = 32_768
 
     # Github
     gh_app_client_id: str

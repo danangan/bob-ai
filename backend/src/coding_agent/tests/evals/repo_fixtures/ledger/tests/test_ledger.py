@@ -4,8 +4,8 @@ import unittest
 from datetime import date
 from decimal import Decimal
 
-from ledger import Ledger, Transaction
-from ledger.csv_io import load_csv, save_csv
+from backend.src.coding_agent.tests.evals.fixtures.repo.ledger.ledger import Ledger, Transaction
+from backend.src.coding_agent.tests.evals.fixtures.repo.ledger.ledger.csv_io import load_csv, save_csv
 
 
 def _sample() -> Ledger:

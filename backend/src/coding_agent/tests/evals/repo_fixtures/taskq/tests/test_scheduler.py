@@ -1,6 +1,6 @@
 import unittest
 
-from taskq import Scheduler
+from backend.src.coding_agent.tests.evals.fixtures.repo.taskq.taskq import Scheduler
 
 
 class SchedulerTest(unittest.TestCase):

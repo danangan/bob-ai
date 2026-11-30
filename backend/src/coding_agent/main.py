@@ -43,6 +43,7 @@ def worker():
             config.gh_author_email,
         ),
         max_model_calls=config.max_model_calls,
+        context_window=config.llm_context_window,
         sandbox_provider=LimaSandboxProvider(),
         debug_mode=config.debug,
     )

@@ -34,6 +34,7 @@ def agent(gitea: GiteaTestContainer) -> Agent:
         llm_api_url=config.llm_base_url,
         llm_api_key=config.llm_api_key.get_secret_value(),
         max_model_calls=config.max_model_calls,
+        context_window=config.llm_context_window,
         git_helper=git_helper,
         sandbox_provider=sandbox_provider,
         git_base_url=git_base_url,

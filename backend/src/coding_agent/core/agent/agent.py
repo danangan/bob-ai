@@ -13,6 +13,7 @@ from langchain.messages import HumanMessage
 from langchain_core.globals import set_debug
 
 from .context import AgentContext, GitHelperProtocol, SandboxProviderProtocol
+from .middleware import create_context_middleware
 from .tools import create_tools
 
 logger = logging.getLogger(__name__)
@@ -38,6 +39,7 @@ class Agent:
         llm_api_url: str,
         llm_api_key: str,
         max_model_calls: int,
+        context_window: int,
         git_helper: GitHelperProtocol,
         sandbox_provider: SandboxProviderProtocol,
         debug_mode: bool = False,
@@ -59,6 +61,7 @@ class Agent:
 
         middleware: list[AgentMiddleware[Any, Any]] = [
             TodoListMiddleware(),
+            *create_context_middleware(model, context_window),
             ModelCallLimitMiddleware(run_limit=max_model_calls, exit_behavior="error"),
         ]
 
