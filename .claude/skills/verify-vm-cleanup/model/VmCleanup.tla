@@ -7,7 +7,6 @@ CONSTANTS
     Runs, Replies, Workers,
     LateRunProcess,    \* A run's process can outlive its worker until after the next one takes the lock
     LateCommand,       \* `limactl clone` can outlive the process that started it
-    StopFails,         \* `limactl stop` can fail, which skips the delete
     Variant            \* "code", or a change to it (see check.py)
 
 Jobs == Runs \cup Replies \* A run's VM is named after the run, and a reply's after its chat
@@ -220,15 +219,16 @@ FinishClone(j) ==
     /\ agent' = [agent EXCEPT ![j] = IF @ = "creating" THEN "using" ELSE @]
     /\ UNCHANGED <<status, pc, todo, current>>
 
-\* The end of Agent._context: LimaSandboxProvider.stop, if there's a sandbox. It only runs
-\* `limactl delete` if `limactl stop` works, and Agent._context ignores its errors.
+\* The end of Agent._context: LimaSandboxProvider.stop, if there's a sandbox. It runs
+\* `limactl delete --force` even if `limactl stop` fails. Agent._context ignores the error.
 StopSandbox(j) ==
     /\ agent[j] \in {"working", "using"}
     /\ IF Variant = "save_before_stop"
          THEN /\ status' = IF status[j] \in Unfinished
                              THEN [status EXCEPT ![j] = "ended"] ELSE status
               /\ UNCHANGED vm
-         ELSE /\ vm' = [vm EXCEPT ![j] = FALSE] \/ (StopFails /\ UNCHANGED vm)
+         ELSE /\ \/ vm' = [vm EXCEPT ![j] = FALSE]
+                 \/ Variant = "no_delete_if_stop_fails" /\ UNCHANGED vm
               /\ UNCHANGED status
     /\ agent' = [agent EXCEPT ![j] = "stopped"]
     /\ UNCHANGED <<clone, pc, todo, current>>

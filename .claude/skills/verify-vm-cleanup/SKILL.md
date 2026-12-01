@@ -26,7 +26,7 @@ backend/.venv/bin/python .claude/skills/verify-vm-cleanup/scripts/check.py
 It takes about 5 minutes. The first run downloads TLC 1.7.4 and checks its SHA-256. To check another copy of `backend/src`, add `--source <folder>`.
 
 1. **Coverage:** compares the covered code with the sync commit.
-2. **Model:** checks [VmCleanup.tla](model/VmCleanup.tla) with [baseline.cfg](model/baseline.cfg), the known findings and seven broken versions. The broken versions must fail, which shows that the property can catch them.
+2. **Model:** checks [VmCleanup.tla](model/VmCleanup.tla) with [baseline.cfg](model/baseline.cfg), the known findings and eight broken versions. The broken versions must fail, which shows that the property can catch them.
 3. **Real code:** [crash_test.py](scripts/crash_test.py) kills real worker and run processes after each database commit and process start, and before and after each sandbox `limactl` command. Another worker then starts, and no VM may be left. It also tests the known findings. It uses temporary databases and home folders with a fake `limactl`, and stops if it would use the real one.
 
 | Exit code | Meaning |
@@ -52,18 +52,17 @@ Report bugs with their steps in the code. Don't weaken `NoForgottenVM`, add assu
 
 ## Known findings
 
-All of them happen in the real code with the fake `limactl`, but haven't been tried with real VMs. The user hasn't chosen to accept or fix them.
+Both happen in the real code with the fake `limactl`, but haven't been tried with real VMs. The user hasn't chosen to accept or fix them.
 
 1. **`late-run-process`:** a worker dies, but its run's process doesn't stop right away. The next worker deletes the run's VM and marks the run as failed. During or after that, the old process creates a VM. Nothing makes the new worker wait for the old process. The gap is normally very short, so the test pauses the process.
 2. **`late-command`:** a process dies on its own during `limactl clone`, but the clone continues. This can be a run's process, or the worker during a reply. The clone finishes after the cleanup and leaves a VM. `execute_run` doesn't kill the rest of the process group if the process has already exited. The real `limactl` might stop when it can't write its output, which hasn't been tested.
-3. **`stop-fails`:** nothing crashes, but `limactl stop` fails when the agent finishes. `LimaSandboxProvider.stop` then skips `limactl delete`, `Agent._context` ignores the error, and the run or reply is saved as ended. A run's process exits with 0, so `execute_run` doesn't delete its VM. Replies don't have that check. How often the real `limactl stop` fails isn't known.
 
 Each has its own setting in the model, which is off in `baseline.cfg`. This way, they don't hide other problems.
 
 ## Scope
 
 - **Model:** every order of steps for two runs, one reply and two workers, with any number of worker restarts. Each run or reply happens once and creates at most one VM. A retry is like another run. `cleanup-sandboxes` can delete any VM at any time, which allows more than its real checks do. The baseline has about 60,000 states.
-- **Real code:** one crash at each point in five scenarios: a successful run, a failed run process, a cancelled run, a reply, and startup after a run and reply were interrupted. It doesn't try every order or combination of crashes.
+- **Real code:** one crash at each point in seven scenarios: a successful run, a failed run process, a cancelled run, a reply, a run and a reply that can't stop their VMs, and startup after a run and reply were interrupted. It doesn't try every order or combination of crashes.
 - **The baseline assumes:** the known findings don't happen. **All checks assume:**
   - `limactl delete --force` always works. If it fails, the code logs the error and continues, so a VM can be left.
   - `cleanup-sandboxes` uses the app's database. With another one, it can delete the VM of unfinished work, and the agent could then create a second one, which the model doesn't allow.

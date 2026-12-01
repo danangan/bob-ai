@@ -1,6 +1,5 @@
 """Runs the real worker and run processes with a fake limactl, and kills them after each
-DB commit and process start, and around each sandbox limactl command. Also tests what
-happens if `limactl stop` fails. check.py starts it.
+DB commit and process start, and around each sandbox limactl command. check.py starts it.
 
 Each test has its own HOME and database, and a PATH without the real limactl."""
 
@@ -54,6 +53,8 @@ SCENARIOS = {
     "failed run process": {"task": "exit"},
     "cancelled run": {"task": "hang", "cancel": True},
     "reply": {"chat": "finish"},
+    "run that can't stop its VM": {"task": "finish", "stop_fails": True},
+    "reply that can't stop its VM": {"chat": "finish", "stop_fails": True},
     # Another worker was killed during a run and a reply
     "startup": {"task": "hang", "chat": "hang", "interrupted": True},
 }
@@ -378,6 +379,8 @@ def run_scenario(name: str, role: str = "", crash_at: int = 0):
     options = SCENARIOS[name]
     cancel = options.get("cancel", False)
     with new_test(task=options.get("task"), chat=options.get("chat")) as test:
+        if options.get("stop_fails"):
+            (test.dir / "stop-fails").touch()
         if options.get("interrupted"):
             first = test.start("first")
             test.wait_for("ready-run")
@@ -448,17 +451,6 @@ def late_command(kind: str) -> bool:
         return bool(test.vms())
 
 
-def stop_fails(kind: str) -> bool:
-    """Nothing is killed. The work ends normally, then another worker starts."""
-    with new_test(**{"task" if kind == "run" else "chat": "finish"}) as test:
-        (test.dir / "stop-fails").touch()
-        for phase in ("first", "recovery"):
-            worker = test.start(phase)
-            test.finish(worker)
-            worker.stop()
-        return bool(test.vms())
-
-
 def main():
     import coding_agent
 
@@ -480,14 +472,12 @@ def main():
                 )
             if vms:
                 left.append(f"{name}: {role} {label}")
-        findings = {
+        late = {
             "late run process": pool.submit(late_run_process),
             "late command: run": pool.submit(late_command, "run"),
             "late command: reply": pool.submit(late_command, "reply"),
-            "stop fails: run": pool.submit(stop_fails, "run"),
-            "stop fails: reply": pool.submit(stop_fails, "reply"),
         }
-        left += [name for name, result in findings.items() if result.result()]
+        left += [name for name, result in late.items() if result.result()]
     points = [f"{name}: {role} {label}" for name, role, _, label in crashes]
     print(json.dumps({"points": points, "left": left}))
 
