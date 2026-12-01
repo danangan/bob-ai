@@ -62,8 +62,12 @@ class LimaSandboxProvider:
         )
 
     def stop(self, id: str):
-        limactl("stop", self._name(id))
-        limactl("delete", self._name(id))
+        name = self._name(id)
+        try:
+            limactl("stop", name)
+        finally:
+            # Nothing else would delete it, since its run or reply is about to end
+            limactl("delete", "--force", name, timeout=DISCARD_TIMEOUT_SECONDS)
 
     def discard(self, id: str):
         """Deletes the VM in any state, such as partly started, or does nothing if
