@@ -3,17 +3,19 @@ import sqlite3
 import uuid
 from dataclasses import dataclass
 
-from ..models import TaskStatus
+from ..models import RunStatus
 from ..redaction import redact_log
 from ..schedule import next_run
 from .sqlite import now, to_text
-from .task_db import TaskDatabase
+from .task_db import STATUS, TaskDatabase
 
-UNFINISHED = (TaskStatus.RUNNING, TaskStatus.CANCELLING)
+UNFINISHED = (RunStatus.RUNNING, RunStatus.CANCELLING)
 
 
 @dataclass(frozen=True)
-class Run:
+class RunInput:
+    """What the agent needs to do a run."""
+
     id: str
     task_id: str
     instruction: str
@@ -29,18 +31,18 @@ def _next_run_at(task: sqlite3.Row) -> str | None:
 
 
 class RunStore(TaskDatabase):
-    """Starts and ends runs, which also sets their task's status, and stores logs."""
+    """Starts and ends runs, and stores their logs."""
 
-    def start_next_run(self) -> Run | None:
+    def start_next_run(self) -> RunInput | None:
         """Starts a run of the task that's been due the longest, or of the oldest
         pending one if no scheduled task is due or pending."""
         # Locks the DB first, so the task can't be deleted or started twice in between
         with self._transaction() as conn:
             task = conn.execute(
-                "SELECT * FROM tasks WHERE status = ?"
-                " OR (next_run_at <= ? AND status NOT IN (?, ?))"
+                "SELECT * FROM tasks WHERE queued"
+                f" OR (next_run_at <= ? AND {STATUS} NOT IN (?, ?))"
                 " ORDER BY schedule IS NULL, next_run_at, created_at LIMIT 1",
-                (TaskStatus.PENDING, now(), *UNFINISHED),
+                (now(), *UNFINISHED),
             ).fetchone()
             if task is None:
                 return None
@@ -48,10 +50,11 @@ class RunStore(TaskDatabase):
             conn.execute(
                 "INSERT INTO runs (id, task_id, status, started_at)"
                 " VALUES (?, ?, ?, ?)",
-                (run_id, task["id"], TaskStatus.RUNNING, now()),
+                (run_id, task["id"], RunStatus.RUNNING, now()),
             )
-            self._update_task(conn, task["id"], TaskStatus.RUNNING)
-        return Run(
+            conn.execute("UPDATE tasks SET queued = 0 WHERE id = ?", (task["id"],))
+            self._set_next_run(conn, task["id"])
+        return RunInput(
             id=run_id,
             task_id=task["id"],
             instruction=task["instruction"],
@@ -60,25 +63,24 @@ class RunStore(TaskDatabase):
             model=task["model"],
         )
 
-    def _update_task(self, conn: sqlite3.Connection, task_id: str, status: str):
-        """Called when a run starts and ends. Both set the next run to a future time, so
-        missed ones run once, and ones due during a run of the same task are skipped."""
+    def _set_next_run(self, conn: sqlite3.Connection, task_id: str):
+        """Called when a run starts and ends. Both set it to a future time, so missed ones run once, and ones due during a run of the same task are skipped."""
         task = conn.execute(
             "SELECT schedule, timezone FROM tasks WHERE id = ?", (task_id,)
         ).fetchone()
         conn.execute(
-            "UPDATE tasks SET status = ?, next_run_at = ?, updated_at = ? WHERE id = ?",
-            (status, _next_run_at(task), now(), task_id),
+            "UPDATE tasks SET next_run_at = ?, updated_at = ? WHERE id = ?",
+            (_next_run_at(task), now(), task_id),
         )
 
-    def get_run(self, run_id: str) -> Run | None:
+    def get_run_input(self, run_id: str) -> RunInput | None:
         with self._connect() as conn:
             row = conn.execute(
                 "SELECT runs.id, task_id, instruction, repo, base_branch, model"
                 " FROM runs JOIN tasks ON tasks.id = task_id WHERE runs.id = ?",
                 (run_id,),
             ).fetchone()
-        return Run(**dict(row)) if row else None
+        return RunInput(**dict(row)) if row else None
 
     def list_runs(self, task_id: str, limit: int, offset: int = 0) -> dict:
         """Returns a page of runs, newest first, and the total number of runs."""
@@ -91,7 +93,7 @@ class RunStore(TaskDatabase):
             (task_id,),
         )
 
-    def finish_run(self, run_id: str, status: TaskStatus, result: str):
+    def finish_run(self, run_id: str, status: RunStatus, result: str):
         """Does nothing if the run has already ended."""
         with self._transaction() as conn:
             self._end(conn, run_id, status, result)
@@ -100,7 +102,7 @@ class RunStore(TaskDatabase):
         self,
         conn: sqlite3.Connection,
         run_id: str,
-        status: TaskStatus,
+        status: RunStatus,
         result: str | None,
     ):
         run = conn.execute(
@@ -110,34 +112,32 @@ class RunStore(TaskDatabase):
         ).fetchone()
         if run is None:
             return
-        if status == TaskStatus.FAILED:
+        if status == RunStatus.FAILED:
             self._add_log(conn, run_id, {"type": "error", "content": result})
-        elif status == TaskStatus.CANCELLED:
+        elif status == RunStatus.CANCELLED:
             log = {"type": "cancelled", "content": "Cancelled by the user"}
             self._add_log(conn, run_id, log)
-        self._update_task(conn, run["task_id"], status)
+        self._set_next_run(conn, run["task_id"])
 
     def end_interrupted_runs(self, reason: str) -> list[str]:
         """Marks running runs as failed and cancelling ones as cancelled. Returns
         their IDs. Only for the worker, which does one run at a time."""
         with self._transaction() as conn:
-            # An old worker may have finished a task since this store was opened
-            self._import_old_runs(conn)
             runs = conn.execute(
                 "SELECT id, status FROM runs WHERE status IN (?, ?)", UNFINISHED
             ).fetchall()
             for run in runs:
-                if run["status"] == TaskStatus.CANCELLING:
-                    self._end(conn, run["id"], TaskStatus.CANCELLED, None)
+                if run["status"] == RunStatus.CANCELLING:
+                    self._end(conn, run["id"], RunStatus.CANCELLED, None)
                 else:
-                    self._end(conn, run["id"], TaskStatus.FAILED, reason)
+                    self._end(conn, run["id"], RunStatus.FAILED, reason)
         return [run["id"] for run in runs]
 
     def is_cancelling(self, run_id: str) -> bool:
         with self._connect() as conn:
             row = conn.execute(
                 "SELECT 1 FROM runs WHERE id = ? AND status = ?",
-                (run_id, TaskStatus.CANCELLING),
+                (run_id, RunStatus.CANCELLING),
             ).fetchone()
         return row is not None
 
@@ -147,7 +147,7 @@ class RunStore(TaskDatabase):
 
     def _add_log(self, conn: sqlite3.Connection, run_id: str, log: dict):
         conn.execute(
-            "INSERT INTO logs (id, log) VALUES (?, ?)",
+            "INSERT INTO logs (run_id, log) VALUES (?, ?)",
             (run_id, json.dumps(redact_log(log) | {"created_at": now()})),
         )
 
@@ -155,7 +155,7 @@ class RunStore(TaskDatabase):
         """Returns the logs whose `seq` is greater than `after`, oldest first."""
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT rowid AS seq, log FROM logs WHERE id = ? AND rowid > ?"
+                "SELECT rowid AS seq, log FROM logs WHERE run_id = ? AND rowid > ?"
                 " ORDER BY rowid",
                 (run_id, after),
             ).fetchall()

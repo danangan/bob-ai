@@ -15,6 +15,7 @@ from coding_agent.core.chat import run_chats, run_reply
 from coding_agent.core.models import (
     ChatRequest,
     LLMConfig,
+    ReplyStatus,
     TaskRequest,
     TaskStatus,
 )
@@ -68,8 +69,8 @@ def test_reply_is_saved_and_the_agent_remembers_earlier_messages(chat_store):
     )
     assert "history" not in chat
     assert [(m["role"], m["content"], m["status"]) for m in chat["messages"]] == [
-        ("user", "Hi\nthere", TaskStatus.SUCCESS),
-        ("assistant", "Hello", TaskStatus.SUCCESS),
+        ("user", "Hi\nthere", ReplyStatus.SUCCESS),
+        ("assistant", "Hello", ReplyStatus.SUCCESS),
     ]
     assert chat["messages"][1]["steps"] == ["run_command ls"]
 
@@ -89,7 +90,7 @@ def test_agent_is_told_about_failed_replies(chat_store):
     chat_id = create(chat_store, "First")
     run_reply(chat_store.claim_reply(), FakeAgent(fail), chat_store)
     failed = last(chat_store, chat_id)
-    assert (failed["status"], failed["content"]) == (TaskStatus.FAILED, "LLM is down")
+    assert (failed["status"], failed["content"]) == (ReplyStatus.FAILED, "LLM is down")
 
     chat_store.send_message(chat_id, "Second")
     agent = FakeAgent()
@@ -225,7 +226,7 @@ def test_worker_replies_during_a_task_and_finishes_replies_before_stopping(
         for sig, handler in handlers.items():
             signal.signal(sig, handler)
 
-    assert last(chat_store, interrupted)["status"] == TaskStatus.FAILED
+    assert last(chat_store, interrupted)["status"] == ReplyStatus.FAILED
     assert discarded == [interrupted]
     assert [m["content"] for m in chat_store.get_chat(during_task)["messages"]] == [
         "During task",

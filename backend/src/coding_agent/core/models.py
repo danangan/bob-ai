@@ -63,15 +63,34 @@ class Repository(BaseModel):
     default_branch: str
 
 
-class TaskStatus(StrEnum):
-    SCHEDULED = "scheduled"
-    """Waiting for its first scheduled run."""
-    PENDING = "pending"
+class RunStatus(StrEnum):
     RUNNING = "running"
     SUCCESS = "success"
     FAILED = "failed"
     CANCELLING = "cancelling"
     CANCELLED = "cancelled"
+
+
+class TaskStatus(StrEnum):
+    """The latest run's status, unless the task is waiting for a run or was cancelled
+    before its first one."""
+
+    SCHEDULED = "scheduled"
+    """Waiting for its first scheduled run."""
+    PENDING = "pending"
+    """In the queue, including for a retry."""
+    RUNNING = RunStatus.RUNNING
+    SUCCESS = RunStatus.SUCCESS
+    FAILED = RunStatus.FAILED
+    CANCELLING = RunStatus.CANCELLING
+    CANCELLED = RunStatus.CANCELLED
+
+
+class ReplyStatus(StrEnum):
+    PENDING = "pending"
+    RUNNING = "running"
+    SUCCESS = "success"
+    FAILED = "failed"
 
 
 def _check_private_key(key: SecretStr) -> SecretStr:

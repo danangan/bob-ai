@@ -21,7 +21,7 @@ from .models import (
     UserConfig,
     UserConfigPublic,
 )
-from .store.run import Run
+from .store.run import RunInput
 
 
 class TaskStoreProtocol(Protocol):
@@ -39,7 +39,7 @@ class TaskStoreProtocol(Protocol):
 
 
 class RunStoreProtocol(Protocol):
-    def get_run(self, run_id: str) -> Run | None: ...
+    def get_run_input(self, run_id: str) -> RunInput | None: ...
 
     def list_runs(self, task_id: str, limit: int, offset: int) -> dict: ...
 
@@ -197,7 +197,7 @@ def create_app(
         run_id: str,
         after: int = Query(0, ge=0, description="Only return logs after this `seq`"),
     ):
-        if run_store.get_run(run_id) is None:
+        if run_store.get_run_input(run_id) is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND)
         return run_store.get_logs(run_id, after)
 

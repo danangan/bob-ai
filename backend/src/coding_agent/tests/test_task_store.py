@@ -1,6 +1,6 @@
 import pytest
 
-from coding_agent.core.models import TaskRequest, TaskStatus
+from coding_agent.core.models import RunStatus, TaskRequest, TaskStatus
 from coding_agent.core.store.run import RunStore
 from coding_agent.core.store.task import TaskStore
 
@@ -57,7 +57,7 @@ def test_running_task_cannot_be_deleted_until_finished(store, path):
     run = runs.start_next_run()
     assert run
     assert not store.delete_task(task_id)
-    runs.finish_run(run.id, TaskStatus.SUCCESS, "done")
+    runs.finish_run(run.id, RunStatus.SUCCESS, "done")
     assert store.delete_task(task_id)
 
 

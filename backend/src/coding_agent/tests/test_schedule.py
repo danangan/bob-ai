@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from coding_agent.core.models import TaskRequest, TaskStatus
+from coding_agent.core.models import RunStatus, TaskRequest, TaskStatus
 from coding_agent.core.schedule import next_run
 from coding_agent.core.store.run import RunStore
 from coding_agent.core.store.task import TaskStore
@@ -103,7 +103,7 @@ def test_scheduled_task_waits_until_it_is_due(tasks, runs, make_due):
     run = runs.start_next_run()
     assert run.task_id == task_id
     assert is_in_future(tasks.get_task(task_id))
-    runs.finish_run(run.id, TaskStatus.SUCCESS, "done")
+    runs.finish_run(run.id, RunStatus.SUCCESS, "done")
     assert tasks.get_task(task_id)["status"] == TaskStatus.SUCCESS
     assert runs.start_next_run() is None
 
@@ -131,7 +131,7 @@ def test_due_tasks_go_first_then_one_time_tasks(tasks, runs, make_due):
 def test_missed_times_run_once(tasks, runs, make_due):
     task_id = tasks.create_task(HOURLY)
     make_due(task_id, minutes=60 * 24 * 3)
-    runs.finish_run(runs.start_next_run().id, TaskStatus.SUCCESS, "done")
+    runs.finish_run(runs.start_next_run().id, RunStatus.SUCCESS, "done")
     assert runs.start_next_run() is None
 
 
@@ -146,7 +146,7 @@ def test_times_during_its_own_run_are_skipped(tasks, runs, make_due, interrupted
     if interrupted:
         runs.end_interrupted_runs("crashed")
     else:
-        runs.finish_run(run.id, TaskStatus.SUCCESS, "done")
+        runs.finish_run(run.id, RunStatus.SUCCESS, "done")
     assert runs.start_next_run() is None
     assert is_in_future(tasks.get_task(task_id))
 
@@ -172,7 +172,7 @@ def test_failed_scheduled_task_can_be_retried_before_one_time_tasks(
     tasks.create_task(ONE_TIME)
     task_id = tasks.create_task(HOURLY)
     make_due(task_id)
-    runs.finish_run(runs.start_next_run().id, TaskStatus.FAILED, "broken")
+    runs.finish_run(runs.start_next_run().id, RunStatus.FAILED, "broken")
     assert tasks.retry_task(task_id)
     assert runs.start_next_run().task_id == task_id
 

@@ -1,0 +1,37 @@
+# Coding Agent verification map
+
+Read this before driving the app, then follow the matching feature file.
+
+## Baseline preconditions
+
+- Define `v` as shown in [SKILL.md](../SKILL.md#launch), with your own run name.
+- Use a new run for each feature file: `v up`, then `v doctor` with every check `ok`.
+- The run has no chats or tasks. It has the stub LLM server's settings but no GitHub App, and its sandbox setting is on.
+- Never drive a run you didn't start.
+
+## Driving conventions
+
+- Run each file's steps in order, with `set -euo pipefail`. Keep names and values as written.
+- Use ARIA roles, exact names and labels. Find new ones with `v snapshot`.
+- Wait for a result before capturing it.
+- Allow 90 seconds for a task to start. An idle worker looks for tasks every minute.
+
+## Proof and skip reporting
+
+- Follow the [proof standards](../SKILL.md#evidence), and include the sub-feature ID and entry point with each result.
+- Check changes to data with `v db` or `v api` as well as in the UI.
+- If a step can't be done, report its command, error and missing precondition as a failure. Don't count another path as proof of it.
+- Run `v down`, then check that the evidence is still there.
+
+## Feature entry contract
+
+Each feature file has a title and a paragraph describing what the user sees, then four H2s in this order: `Sub-features`, `How to get to it (user POV)`, `Driving it with verify.mjs` and `Gotchas`. Driving starts with `Preconditions:`, then pairs each user action with exact commands and a visible result.
+
+Only describe user paths, stable handles, required state, commands and proof, not how the code works.
+
+## Features
+
+- [Chat](./chat.md): new chats, follow-up messages, tool steps, failures, history and deletion.
+- [Create a task](./create-task.md): one-time and scheduled tasks. **Can't be completed, since it needs GitHub.**
+- [Manage tasks](./manage-tasks.md): history, results, logs, failures, cancelling, retrying, schedules and deletion.
+- [Settings](./settings.md): LLM server, saved secrets and the sandbox warning. Saving GitHub settings isn't covered.

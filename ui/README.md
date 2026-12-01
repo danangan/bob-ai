@@ -47,11 +47,13 @@ With the sandbox off, commands don't get the backend's environment variables, an
 
 Tasks, chats, their queues and the settings above are in one SQLite database, `~/.coding-agent/data/coding-agent.db`. Development and the built app share it, and can't run at the same time. Set `DATABASE_PATH` to change the location, but keep it on a local disk because SQLite's file locks can be unreliable on network drives.
 
+When an update changes how tasks, runs or logs are stored, the API or worker upgrades the database when it starts. It first backs up the whole database to `coding-agent.db.before-v<version>` in the same folder, which you can delete once everything works. If the upgrade fails, nothing changes. An older worker has to finish its run and reply first, so the app can be unavailable until then. Older versions of the app can't open an upgraded database. To go back to one, quit the app, stop the background service, and replace the database with the backup. This loses any changes made since the upgrade.
+
 The LLM API key and GitHub private key are encrypted ([Fernet](https://cryptography.io/en/latest/fernet/)) with a key derived from a random salt in the database and `coding-agent.key`, a random key file next to it. Both are created on first launch. Anyone with both files can decrypt the secrets, so back them up separately. If either the salt or the key file is lost, enter the secrets again on the Settings page.
 
 ## Tasks
 
-A task has runs, and each run has its own logs, folder and VM. A task's status is its latest run's, unless it's waiting for a run. Folders aren't deleted, so frequent schedules on large repositories can fill the disk.
+A task has runs, and each run has its own logs, folder and VM. A task's status isn't stored. It's the latest run's, unless the task is waiting for a run or was cancelled before its first one (see [task_db.py](../backend/src/coding_agent/core/store/task_db.py)). Folders aren't deleted, so frequent schedules on large repositories can fill the disk.
 
 One run happens at a time. When it's idle, the worker looks for tasks every minute, and scheduled tasks that are due go before one-time tasks. They don't interrupt a run.
 

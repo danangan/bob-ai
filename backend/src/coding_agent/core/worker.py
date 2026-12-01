@@ -9,10 +9,10 @@ from threading import Thread
 
 from .agent.agent import Agent
 from .chat import run_chats
-from .models import TaskStatus
+from .models import RunStatus
 from .redaction import redact
 from .store.chat import ChatStore
-from .store.run import Run, RunStore
+from .store.run import RunInput, RunStore
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +33,7 @@ def worker_lock(path: Path) -> Generator[None]:
         yield
 
 
-def do_run(run: Run, agent: Agent, run_store: RunStore):
+def do_run(run: RunInput, agent: Agent, run_store: RunStore):
     def on_log(log: dict):
         try:
             run_store.add_log(run.id, log)
@@ -53,9 +53,9 @@ def do_run(run: Run, agent: Agent, run_store: RunStore):
         )
     except Exception as e:
         logger.exception("Run %s failed", run.id)
-        run_store.finish_run(run.id, TaskStatus.FAILED, redact(str(e)))
+        run_store.finish_run(run.id, RunStatus.FAILED, redact(str(e)))
     else:
-        run_store.finish_run(run.id, TaskStatus.SUCCESS, redact(result))
+        run_store.finish_run(run.id, RunStatus.SUCCESS, redact(result))
 
 
 def run_worker(
@@ -63,7 +63,7 @@ def run_worker(
     agent: Agent,
     run_store: RunStore,
     chat_store: ChatStore,
-    execute_run: Callable[[Run], None],
+    execute_run: Callable[[RunInput], None],
     discard_sandbox: Callable[[str], None],
 ):
     """The agent only replies to chats. execute_run waits for a run to end."""

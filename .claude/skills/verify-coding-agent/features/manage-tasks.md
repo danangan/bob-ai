@@ -1,0 +1,49 @@
+# Manage tasks
+
+A user can follow a task's progress, read its result and logs, see its schedule, and cancel, retry or delete it.
+
+## Sub-features
+
+- `task-result` shows a successful run's result.
+- `task-logs` shows what the agent did.
+- `task-fail` shows why a run failed.
+- `task-cancel` stops a run after confirmation.
+- `task-retry` puts a failed or cancelled task back in the queue.
+- `task-schedule` shows a task's schedule and next run.
+- `task-delete` deletes a task, its runs and its logs after confirmation.
+
+## How to get to it (user POV)
+
+- Choose `Task history` in the sidebar, then a task.
+- Choose a task under `Recent tasks` in the sidebar.
+
+## Driving it with verify.mjs
+
+Preconditions:
+
+- A new run, as described in the [baseline](./README.md#baseline-preconditions).
+- Tasks are created with the app's API, because the [form needs GitHub](./create-task.md). Each `POST` must return status 202.
+
+Steps:
+
+- **Set up a successful task.** Run `v api POST /tasks '{"instruction":"Sum job [calc]","repo":"verify/example"}'`. The status is 202.
+- **See the result.** Open the task from the history. Run `v click link "Task history"`, `v open "Sum job [calc]"`, `v wait "Stub reply: calculator returned 42" 90` and `v capture manage-tasks/result`. The run was successful and its result is shown.
+- **Read the logs.** Choose `Logs`. Run `v click button "Logs"`, `v wait "Tool result"`, `v capture manage-tasks/logs` and `v db "SELECT r.status, COUNT(*) AS logs FROM runs r JOIN logs l ON l.run_id = r.id GROUP BY r.id"`. The calculator call and its result are listed. The database has one successful run with five logs.
+- **Open it from recent tasks.** Open another page, then the recent task. Run `v click link "New task"`, `v click link "Success Sum job [calc]"` and `v wait "Stub reply: calculator returned 42"`. The same task opens.
+- **Delete it.** Choose `Delete`, then confirm. Run `v click button "Delete"`, `v wait "Delete this task?"`, `v capture manage-tasks/delete-confirm`, `v click button "Delete"` and `v wait "The agent works on the repo and opens a pull request."`. The new task page opens.
+- **Check it was deleted.** Open the history. Run `v click link "Task history"`, `v wait "No tasks yet."`, `v capture manage-tasks/deleted` and `v db "SELECT (SELECT COUNT(*) FROM tasks) AS tasks, (SELECT COUNT(*) FROM runs) AS runs, (SELECT COUNT(*) FROM logs) AS logs"`. The history is empty and all counts are 0.
+- **See a schedule.** Create a scheduled task, then open it. Run `v api POST /tasks '{"instruction":"Monthly job","repo":"verify/example","schedule":"0 9 15 * *","timezone":"UTC"}'`, `v click link "Task history"`, `v open "Monthly job"`, `v wait "Next run"` and `v capture manage-tasks/schedule`. The page shows the schedule, its time zone and the next run.
+- **See a failure.** Create a task that fails, then open it. Run `v api POST /tasks '{"instruction":"Broken job [fail]","repo":"verify/example"}'`, `v click link "Task history"`, `v open "Broken job [fail]"`, `v wait "Stub LLM failure" 90`, `v wait "Retry"` and `v capture manage-tasks/failed`. The error and `Retry` are shown.
+- **Start a long task.** Create it, then wait for its run. Run `v api POST /tasks '{"instruction":"Long job [slow]","repo":"verify/example"}'`, `v click link "Task history"`, `v open "Long job [slow]"`, `v wait "In progress" 90` and `v capture manage-tasks/running`. It's in progress.
+- **Cancel it.** Choose `Cancel`, then confirm. Run `v click button "Cancel"`, `v wait "Cancel this run?"`, `v capture manage-tasks/cancel-confirm`, `v click button "Cancel run"`, `v wait "Cancelled" 30`, `v capture manage-tasks/cancelled` and `v db "SELECT t.queued, r.status, r.finished_at IS NOT NULL AS finished FROM tasks t JOIN runs r ON r.task_id = t.id WHERE t.instruction = 'Long job [slow]'"`. The page shows `Cancelled`. The database has `queued` 0, status `cancelled` and `finished` 1.
+- **Retry it.** Choose `Retry`. Run `v click button "Retry"`, `v gone "Retry"`, `v capture manage-tasks/retried` and `v api GET /tasks`. The button disappears, and the API shows `Long job [slow]` as `pending` or `running`.
+
+## Gotchas
+
+- An idle worker can take up to 60 seconds to find a task. After finishing a run, it immediately looks for another.
+- Runs happen one at a time. A retried task keeps its original place in the queue, so run the `[slow]` steps last.
+- The UI shows a `running` task as `In progress`.
+- In the sidebar, a task link's name starts with its status, such as `Success Sum job [calc]`. In the history, it also has the repository and time, so use `v open`.
+- `v api` exits with 0 even for an error response. Check `status`.
+- `v db` uses the current table names. After a data model change, run `v db "SELECT sql FROM sqlite_master"`.
+- This doesn't cover a scheduled run starting by itself, Git, pull requests or VMs. Cancelling doesn't prove that a VM is deleted.

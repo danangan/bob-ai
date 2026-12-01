@@ -1,6 +1,7 @@
 import logging
 import shutil
 import sys
+from pathlib import Path
 
 import uvicorn
 
@@ -17,14 +18,27 @@ from .core.sandbox.workspace import WorkspaceSandboxProvider
 from .core.store.chat import ChatStore
 from .core.store.run import RunStore
 from .core.store.task import TaskStore
+from .core.store.upgrade import needs_upgrade, upgrade
 from .core.store.user_config import UserConfigStore, open_user_config_store
-from .core.worker import do_run, run_worker
+from .core.worker import do_run, run_worker, worker_lock
 
 
 def _load_config() -> Config:
     config = Config()
     logging.basicConfig(level=logging.DEBUG if config.debug else logging.INFO)
     return config
+
+
+def _worker_lock_path(config: Config) -> Path:
+    return config.database_path.with_suffix(".worker.lock")
+
+
+def _upgrade_database(config: Config):
+    """Not for runs, since the API and worker that started one may be older."""
+    if needs_upgrade(config.database_path):
+        # An older worker would keep using the old tables. This can take hours.
+        with worker_lock(_worker_lock_path(config)):
+            upgrade(config.database_path)
 
 
 def _create_github_helper(
@@ -47,6 +61,7 @@ def _create_sandbox_provider(
 
 def api():
     config = _load_config()
+    _upgrade_database(config)
     user_config_store = open_user_config_store(config.database_path)
     app = create_app(
         task_store=TaskStore(config.database_path),
@@ -89,9 +104,10 @@ def _discard_sandbox(id: str):
 
 def worker():
     config = _load_config()
+    _upgrade_database(config)
     run_store = RunStore(config.database_path)
     run_worker(
-        config.database_path.with_suffix(".worker.lock"),
+        _worker_lock_path(config),
         _create_agent(config),
         run_store,
         ChatStore(config.database_path),
@@ -106,5 +122,5 @@ def run(run_id: str):
     """Does a run the worker has started."""
     config = _load_config()
     run_store = RunStore(config.database_path)
-    if started := run_store.get_run(run_id):
+    if started := run_store.get_run_input(run_id):
         do_run(started, _create_agent(config), run_store)

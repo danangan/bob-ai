@@ -10,7 +10,7 @@ from test_context_middleware import CONTEXT_WINDOW, FakeModel
 from coding_agent.core.agent.agent import _describe
 from coding_agent.core.agent.log import MessageLogger
 from coding_agent.core.agent.middleware import create_context_middleware
-from coding_agent.core.models import TaskRequest, TaskStatus
+from coding_agent.core.models import RunStatus, TaskRequest
 from coding_agent.core.redaction import PLACEHOLDER, redact, redact_log
 from coding_agent.core.store.run import RunStore
 from coding_agent.core.store.task import TaskStore
@@ -131,7 +131,7 @@ def test_every_stored_log_is_redacted(tmp_path):
     run = store.start_next_run()
     assert run
     store.add_log(run.id, {"type": "tool", "content": GITHUB})
-    store.finish_run(run.id, TaskStatus.FAILED, "password: hunter2")
+    store.finish_run(run.id, RunStatus.FAILED, "password: hunter2")
     assert GITHUB not in str(store.get_logs(run.id))
     assert "hunter2" not in str(store.get_logs(run.id))
     assert GITHUB.encode() not in path.read_bytes()

@@ -1,0 +1,354 @@
+import multiprocessing
+import sqlite3
+import stat
+import subprocess
+import sys
+from contextlib import closing
+
+import pytest
+
+from coding_agent.core.models import TaskRequest, TaskStatus
+from coding_agent.core.store.run import RunStore
+from coding_agent.core.store.task import TaskStore
+from coding_agent.core.store.task_db import VERSION, OutdatedDatabaseError
+from coding_agent.core.store.upgrade import needs_upgrade, upgrade
+
+# Before runs, schedules and logs
+FIRST_SCHEMA = """
+CREATE TABLE tasks (
+    id TEXT PRIMARY KEY, instruction TEXT NOT NULL, repo TEXT NOT NULL,
+    base_branch TEXT NOT NULL, model TEXT, status TEXT NOT NULL, result TEXT,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+"""
+LOGS_SCHEMA = """
+CREATE TABLE logs (
+    id TEXT NOT NULL, -- The task's ID
+    log TEXT NOT NULL CHECK (json_valid(log))
+);
+CREATE INDEX logs_id ON logs (id);
+"""
+# The last one before versions. Dropping columns edits this text, so the comments matter.
+RUNS_SCHEMA = (
+    """
+CREATE TABLE tasks (
+    id TEXT PRIMARY KEY,
+    instruction TEXT NOT NULL,
+    repo TEXT NOT NULL,
+    base_branch TEXT NOT NULL,
+    model TEXT,
+    status TEXT NOT NULL, -- The latest run's, unless it's waiting for one
+    result TEXT, -- Only written by versions without runs
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    schedule TEXT, -- Cron, or NULL for a one-time task
+    timezone TEXT,
+    next_run_at TEXT
+);
+CREATE TABLE runs (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    status TEXT NOT NULL,
+    result TEXT,
+    started_at TEXT NOT NULL,
+    finished_at TEXT
+);
+CREATE INDEX runs_task_id ON runs (task_id, started_at);
+CREATE UNIQUE INDEX runs_unfinished
+    ON runs (task_id) WHERE status IN ('running', 'cancelling');
+"""
+    + LOGS_SCHEMA
+)
+
+
+@pytest.fixture
+def path(tmp_path):
+    return tmp_path / "tasks.db"
+
+
+@pytest.fixture
+def backup(path):
+    return path.with_name(f"{path.name}.before-v{VERSION}")
+
+
+def execute(path, sql, *args):
+    with closing(sqlite3.connect(path)) as conn, conn:
+        return conn.execute(sql, args).fetchall()
+
+
+def create(path, schema):
+    with closing(sqlite3.connect(path)) as conn:
+        conn.executescript(schema)
+
+
+def dump(path):
+    with closing(sqlite3.connect(path)) as conn:
+        return list(conn.iterdump())
+
+
+def add_task(path, id, status, result=None, schedule=None):
+    execute(
+        path,
+        "INSERT INTO tasks (id, instruction, repo, base_branch, status, result,"
+        " created_at, updated_at) VALUES (?, 'Fix', 'o/r', 'main', ?, ?, '1', '2')",
+        id,
+        status,
+        result,
+    )
+    if schedule:
+        execute(
+            path,
+            "UPDATE tasks SET schedule = ?, timezone = 'UTC', next_run_at = '9999'"
+            " WHERE id = ?",
+            schedule,
+            id,
+        )
+
+
+def add_run(path, id, task_id, status, started_at, result=None):
+    execute(
+        path,
+        "INSERT INTO runs VALUES (?, ?, ?, ?, ?, NULL)",
+        id,
+        task_id,
+        status,
+        result,
+        started_at,
+    )
+
+
+def add_log(path, id, content):
+    execute(path, "INSERT INTO logs VALUES (?, json_object('content', ?))", id, content)
+
+
+def contents(runs, run_id):
+    return [log["content"] for log in runs.get_logs(run_id)]
+
+
+# Task, its status, its runs' statuses, and its schedule
+TASKS = [
+    ("queued", "pending", [], None),
+    ("retried", "pending", ["failed"], None),
+    ("running", "running", ["failed", "running"], None),
+    ("cancelling", "cancelling", ["cancelling"], None),
+    ("success", "success", ["failed", "success"], None),
+    ("failed", "failed", ["success", "failed"], None),
+    ("cancelled", "cancelled", ["cancelled"], None),
+    ("never-ran", "cancelled", [], None),
+    ("waiting", "scheduled", [], "0 * * * *"),
+    ("scheduled-success", "success", ["success"], "0 * * * *"),
+    ("scheduled-retry", "pending", ["failed"], "0 * * * *"),
+]
+
+
+@pytest.fixture
+def latest(path):
+    """The last version before versions were numbered."""
+    create(path, RUNS_SCHEMA)
+    for id, status, run_statuses, schedule in TASKS:
+        add_task(path, id, status, schedule=schedule)
+        for i, run_status in enumerate(run_statuses):
+            add_run(path, f"{id}-{i}", id, run_status, str(i), f"result {i}")
+            add_log(path, f"{id}-{i}", f"log {i}")
+    return path
+
+
+def test_upgrade_keeps_everything(latest, backup):
+    assert needs_upgrade(latest)
+    runs_before = execute(latest, "SELECT * FROM runs ORDER BY rowid")
+    logs_before = execute(latest, "SELECT rowid, * FROM logs ORDER BY rowid")
+    upgrade(latest)
+    assert not needs_upgrade(latest)
+
+    tasks, runs = TaskStore(latest), RunStore(latest)
+    for id, status, run_statuses, schedule in TASKS:
+        task = tasks.get_task(id)
+        assert task
+        assert (id, task["status"], task["schedule"]) == (id, status, schedule)
+        assert task["next_run_at"] == ("9999" if schedule else None)
+        assert (task["created_at"], task["updated_at"]) == ("1", "2")
+        page = runs.list_runs(id, 10)
+        assert [r["status"] for r in page["items"]] == run_statuses[::-1]
+        for i in range(len(run_statuses)):
+            assert contents(runs, f"{id}-{i}") == [f"log {i}"]
+    assert execute(latest, "SELECT * FROM runs ORDER BY rowid") == runs_before
+    assert execute(latest, "SELECT rowid, * FROM logs ORDER BY rowid") == logs_before
+    assert execute(latest, "PRAGMA integrity_check") == [("ok",)]
+
+    queued = []
+    runs.end_interrupted_runs("interrupted")
+    while run := runs.start_next_run():
+        queued.append(run.task_id)
+    assert sorted(queued) == ["queued", "retried", "scheduled-retry"]
+
+
+def test_upgraded_and_new_databases_have_the_same_tables(latest, tmp_path):
+    upgrade(latest)
+    new = tmp_path / "new.db"
+    for path in (latest, new):
+        TaskStore(path)
+
+    def tables(path):
+        return {
+            table: {
+                (name, type, not_null)
+                for _, name, type, not_null, *_ in execute(
+                    path, f"PRAGMA table_info({table})"
+                )
+            }
+            for table in ("tasks", "runs", "logs")
+        }
+
+    def indexes(path):
+        return execute(
+            path,
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL"
+            " ORDER BY name",
+        )
+
+    assert tables(latest) == tables(new)
+    assert indexes(latest) == indexes(new)
+    for path in (latest, new):
+        assert execute(path, "PRAGMA user_version") == [(VERSION,)]
+
+
+def test_backup_is_private_and_complete(latest, backup):
+    latest.chmod(0o644)
+    execute(latest, "CREATE TABLE user_config (config TEXT)")
+    execute(latest, "INSERT INTO user_config VALUES ('secret')")
+    before = dump(latest)
+    upgrade(latest)
+    assert dump(backup) == before
+    assert stat.S_IMODE(backup.stat().st_mode) == 0o600
+    assert {p.name for p in latest.parent.iterdir()} == {latest.name, backup.name}
+    assert execute(latest, "SELECT * FROM user_config") == [("secret",)]
+
+
+def test_failed_upgrade_changes_nothing(latest):
+    execute(latest, "UPDATE tasks SET status = 'success' WHERE id = 'failed'")
+    before = dump(latest)
+    with pytest.raises(RuntimeError, match="1 task"):
+        upgrade(latest)
+    assert dump(latest) == before
+    assert needs_upgrade(latest)
+
+    execute(latest, "UPDATE tasks SET status = 'failed' WHERE id = 'failed'")
+    upgrade(latest)
+    assert not needs_upgrade(latest)
+
+
+def test_upgrade_only_happens_once(latest, backup):
+    upgrade(latest)
+    modified = backup.stat().st_mtime_ns
+    after = dump(latest)
+    upgrade(latest)
+    assert (dump(latest), backup.stat().st_mtime_ns) == (after, modified)
+
+
+def test_processes_can_upgrade_at_once(latest, backup):
+    before = dump(latest)
+    with multiprocessing.get_context("spawn").Pool(4) as pool:
+        pool.map(upgrade, [latest] * 4)
+    assert not needs_upgrade(latest)
+    assert dump(backup) == before
+
+
+@pytest.mark.parametrize("schema", [FIRST_SCHEMA, FIRST_SCHEMA + LOGS_SCHEMA])
+def test_tasks_from_before_runs_get_one(path, schema):
+    create(path, schema)
+    expected = {
+        "success": ("success", "done"),
+        "failed": ("failed", "broken"),
+        "no-result": ("failed", None),
+        "running": ("running", None),
+    }
+    for id, (status, result) in expected.items():
+        add_task(path, id, status, result)
+    add_task(path, "pending", "pending")
+    if "logs" in schema:
+        add_task(path, "retried", "pending")
+        for id in ("success", "retried"):
+            add_log(path, id, f"{id} log")
+    upgrade(path)
+
+    tasks, runs = TaskStore(path), RunStore(path)
+    for id, (status, result) in expected.items():
+        task, page = tasks.get_task(id), runs.list_runs(id, 10)
+        assert task
+        assert (task["status"], page["total"]) == (status, 1)
+        run = page["items"][0]
+        assert (run["status"], run["result"]) == (status, result)
+    assert runs.list_runs("pending", 10)["total"] == 0
+    if "logs" in schema:
+        assert contents(runs, "success") == ["success log"]
+        assert runs.list_runs("retried", 10)["items"][0]["status"] == "failed"
+        retried = tasks.get_task("retried")
+        assert retried and retried["status"] == TaskStatus.PENDING
+
+
+def test_result_saved_by_a_worker_from_before_runs_is_kept(path):
+    create(path, RUNS_SCHEMA)
+    add_task(path, "task", "success", "PR")
+    add_run(path, "task", "task", "running", "1")
+    upgrade(path)
+    run = RunStore(path).list_runs("task", 10)["items"][0]
+    assert (run["status"], run["result"]) == ("success", "PR")
+
+
+def test_new_databases_do_not_need_an_upgrade(path):
+    assert not needs_upgrade(path)
+    TaskStore(path).create_task(TaskRequest(instruction="Fix", repo="o/r"))
+    assert not needs_upgrade(path)
+    assert RunStore(path).start_next_run()
+
+
+@pytest.mark.parametrize("store", [TaskStore, RunStore])
+def test_stores_do_not_change_other_versions(latest, store):
+    before = dump(latest)
+    with pytest.raises(OutdatedDatabaseError):
+        store(latest)
+    assert dump(latest) == before
+
+    upgrade(latest)
+    execute(latest, f"PRAGMA user_version = {VERSION + 1}")
+    with pytest.raises(OutdatedDatabaseError):
+        store(latest)
+    assert not needs_upgrade(latest)
+
+
+def test_app_waits_for_an_older_worker_before_upgrading(latest):
+    lock = (
+        "import pathlib, sys\n"
+        "from coding_agent.core.worker import worker_lock\n"
+        "with worker_lock(pathlib.Path(sys.argv[1])):\n"
+        "    print('locked', flush=True)\n"
+        "    sys.stdin.read()\n"
+    )
+    start = (
+        "import pathlib, sys, types\n"
+        "from coding_agent.main import _upgrade_database\n"
+        "path = pathlib.Path(sys.argv[1])\n"
+        "print('ready', flush=True)\n"
+        "_upgrade_database(types.SimpleNamespace(database_path=path))\n"
+    )
+    before = dump(latest)
+    lock_path = str(latest.with_suffix(".worker.lock"))
+    with subprocess.Popen(
+        [sys.executable, "-c", lock, lock_path],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    ) as older_worker:
+        assert older_worker.stdout and older_worker.stdout.readline() == "locked\n"
+        with subprocess.Popen(
+            [sys.executable, "-c", start, str(latest)],
+            stdout=subprocess.PIPE,
+            text=True,
+        ) as app:
+            assert app.stdout and app.stdout.readline() == "ready\n"
+            with pytest.raises(subprocess.TimeoutExpired):
+                app.wait(3)
+            assert dump(latest) == before
+            older_worker.kill()
+            assert app.wait(20) == 0
+    assert not needs_upgrade(latest)

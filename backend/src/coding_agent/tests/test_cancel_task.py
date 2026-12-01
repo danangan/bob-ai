@@ -9,7 +9,7 @@ from threading import Thread
 
 import pytest
 
-from coding_agent.core.models import TaskRequest, TaskStatus
+from coding_agent.core.models import RunStatus, TaskRequest, TaskStatus
 from coding_agent.core.run_process import execute_run
 from coding_agent.core.store.run import RunStore
 from coding_agent.core.store.task import TaskStore
@@ -72,7 +72,7 @@ def test_pending_task_is_cancelled_immediately_and_never_runs(tasks, runs):
 
 
 def test_cancelling_a_queued_retry_restores_the_latest_runs_status(tasks, runs, run):
-    runs.finish_run(run.id, TaskStatus.FAILED, "broken")
+    runs.finish_run(run.id, RunStatus.FAILED, "broken")
     tasks.retry_task(run.task_id)
     assert tasks.cancel_task(run.task_id)
     assert statuses(tasks, runs, run) == (TaskStatus.FAILED, TaskStatus.FAILED)

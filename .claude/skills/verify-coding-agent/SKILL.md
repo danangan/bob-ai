@@ -1,0 +1,108 @@
+---
+name: verify-coding-agent
+description: Drives the Coding Agent desktop app's real React UI, API, worker and SQLite database in an isolated headless run, and captures evidence. Use to prove that a change to chats, tasks, runs, schedules, settings, the UI or the backend works for a user. Doesn't cover the Tauri shell, Lima VMs or GitHub.
+---
+
+# Verify Coding Agent
+
+**Never use `run.sh`, `npm run app:dev` or the installed app for verification.** They use the user's data in `~/.coding-agent`, and launching can upgrade its database. Only drive runs you started.
+
+| Real | Replaced or blocked |
+| --- | --- |
+| React UI (Vite, headless Chrome) | Tauri shell and WebView: [tauri-shim.js](scripts/tauri-shim.js) |
+| API, token check, worker, run processes | LLM server: [fake-llm.mjs](scripts/fake-llm.mjs) |
+| Agent loop and calculator tool | GitHub: not set up |
+| SQLite and secret encryption | Lima: the stub never asks for a sandbox |
+
+Each run has its own home folder, database, token, Lima folder and ports, so runs with different names can be used at the same time. The backend doesn't get your environment variables or load `.env`. Its proxy settings block requests to other computers, but only for clients that use them. This isn't an OS sandbox: **don't add stub scenarios that run commands, turn off the app's sandbox, or enter real keys.**
+
+## Launch
+
+Requires macOS, Node.js 20+, Google Chrome and [uv](https://docs.astral.sh/uv/). For a new checkout, from the repo root:
+
+```sh
+(cd backend && uv sync)
+(cd ui && npm ci)
+(cd .claude/skills/verify-coding-agent && npm ci --ignore-scripts)
+```
+
+Start each Bash call from the repo root with this, since shell functions aren't kept between calls. Use your own run name (1-16 of `a-z`, `0-9`, `-`). `set -e` matters: otherwise, a failed step can be followed by a misleading capture.
+
+```sh
+set -euo pipefail
+v() { .claude/skills/verify-coding-agent/scripts/verify.mjs --run my-run "$@"; }
+```
+
+```sh
+v up
+```
+
+It's ready when `v up` prints JSON, usually in under a minute. By then, the new database has the stub LLM server's settings, the worker has logged `Worker ready`, and the UI's main navigation is visible. If it fails, it cleans up and prints where the logs are.
+
+To stop it, see [Cleanup](#cleanup).
+
+## Doctor
+
+```sh
+v doctor
+```
+
+Run it after launch, before capturing final evidence, and whenever something looks wrong. It only reads, and exits with 1 if a check fails. It checks the processes, API port, checkout, token and source.
+
+If `source is unchanged since launch` fails, someone edited `backend/src` or `ui/src`. Run `v down`, then `v up`, and repeat the journey. The API and worker keep their old code, but each task's process loads the new code.
+
+## Drive
+
+Choose a journey from the [feature map](features/README.md). Run `v` without a command to list them all.
+
+```sh
+v click link "New chat"        # ARIA role and exact name
+v open "Sum job"               # Link in the main area that contains this text
+v fill "Message" "Hello"       # Exact label
+v press Enter
+v wait "Stub reply: ok" 30     # Not case-sensitive, and matches part of the text
+v snapshot                     # Shows roles and names
+```
+
+Text in the user's message or the task's instruction chooses the stub's response:
+
+| Text | Response |
+| --- | --- |
+| `[calc]` | Calls the real calculator, then replies `Stub reply: calculator returned 42` |
+| `[slow]` | Waits 2 minutes, then replies `Stub reply: slow` |
+| `[fail]` | Returns an error: `Stub LLM failure` |
+| Anything else | Replies `Stub reply: ok` |
+
+## Evidence
+
+`v up` prints the run's `artifacts` folder, `.claude/skills/verify-coding-agent/artifacts/<run>-<time>/`. Git ignores it.
+
+- `v capture <feature>/<step>` saves a screenshot and the ARIA tree.
+- `actions.jsonl` has every page, `api`, `db` and `logs` command, with its result or error. It doesn't include `doctor`, so report that output separately.
+- `logs/` is added by `v down`.
+
+Proof must:
+
+- Use the UI path being tested. Only use `v api` for setup the feature file allows, or to check results.
+- Capture the action as well as its result.
+- Check side effects with `v db`, `v api` or `v logs`, not only the page. `v db` is read-only.
+- Cover every entry point that the change affects. Report the ones you couldn't reach, with the command and error.
+- Say that the Tauri shell was replaced.
+
+For `ui/src-tauri` changes, also run `(cd ui/src-tauri && cargo test --locked)`. It only covers service installation. **These remain unverified:** the native window and WebKit, Rust token reading, Tauri's HTTP plugin and permissions, starting and stopping the backend from the app, opening external links, the launchd service, and packaged builds. Those need a separate macOS user account or Mac, so the user's data isn't used.
+
+## Cleanup
+
+Always run this, including after a failure:
+
+```sh
+v down
+```
+
+It stops only this run's processes, copies their logs to the evidence, then deletes the run's temporary folder. If the supervisor crashed, it finds the backend processes by their working directory. If it can't stop everything, it reports an error and deletes nothing. With a task or reply in progress, this takes about 10 seconds. The evidence is kept.
+
+Never stop processes by name. The user or another agent may be running the app or its tests.
+
+## Helpers
+
+[verify.mjs](scripts/verify.mjs) is the only script to run directly. It starts [supervisor.mjs](scripts/supervisor.mjs), which owns the browser, UI, backend and stub. They share [common.mjs](scripts/common.mjs).

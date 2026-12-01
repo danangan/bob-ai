@@ -3,8 +3,11 @@ import { fetch } from '@tauri-apps/plugin-http'
 
 export type RunStatus = 'running' | 'success' | 'failed' | 'cancelling' | 'cancelled'
 
-/** The latest run's status, unless the task is waiting for a run. */
+/** The latest run's status, unless the task is waiting for a run or was cancelled
+ * before its first one. */
 export type TaskStatus = RunStatus | 'scheduled' | 'pending'
+
+export type ReplyStatus = 'pending' | 'running' | 'success' | 'failed'
 
 export interface Task {
   id: string
@@ -63,7 +66,7 @@ export interface ChatMessage {
   id: number
   role: 'user' | 'assistant'
   content: string
-  status: TaskStatus
+  status: ReplyStatus
   steps: string[]
   created_at: string
 }
@@ -219,5 +222,5 @@ export const sendMessage = (id: string, message: string) =>
 
 export const deleteChat = (id: string) => request<void>(chatPath(id), { method: 'DELETE' })
 
-export const isActive = (status: TaskStatus) =>
+export const isActive = (status: TaskStatus | ReplyStatus) =>
   status === 'pending' || status === 'running' || status === 'cancelling'

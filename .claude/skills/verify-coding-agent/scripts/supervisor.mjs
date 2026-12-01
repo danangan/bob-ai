@@ -1,0 +1,325 @@
+// Owns everything one run starts. `verify up` starts it, so don't run it directly.
+import { spawn } from 'node:child_process'
+import { appendFileSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs'
+import http from 'node:http'
+import { createRequire } from 'node:module'
+import net from 'node:net'
+import path from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { pathToFileURL } from 'node:url'
+import { chromium } from 'playwright-core'
+import { fingerprint, PYTHON, REPO, runPaths, SKILL } from './common.mjs'
+import { startFakeLLM } from './fake-llm.mjs'
+
+const [run, artifacts] = process.argv.slice(2)
+const paths = runPaths(run)
+const UI = path.join(REPO, 'ui')
+const APP_API = 'http://127.0.0.1:8000' // Hard-coded in ui/src/api.ts
+const READY_MS = 90_000
+const STOP_MS = 10_000
+
+const children = {}
+const cleanups = []
+let stopping = false
+
+const logTo = (name) => (entry) =>
+  appendFileSync(
+    path.join(paths.logs, `${name}.log`),
+    `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`,
+  )
+
+async function stop(code) {
+  if (stopping) return
+  stopping = true
+  // The API and worker stop when their stdin closes
+  for (const child of Object.values(children)) child.stdin.end()
+  const running = () => Object.values(children).filter((c) => c.exitCode === null && c.signalCode === null)
+  const deadline = Date.now() + STOP_MS
+  while (running().length && Date.now() < deadline) await sleep(100)
+  // A run stops when the worker does, since that closes its stdin
+  for (const child of running()) child.kill('SIGKILL')
+  while (running().length) await sleep(100)
+  for (const cleanup of cleanups.reverse()) await cleanup().catch((e) => console.error(e))
+  process.exit(code)
+}
+
+function handleSignals() {
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.removeAllListeners(signal)
+    process.on(signal, () => stop(0))
+  }
+}
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer()
+    server.on('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address()
+      server.close(() => resolve(port))
+    })
+  })
+}
+
+function backendEnv(port) {
+  // Not process.env, which can have real keys
+  return {
+    PATH: process.env.PATH,
+    USER: process.env.USER,
+    LANG: process.env.LANG ?? 'en_US.UTF-8',
+    HOME: paths.home,
+    TMPDIR: path.join(paths.dir, 'tmp'),
+    LIMA_HOME: path.join(paths.home, '.lima'),
+    DATABASE_PATH: paths.db,
+    CODING_AGENT_ENV_FILE: path.join(paths.dir, 'empty.env'),
+    // DeepEval would also load .env
+    DEEPEVAL_DISABLE_DOTENV: '1',
+    DEEPEVAL_TELEMETRY_OPT_OUT: '1',
+    HOST: '127.0.0.1',
+    PORT: String(port),
+    DEBUG: 'false',
+    LLM_MODEL: 'verify-model',
+    LLM_CONTEXT_WINDOW: '32768',
+    GH_AUTHOR_NAME: 'verify',
+    GH_AUTHOR_EMAIL: 'verify@example.invalid',
+    // Nothing listens there, so clients that use a proxy can't reach the internet
+    HTTP_PROXY: 'http://127.0.0.1:9',
+    HTTPS_PROXY: 'http://127.0.0.1:9',
+    NO_PROXY: '127.0.0.1,localhost',
+    PYTHONUNBUFFERED: '1',
+    PYTHONDONTWRITEBYTECODE: '1',
+  }
+}
+
+function startBackend(role, env) {
+  const log = openSync(path.join(paths.logs, `${role}.log`), 'a')
+  const child = spawn(PYTHON, ['-m', 'coding_agent.sidecar', role], {
+    cwd: paths.dir,
+    env,
+    stdio: ['pipe', log, log],
+  })
+  child.on('error', (e) => console.error(`Could not start ${role}:`, e))
+  child.stdin.on('error', () => {})
+  children[role] = child
+}
+
+async function waitFor(name, check) {
+  const deadline = Date.now() + READY_MS
+  while (Date.now() < deadline) {
+    for (const [role, child] of Object.entries(children)) {
+      if (child.exitCode !== null || child.signalCode !== null) throw new Error(`${role} stopped, see ${role}.log`)
+    }
+    if (await check().catch(() => false)) return
+    await sleep(250)
+  }
+  throw new Error(`${name} wasn't ready after ${READY_MS / 1000}s`)
+}
+
+const readToken = () => readFileSync(paths.token, 'utf8').trim()
+
+async function callApi(apiUrl, method, apiPath, body) {
+  const res = await fetch(`${apiUrl}${apiPath}`, {
+    method,
+    headers: { Authorization: `Bearer ${readToken()}`, 'Content-Type': 'application/json' },
+    body,
+  })
+  return { status: res.status, body: await res.text() }
+}
+
+async function startUI(port) {
+  const require = createRequire(path.join(UI, 'package.json'))
+  const vitePackage = require.resolve('vite/package.json')
+  const vite = await import(pathToFileURL(path.join(path.dirname(vitePackage), 'dist/node/index.js')))
+  const server = await vite.createServer({
+    root: UI,
+    configFile: path.join(UI, 'vite.config.ts'),
+    cacheDir: path.join(paths.dir, 'vite'),
+    logLevel: 'warn',
+    // Keeps the UI as it was at launch, at least for modules that are already loaded
+    server: { host: '127.0.0.1', port, strictPort: true, hmr: false, watch: null },
+  })
+  cleanups.push(() => server.close())
+  // Vite's handler would exit before the backend stops
+  handleSignals()
+  await server.listen()
+}
+
+async function openPage(uiUrl, apiUrl) {
+  const browser = await chromium.launch({
+    channel: 'chrome',
+    headless: true,
+    handleSIGINT: false,
+    handleSIGTERM: false,
+    handleSIGHUP: false,
+  })
+  cleanups.push(() => browser.close())
+  const context = await browser.newContext({ viewport: { width: 1200, height: 800 } })
+  context.setDefaultTimeout(10_000)
+  const logBrowser = logTo('browser')
+
+  // Same URL scope as ui/src-tauri/capabilities/default.json
+  await context.exposeFunction('__verifyFetch', async ({ method, url, headers, body }) => {
+    if (!url.startsWith(`${APP_API}/`)) throw new Error(`URL isn't allowed: ${url}`)
+    const res = await fetch(url.replace(APP_API, apiUrl), {
+      method,
+      headers: headers.filter(([name]) => name.toLowerCase() !== 'content-length'),
+      body: ['GET', 'HEAD'].includes(method) ? undefined : body,
+    })
+    logBrowser({ request: `${method} ${url.slice(APP_API.length)}`, status: res.status })
+    return {
+      status: res.status,
+      statusText: res.statusText,
+      url,
+      headers: [...res.headers],
+      body: await res.text(),
+    }
+  })
+  await context.exposeFunction('__verifyToken', readToken)
+  await context.addInitScript({ path: path.join(SKILL, 'scripts/tauri-shim.js') })
+  // Keeps the page on this computer
+  await context.route(
+    (url) => url.protocol.startsWith('http') && url.origin !== new URL(uiUrl).origin,
+    (route) => route.abort(),
+  )
+
+  const page = await context.newPage()
+  page.on('pageerror', (e) => logBrowser({ error: String(e) }))
+  page.on('console', (m) => m.type() === 'error' && logBrowser({ console: m.text() }))
+  await page.goto(uiUrl)
+  await page.getByRole('navigation', { name: 'Main' }).waitFor({ timeout: READY_MS })
+  return page
+}
+
+const visibleText = (page, text) => page.getByText(text).filter({ visible: true }).first()
+
+const seconds = (value, fallback) => {
+  const n = Number(value ?? fallback)
+  if (!(n > 0)) throw new Error(`Invalid number of seconds: ${value}`)
+  return n * 1000
+}
+
+function createCommands(page, apiUrl, state) {
+  return {
+    ping: () => ({
+      ...state,
+      children: Object.fromEntries(
+        Object.entries(children).map(([role, c]) => [
+          role,
+          { pid: c.pid, running: c.exitCode === null && c.signalCode === null },
+        ]),
+      ),
+    }),
+    goto: async (hash) => {
+      if (!hash?.startsWith('#/')) throw new Error('Use a route such as #/chats/new')
+      await page.evaluate((value) => {
+        window.location.hash = value
+      }, hash)
+      return page.url()
+    },
+    reload: async () => {
+      await page.reload()
+      await page.getByRole('navigation', { name: 'Main' }).waitFor()
+      return page.url()
+    },
+    click: async (role, name) => {
+      await page.getByRole(role, { name, exact: true }).click()
+      return page.url()
+    },
+    open: async (text) => {
+      await page.getByRole('main').getByRole('link').filter({ hasText: text }).click()
+      return page.url()
+    },
+    fill: async (label, value) => {
+      await page.getByLabel(label, { exact: true }).fill(value)
+      return 'filled'
+    },
+    press: async (key) => {
+      await page.keyboard.press(key)
+      return page.url()
+    },
+    wait: async (text, timeout) => {
+      await visibleText(page, text).waitFor({ timeout: seconds(timeout, 10) })
+      return `visible: ${text}`
+    },
+    gone: async (text, timeout) => {
+      await visibleText(page, text).waitFor({ state: 'hidden', timeout: seconds(timeout, 10) })
+      return `not visible: ${text}`
+    },
+    snapshot: () => page.locator('body').ariaSnapshot(),
+    capture: async (name) => {
+      if (!/^[a-z0-9][a-z0-9/-]*$/.test(name ?? '')) throw new Error('Use a name such as chat/reply')
+      const file = path.join(artifacts, name)
+      mkdirSync(path.dirname(file), { recursive: true })
+      await page.screenshot({ path: `${file}.png` })
+      writeFileSync(
+        `${file}.aria.txt`,
+        `URL: ${page.url()}\n\n${await page.locator('body').ariaSnapshot()}\n`,
+      )
+      return [`${file}.png`, `${file}.aria.txt`]
+    },
+    api: (method, apiPath, body) => callApi(apiUrl, method, apiPath, body),
+  }
+}
+
+async function serve(commands) {
+  const server = http.createServer(async (req, res) => {
+    let raw = ''
+    for await (const chunk of req) raw += chunk
+    let reply
+    try {
+      const { command, args = [] } = JSON.parse(raw)
+      if (!Object.hasOwn(commands, command)) throw new Error(`Unknown command: ${command}`)
+      reply = { result: await commands[command](...args) }
+    } catch (e) {
+      reply = { error: e.message }
+    }
+    res.end(JSON.stringify(reply))
+  })
+  await new Promise((resolve, reject) => {
+    server.on('error', reject)
+    server.listen(paths.socket, resolve)
+  })
+}
+
+async function main() {
+  const source = fingerprint()
+  const llm = await startFakeLLM(logTo('llm'))
+  cleanups.push(async () => {
+    llm.closeAllConnections()
+    llm.close()
+  })
+  const llmUrl = `http://127.0.0.1:${llm.address().port}/v1`
+  const apiPort = await freePort()
+  const apiUrl = `http://127.0.0.1:${apiPort}`
+  const env = backendEnv(apiPort)
+
+  startBackend('api', env)
+  // Only this API can accept this run's new token
+  await waitFor('The API', async () => (await callApi(apiUrl, 'GET', '/config')).status === 200)
+  const seeded = await callApi(
+    apiUrl,
+    'PUT',
+    '/config/llm',
+    JSON.stringify({ api_url: llmUrl, api_key: 'verify-key' }),
+  )
+  if (seeded.status !== 204) throw new Error(`Could not save the LLM server: ${seeded.body}`)
+
+  startBackend('worker', env)
+  await waitFor('The worker', async () =>
+    readFileSync(path.join(paths.logs, 'worker.log'), 'utf8').includes('Worker ready'),
+  )
+
+  const uiPort = await freePort()
+  const uiUrl = `http://127.0.0.1:${uiPort}`
+  await startUI(uiPort)
+  const page = await openPage(uiUrl, apiUrl)
+  const state = { run, pid: process.pid, artifacts, source, apiUrl, uiUrl, llmUrl }
+  await serve(createCommands(page, apiUrl, state))
+  writeFileSync(paths.state, JSON.stringify(state, null, 2))
+}
+
+handleSignals()
+main().catch((e) => {
+  console.error(e)
+  stop(1)
+})

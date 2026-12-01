@@ -24,14 +24,14 @@ class SQLiteStore:
     def __init__(self, path: Path):
         self._path = path
         path.parent.mkdir(parents=True, exist_ok=True)
+        self._prepare()
         with self._connect() as conn:
             conn.executescript(self.schema)
-        self._migrate()
         # user_config has secrets. SQLite gives its journal the same permissions.
         path.chmod(0o600)
 
-    def _migrate(self):
-        """Updates a DB from an older version."""
+    def _prepare(self):
+        """Runs before the schema, such as to check the DB's version."""
 
     @contextmanager
     def _connect(self) -> Generator[sqlite3.Connection]:

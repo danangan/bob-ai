@@ -3,7 +3,7 @@ import sqlite3
 import uuid
 from dataclasses import dataclass
 
-from ..models import ChatRequest, TaskStatus
+from ..models import ChatRequest, ReplyStatus
 from .sqlite import SQLiteStore, now
 
 MAX_TITLE_CHARS = 80
@@ -98,8 +98,8 @@ class ChatStore(SQLiteStore):
             "INSERT INTO chat_messages (chat_id, role, content, status, created_at)"
             " VALUES (?, ?, ?, ?, ?)",
             [
-                (chat_id, "user", message, TaskStatus.SUCCESS, now()),
-                (chat_id, "assistant", "", TaskStatus.PENDING, now()),
+                (chat_id, "user", message, ReplyStatus.SUCCESS, now()),
+                (chat_id, "assistant", "", ReplyStatus.PENDING, now()),
             ],
         )
 
@@ -139,7 +139,7 @@ class ChatStore(SQLiteStore):
             cur = conn.execute(
                 "DELETE FROM chats WHERE id = :id AND NOT EXISTS ("
                 "SELECT 1 FROM chat_messages WHERE chat_id = :id AND status = :running)",
-                {"id": chat_id, "running": TaskStatus.RUNNING},
+                {"id": chat_id, "running": ReplyStatus.RUNNING},
             )
             if cur.rowcount == 0:
                 return False
@@ -154,7 +154,7 @@ class ChatStore(SQLiteStore):
                 "UPDATE chat_messages SET status = ? WHERE id = ("
                 "SELECT id FROM chat_messages WHERE status = ? ORDER BY id LIMIT 1"
                 ") RETURNING id, chat_id",
-                (TaskStatus.RUNNING, TaskStatus.PENDING),
+                (ReplyStatus.RUNNING, ReplyStatus.PENDING),
             ).fetchone()
             if reply is None:
                 return None
@@ -189,7 +189,7 @@ class ChatStore(SQLiteStore):
         with self._connect() as conn:
             conn.execute(
                 "UPDATE chat_messages SET status = ?, content = ? WHERE id = ?",
-                (TaskStatus.SUCCESS, content, reply.id),
+                (ReplyStatus.SUCCESS, content, reply.id),
             )
             conn.execute(
                 "UPDATE chat_messages SET in_history = 1 WHERE chat_id = ? AND id <= ?",
@@ -204,7 +204,7 @@ class ChatStore(SQLiteStore):
         with self._connect() as conn:
             conn.execute(
                 "UPDATE chat_messages SET status = ?, content = ? WHERE id = ?",
-                (TaskStatus.FAILED, error, reply_id),
+                (ReplyStatus.FAILED, error, reply_id),
             )
 
     def fail_running_replies(self, reason: str) -> list[str]:
@@ -213,6 +213,6 @@ class ChatStore(SQLiteStore):
             rows = conn.execute(
                 "UPDATE chat_messages SET status = ?, content = ? WHERE status = ?"
                 " RETURNING chat_id",
-                (TaskStatus.FAILED, reason, TaskStatus.RUNNING),
+                (ReplyStatus.FAILED, reason, ReplyStatus.RUNNING),
             ).fetchall()
         return [row["chat_id"] for row in rows]
