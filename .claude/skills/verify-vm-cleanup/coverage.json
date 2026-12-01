@@ -1,5 +1,5 @@
 {
-  "sync_commit": "f34b406391a538fefa582d781f1d74af37026fcf",
+  "sync_commit": "08e5f2b8a96acac19b00494f6070dde8db4d674d",
   "covered": {
     "main.py": ["_create_sandbox_provider", "_run_command", "_discard_sandbox", "worker", "run"],
     "sidecar.py": ["_stop", "_kill_group", "_on_eof", "_watch_stdin", "main"],
