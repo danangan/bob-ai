@@ -23,7 +23,7 @@ Preconditions:
 
 Steps:
 
-- **Open the page.** Run `v click link "Settings"`, `v wait "LLM server"`, `v click link "Secrets and variables"`, `v wait "No secrets yet."`, `v wait "No variables yet."` and `v capture variables/empty`. Both lists are empty, and `Secret` is selected.
+- **Open the page.** Run `v click link "General"`, `v wait "LLM server"`, `v click link "Secrets and variables"`, `v wait "No secrets yet."`, `v wait "No variables yet."` and `v capture variables/empty`. Both lists are empty, and `Secret` is selected.
 - **Add a secret.** The name is in lowercase. Run `v fill "Name" "my_token"`, `v fill "Value" "my-hidden-value"`, `v capture variables/secret-entered`, `v click button "Save"`, `v wait "Saved"`, `v wait "MY_TOKEN"` and `v capture variables/secret-saved`. The value is hidden while it's entered, and the name changes to capitals. After saving, the form is empty and the secret is listed with asterisks.
 - **Add a variable.** Run `v click button "Variable"`, `v fill "Name" "MY_URL"`, `v fill "Value" "https://one.example"`, `v click button "Save"`, `v wait "https://one.example"` and `v capture variables/variable-saved`. It's listed with its value.
 - **Check the secret can't be read.** Run `v reload`, `v wait "MY_TOKEN"`, `v api GET /variables`, `v db "SELECT name, secret, value LIKE '%my-hidden-value%' AS has_plain_text FROM variables ORDER BY name"` and `v capture variables/reloaded`. The API returns `null` for its value, and `has_plain_text` is 0.

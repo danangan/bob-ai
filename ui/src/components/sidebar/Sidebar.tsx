@@ -1,11 +1,12 @@
-import { ListPlus, Settings, Sparkles, SquarePen } from 'lucide-react'
+import { History, ListPlus, Settings, Sparkles, SquarePen } from 'lucide-react'
 import type { ChatSummary, Task } from '@/api'
 import { Logo } from '@/components/app/Logo'
 import { StatusDot } from '@/components/task/StatusDot'
-import { newHref, settingsHref, skillsHref, type Route } from '@/hooks/useHashRoute'
-import { HistoryMenu } from './HistoryMenu'
+import { historyHref, newHref, settingsPageHref, skillsHref, type Route } from '@/hooks/useHashRoute'
+import { SETTINGS_LABELS, SETTINGS_PAGES } from '@/lib/settings'
 import { RecentSection } from './RecentSection'
 import { SidebarLink } from './SidebarLink'
+import { SidebarMenu } from './SidebarMenu'
 import { ThemeSwitcher } from './ThemeSwitcher'
 
 interface Recent<T> {
@@ -21,9 +22,11 @@ interface Props {
 
 export function Sidebar({ route, chats, tasks }: Props) {
   const newSection = 'view' in route && route.view === 'new' ? route.section : null
+  const historySection = 'view' in route && route.view === 'history' ? route.section : null
+  const settingsPage = route.section === 'settings' ? route.page : null
 
   return (
-    <div className="text-sidebar-foreground grid max-h-[44vh] min-h-0 grid-cols-[1fr_auto] grid-rows-[auto_minmax(0,1fr)] md:max-h-none md:grid-cols-1 md:grid-rows-[auto_minmax(0,1fr)_auto]">
+    <div className="text-sidebar-foreground grid max-h-[50vh] min-h-0 grid-cols-[1fr_auto] grid-rows-[auto_minmax(0,1fr)] md:max-h-none md:grid-cols-1 md:grid-rows-[auto_minmax(0,1fr)_auto]">
       <div className="flex items-center gap-3 px-5 py-4 font-semibold">
         <Logo />
         Coding Agent
@@ -39,13 +42,26 @@ export function Sidebar({ route, chats, tasks }: Props) {
           <SidebarLink href={newHref('task')} active={newSection === 'task'}>
             <ListPlus /> New task
           </SidebarLink>
-          <HistoryMenu route={route} className="col-span-2 md:col-span-1" />
+          <SidebarMenu
+            label="History"
+            Icon={History}
+            links={[
+              { label: 'Chat', href: historyHref('chat'), active: historySection === 'chat' },
+              { label: 'Task', href: historyHref('task'), active: historySection === 'task' },
+            ]}
+          />
           <SidebarLink href={skillsHref} active={route.section === 'skills'}>
             <Sparkles /> Skills
           </SidebarLink>
-          <SidebarLink href={settingsHref} active={route.section === 'settings'}>
-            <Settings /> Settings
-          </SidebarLink>
+          <SidebarMenu
+            label="Settings"
+            Icon={Settings}
+            links={SETTINGS_PAGES.map((page) => ({
+              label: SETTINGS_LABELS[page],
+              href: settingsPageHref(page),
+              active: page === settingsPage,
+            }))}
+          />
         </div>
         <RecentSection
           section="chat"

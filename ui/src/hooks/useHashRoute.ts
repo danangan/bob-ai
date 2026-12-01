@@ -19,7 +19,7 @@ export type Route =
 const PATHS: Record<Section, string> = { chat: '#/chats', task: '#/tasks' }
 
 export const skillsHref = '#/skills'
-export const settingsHref = '#/settings'
+const settingsHref = '#/settings'
 export const settingsPageHref = (page: SettingsPage) =>
   page === 'general' ? settingsHref : `${settingsHref}/${page}`
 /** Opens the form with its name and type already filled in. */
