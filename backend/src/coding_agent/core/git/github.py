@@ -6,8 +6,9 @@ from typing import Any
 import jwt
 import requests
 
-from ..models import GitHubConfig, Repository
-from ..store.user_config import NotConfiguredError
+from ..settings.models import GitHubConfig
+from ..settings.store import NotConfiguredError
+from .models import Repository
 
 BASE_URL = "https://api.github.com"
 

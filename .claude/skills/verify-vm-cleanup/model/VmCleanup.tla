@@ -23,7 +23,7 @@ VARIABLES
 
 vars == <<status, agent, clone, vm, pc, todo, current>>
 
-Unfinished == {"running", "cancelling"} \* store/run.py UNFINISHED
+Unfinished == {"running", "cancelling"} \* core/tasks/run_store.py UNFINISHED
 Alive == {"working", "creating", "using", "stopped", "saved"}
 Startup == {"list_runs", "list_replies", "discard", "end_runs", "fail_replies"}
 Loop == {"idle", "spawn", "watch", "kill", "exited", "end_run"}
@@ -62,7 +62,7 @@ KillClones(jobs) ==
                   \A j \in Jobs : IF j \in jobs /\ clone[j] THEN (vm[j] => v[j]) ELSE v[j] = vm[j]}
 
 ------------------------------------------------------------------------------
-\* core/worker.py: worker_lock and the start of run_worker
+\* core/worker/worker.py: worker_lock and the start of run_worker
 
 StartWorker(w) ==
     /\ pc[w] = "off"
@@ -128,7 +128,7 @@ FailRunningReplies(w) ==
     /\ UNCHANGED <<agent, clone, vm, current>>
 
 ------------------------------------------------------------------------------
-\* The loop in run_worker, and core/run_process.py: execute_run
+\* The loop in run_worker, and core/worker/run_process.py: execute_run
 
 \* RunStore.start_next_run
 StartNextRun(w, r) ==
@@ -192,7 +192,7 @@ EndRun(w) ==
     /\ pc' = [pc EXCEPT ![w] = "idle"]
     /\ UNCHANGED <<agent, clone, todo>>
 
-\* core/chat.py: run_chats, which has its own thread and does one reply at a time.
+\* core/chats/replies.py: run_chats, which has its own thread and does one reply at a time.
 \* ChatStore.claim_reply.
 ClaimReply(w, c) ==
     /\ pc[w] \in Loop
@@ -278,7 +278,7 @@ CrashRun(r) ==
     /\ UNCHANGED <<status, pc, todo, current>>
 
 ------------------------------------------------------------------------------
-\* The user, through the API: store/task.py and store/chat.py. A retry is like another run.
+\* The user, through the API: core/tasks/store.py and core/chats/store.py. A retry is like another run.
 
 \* TaskStore.cancel_task
 Cancel(r) ==

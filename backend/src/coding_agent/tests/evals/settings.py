@@ -5,7 +5,7 @@ from pydantic import PositiveInt, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from coding_agent.core.config import ENV_FILE
-from coding_agent.core.models import LLMConfig
+from coding_agent.core.settings.models import LLMConfig
 
 EVALS_DIR = Path(__file__).parent
 DATASET_PATH = EVALS_DIR / ".dataset.json"

@@ -1,7 +1,7 @@
 import { deleteTasks, listTasks } from '@/api'
 import { describeCron } from '@/lib/schedule'
 import { HistoryList, type FilterSelect } from '@/components/history/HistoryList'
-import { StatusBadge } from '@/components/StatusBadge'
+import { StatusBadge } from '@/components/task/StatusBadge'
 import { STATUS_LABELS } from '@/lib/status'
 
 const SELECTS: FilterSelect[] = [

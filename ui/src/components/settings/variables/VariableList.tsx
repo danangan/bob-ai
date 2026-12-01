@@ -1,6 +1,6 @@
 import { Pencil } from 'lucide-react'
 import { deleteVariable, type Variable } from '@/api'
-import { DeleteButton } from '@/components/DeleteButton'
+import { DeleteButton } from '@/components/common/DeleteButton'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { variableHref } from '@/hooks/useHashRoute'

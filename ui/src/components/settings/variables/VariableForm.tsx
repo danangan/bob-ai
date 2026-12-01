@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { saveVariable, type Variable } from '@/api'
-import { SegmentedControl } from '@/components/SegmentedControl'
+import { SegmentedControl } from '@/components/common/SegmentedControl'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'

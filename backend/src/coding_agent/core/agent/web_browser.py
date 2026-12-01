@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 from langchain.chat_models import BaseChatModel
 from langchain.tools import BaseTool, ToolRuntime, tool
 
-from ..redaction import redact
+from ..security.redaction import redact
 from .context import AgentContext
 from .page_text import PageError, select_text, to_text
 

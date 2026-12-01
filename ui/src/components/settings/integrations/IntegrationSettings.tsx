@@ -1,5 +1,5 @@
 import { listIntegrations } from '@/api'
-import { ErrorAlert } from '@/components/ErrorAlert'
+import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePolling } from '@/hooks/usePolling'
 import { IntegrationCard } from './IntegrationCard'

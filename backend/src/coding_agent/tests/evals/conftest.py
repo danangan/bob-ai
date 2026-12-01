@@ -8,10 +8,7 @@ from settings import AgentLLMSettings
 from coding_agent.core.agent.agent import Agent
 from coding_agent.core.config import Config
 from coding_agent.core.sandbox.lima import LimaSandboxProvider
-from coding_agent.core.store.user_config import (
-    UserConfigStore,
-    open_user_config_store,
-)
+from coding_agent.core.settings.store import UserConfigStore, open_user_config_store
 from coding_agent.tests.utils.test_container import GiteaTestContainer
 
 # Fixture repos are agent inputs, not tests of this project.

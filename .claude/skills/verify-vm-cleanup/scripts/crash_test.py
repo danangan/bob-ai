@@ -61,9 +61,9 @@ SCENARIOS = {
 
 def install_points(role: str, test_dir: Path):
     """Records each point, and kills this process at the chosen one."""
-    from coding_agent.core import run_process
+    from coding_agent.core.worker import run_process
     from coding_agent.core.sandbox import lima
-    from coding_agent.core.store.sqlite import SQLiteStore
+    from coding_agent.core.database.sqlite import SQLiteStore
 
     crash_at = int(os.environ["CRASH_AT"]) if os.environ["CRASH_ROLE"] == role else 0
     labels: list[str] = []
@@ -84,7 +84,8 @@ def install_points(role: str, test_dir: Path):
         frame = sys._getframe(1)
         while frame:
             code = frame.f_code
-            if "/core/store/" in code.co_filename and not code.co_name.startswith("_"):
+            is_store = Path(code.co_filename).name in ("store.py", "run_store.py")
+            if is_store and not code.co_name.startswith("_"):
                 return code.co_name
             frame = frame.f_back
         raise RuntimeError("Unknown DB commit")
@@ -171,7 +172,8 @@ def child(role: str, *args: str):
 
     skip_tracing()
     from coding_agent import sidecar
-    from coding_agent.core import chat, run_process, worker
+    from coding_agent.core.chats import replies
+    from coding_agent.core.worker import run_process, worker
 
     # Not `from coding_agent import main`, which is a function
     app = importlib.import_module("coding_agent.main")
@@ -179,7 +181,7 @@ def child(role: str, *args: str):
     worker.SCAN_SECONDS = 0.2
     worker.STOP_CHECK_SECONDS = 0.05
     run_process.POLL_SECONDS = 0.1
-    chat.POLL_SECONDS = 0.1
+    replies.POLL_SECONDS = 0.1
     app._create_agent = lambda config: create_stub_agent(test_dir)
     app._run_command = lambda run_id: [sys.executable, __file__, "run", run_id]
 
@@ -252,11 +254,12 @@ class Worker:
 
 class Test:
     def __init__(self, folder: str, task: str | None = None, chat: str | None = None):
-        from coding_agent.core.models import ChatRequest, TaskRequest
+        from coding_agent.core.chats.models import ChatRequest
         from coding_agent.core.sandbox.base_vm import _name
-        from coding_agent.core.store.chat import ChatStore
-        from coding_agent.core.store.run import RunStore
-        from coding_agent.core.store.task import TaskStore
+        from coding_agent.core.chats.store import ChatStore
+        from coding_agent.core.tasks.models import TaskRequest
+        from coding_agent.core.tasks.run_store import RunStore
+        from coding_agent.core.tasks.store import TaskStore
 
         self.dir = Path(folder).resolve()
         for name in ("bin", "home", "pids", "tmp", "vms"):

@@ -16,8 +16,8 @@ from langchain.tools import BaseTool
 from langchain_core.globals import set_debug
 from langchain_core.messages import BaseMessage
 
-from ..models import LLMConfig
-from ..redaction import redact_log
+from ..security.redaction import redact_log
+from ..settings.models import LLMConfig
 from ..skills.models import Skill
 from ..skills.tool import create_skill_tool
 from .context import AgentContext, GitHelperProtocol, SandboxProviderProtocol

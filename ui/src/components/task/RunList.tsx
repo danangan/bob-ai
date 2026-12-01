@@ -1,9 +1,9 @@
 import { useCallback } from 'react'
 import { isActive, listRuns } from '@/api'
-import { ErrorAlert } from '@/components/ErrorAlert'
+import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePages } from '@/hooks/usePages'
-import { Pagination } from '@/components/Pagination'
+import { Pagination } from '@/components/common/Pagination'
 import { RunItem } from './RunItem'
 
 const POLL_MS = 3000

@@ -10,7 +10,7 @@ from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.types import Command
 
 from ..integrations.base import IntegrationError
-from ..redaction import PLACEHOLDER, redact
+from ..security.redaction import PLACEHOLDER, redact
 
 logger = logging.getLogger(__name__)
 

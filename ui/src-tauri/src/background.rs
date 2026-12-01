@@ -115,7 +115,7 @@ fn create_service(app: &App) -> Result<Service, Box<dyn Error>> {
 #[tauri::command(async)]
 pub fn api_token(app: AppHandle) -> Result<String, String> {
     let home = app.path().home_dir().map_err(|e| e.to_string())?;
-    // Must match backend/src/coding_agent/core/api_token.py
+    // Must match backend/src/coding_agent/core/api/token.py
     let path = home.join(".coding-agent/api-token");
     let token = fs::read_to_string(&path)
         .map_err(|e| format!("could not read the API token from {}: {e}", path.display()))?;

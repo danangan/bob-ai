@@ -12,20 +12,21 @@ from cryptography.hazmat.primitives.serialization import (
 )
 from fastapi.testclient import TestClient
 
-from coding_agent.core.api import create_app
+from coding_agent.core.api.app import create_app
+from coding_agent.core.chats.store import ChatStore
 from coding_agent.core.config import Config
+from coding_agent.core.database.sqlite import SQLiteStore
 from coding_agent.core.git.github import GitHubUnavailableError
+from coding_agent.core.git.models import Repository
 from coding_agent.core.integrations.manager import IntegrationManager
 from coding_agent.core.integrations.registry import INTEGRATIONS
+from coding_agent.core.integrations.store import IntegrationStore
 from coding_agent.core.llm import LLMUnavailableError
-from coding_agent.core.models import Repository, TaskStatus
+from coding_agent.core.settings.store import open_cipher, open_user_config_store
 from coding_agent.core.skills.models import ExtractionResult, SkillImportError
-from coding_agent.core.store.chat import ChatStore
-from coding_agent.core.store.integration import IntegrationStore
-from coding_agent.core.store.skill import SkillStore
-from coding_agent.core.store.sqlite import SQLiteStore
-from coding_agent.core.store.user_config import open_cipher, open_user_config_store
-from coding_agent.core.store.variable import VariableStore
+from coding_agent.core.skills.store import SkillStore
+from coding_agent.core.tasks.models import TaskStatus
+from coding_agent.core.variables.store import VariableStore
 
 collect_ignore = ["evals"]
 

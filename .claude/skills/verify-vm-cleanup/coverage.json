@@ -3,16 +3,16 @@
   "covered": {
     "main.py": ["_create_sandbox_provider", "_run_command", "_discard_sandbox", "worker", "run"],
     "sidecar.py": ["_stop", "_kill_group", "_on_eof", "_watch_stdin", "main"],
-    "core/worker.py": ["worker_lock", "do_run", "run_worker"],
-    "core/run_process.py": ["_kill", "_is_cancelling", "execute_run"],
-    "core/chat.py": ["run_reply", "run_chats"],
+    "core/worker/worker.py": ["worker_lock", "do_run", "run_worker"],
+    "core/worker/run_process.py": ["_kill", "_is_cancelling", "execute_run"],
+    "core/chats/replies.py": ["run_reply", "run_chats"],
     "core/agent/agent.py": ["Agent.start_task", "Agent.reply", "Agent._context"],
     "core/agent/tools.py": ["create_sandbox"],
     "core/sandbox/lima.py": ["LimaSandboxProvider"],
     "core/sandbox/limactl.py": ["limactl"],
-    "core/store/sqlite.py": ["SQLiteStore._connect", "SQLiteStore._transaction"],
-    "core/store/task_db.py": ["STATUS", "TaskDatabase.schema"],
-    "core/store/run.py": [
+    "core/database/sqlite.py": ["SQLiteStore._connect", "SQLiteStore._transaction"],
+    "core/tasks/database.py": ["STATUS", "TaskDatabase.schema"],
+    "core/tasks/run_store.py": [
       "UNFINISHED",
       "RunStore.start_next_run",
       "RunStore.finish_run",
@@ -21,8 +21,8 @@
       "RunStore.end_interrupted_runs",
       "RunStore.is_cancelling"
     ],
-    "core/store/task.py": ["TaskStore.cancel_task", "TaskStore.retry_task", "TaskStore.delete_task"],
-    "core/store/chat.py": [
+    "core/tasks/store.py": ["TaskStore.cancel_task", "TaskStore.retry_task", "TaskStore.delete_task"],
+    "core/chats/store.py": [
       "ChatStore.schema",
       "ChatStore.send_message",
       "ChatStore.delete_chat",

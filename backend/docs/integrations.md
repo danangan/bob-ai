@@ -33,4 +33,4 @@ class ExampleIntegration:
 - **Where tools run:** in the backend, not in the sandbox. Don't let the agent choose which server gets a secret. Use HTTPS, set a timeout, and don't follow redirects.
 - **Changes:** say "Only use this if you were asked to" in the descriptions of tools that change something. If it isn't clear whether a change worked, say so in the error, so that it isn't made twice.
 
-[IntegrationManager](../src/coding_agent/core/integrations/manager.py) connects integrations to the [secrets and variables](../src/coding_agent/core/store/variable.py), which don't depend on integrations. Enabled integrations that aren't set up are skipped.
+[IntegrationManager](../src/coding_agent/core/integrations/manager.py) connects integrations to the [secrets and variables](../src/coding_agent/core/variables/store.py), which don't depend on integrations. Enabled integrations that aren't set up are skipped.

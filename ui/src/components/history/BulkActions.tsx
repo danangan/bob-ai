@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { DeleteButton } from '@/components/DeleteButton'
-import { ErrorAlert } from '@/components/ErrorAlert'
+import { DeleteButton } from '@/components/common/DeleteButton'
+import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useAction } from '@/hooks/useAction'

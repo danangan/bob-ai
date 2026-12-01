@@ -1,0 +1,88 @@
+import { request } from './client'
+import { type Filters, type Page, bulkDelete, pageQuery } from './shared'
+
+export type RunStatus = 'running' | 'success' | 'failed' | 'cancelling' | 'cancelled'
+
+/** The latest run's status, unless the task is waiting for a run or was cancelled
+ * before its first one. */
+export type TaskStatus = RunStatus | 'scheduled' | 'pending'
+
+export interface Task {
+  id: string
+  title: string | null
+  instruction: string
+  /** null for the default, which is to open a pull request. */
+  system_prompt: string | null
+  repo: string | null
+  base_branch: string | null
+  model: string | null
+  status: TaskStatus
+  /** Cron, or null for a one-time task. */
+  schedule: string | null
+  timezone: string | null
+  next_run_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface Run {
+  id: string
+  status: RunStatus
+  result: string | null
+  started_at: string
+  finished_at: string | null
+}
+
+export interface TaskRequest {
+  title?: string
+  instruction: string
+  /** Replaces the default. The repo is only optional with one. */
+  system_prompt?: string
+  repo?: string
+  base_branch?: string
+  model?: string
+  schedule?: string
+  timezone?: string
+}
+
+export interface RunLog {
+  seq: number
+  type: 'system' | 'human' | 'ai' | 'tool' | 'summary' | 'error' | 'cancelled'
+  content: string
+  created_at: string
+  // Only for 'ai'
+  reasoning?: string
+  // args is text if it couldn't be parsed
+  tool_calls?: { name: string | null; args: Record<string, unknown> | string | null; error?: string | null }[]
+  input_tokens?: number
+  output_tokens?: number
+  // Only for 'tool'
+  name?: string | null
+  failed?: boolean
+}
+
+export const createTask = (task: TaskRequest) =>
+  request<{ id: string }>('/tasks', { method: 'POST', body: JSON.stringify(task) })
+
+/** Filters: search, status and scheduled. */
+export const listTasks = (limit: number, offset: number, filters: Filters = {}) =>
+  request<Page<Task>>(`/tasks?${pageQuery(limit, offset, filters)}`)
+
+export const getTask = (id: string) => request<Task>(`/tasks/${encodeURIComponent(id)}`)
+
+export const listRuns = (taskId: string, limit: number, offset: number) =>
+  request<Page<Run>>(`/tasks/${encodeURIComponent(taskId)}/runs?limit=${limit}&offset=${offset}`)
+
+export const getRunLogs = (id: string, after: number) =>
+  request<RunLog[]>(`/runs/${encodeURIComponent(id)}/logs?after=${after}`)
+
+export const retryTask = (id: string) =>
+  request<void>(`/tasks/${encodeURIComponent(id)}/retry`, { method: 'POST' })
+
+export const cancelTask = (id: string) =>
+  request<void>(`/tasks/${encodeURIComponent(id)}/cancel`, { method: 'POST' })
+
+export const deleteTask = (id: string) =>
+  request<void>(`/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
+export const deleteTasks = (ids: string[]) => bulkDelete('/tasks', ids)

@@ -1,0 +1,46 @@
+import { request } from './client'
+
+export interface ModelList {
+  default: string
+  models: string[]
+  error: string | null
+}
+
+export interface Repository {
+  full_name: string
+  default_branch: string
+}
+
+// The API never returns the saved API key or private key
+export interface LLMConfig {
+  api_url: string
+}
+
+export interface GitHubConfig {
+  app_client_id: string
+}
+
+export interface SandboxConfig {
+  enabled: boolean
+}
+
+export interface UserConfig {
+  llm: LLMConfig | null
+  github: GitHubConfig | null
+  sandbox: SandboxConfig
+}
+
+export const getConfig = () => request<UserConfig>('/config')
+
+export const updateLLMConfig = (config: LLMConfig & { api_key?: string }) =>
+  request<void>('/config/llm', { method: 'PUT', body: JSON.stringify(config) })
+
+export const updateGitHubConfig = (config: GitHubConfig & { app_private_key?: string }) =>
+  request<void>('/config/github', { method: 'PUT', body: JSON.stringify(config) })
+
+export const updateSandboxConfig = (config: SandboxConfig) =>
+  request<void>('/config/sandbox', { method: 'PUT', body: JSON.stringify(config) })
+
+export const listModels = () => request<ModelList>('/models')
+
+export const listRepos = () => request<Repository[]>('/repos')

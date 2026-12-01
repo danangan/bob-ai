@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { saveSkill, type ExtractionResult, type SkillDraft } from '@/api'
-import { ErrorAlert } from '@/components/ErrorAlert'
+import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAction } from '@/hooks/useAction'

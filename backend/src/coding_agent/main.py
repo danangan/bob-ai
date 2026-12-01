@@ -7,30 +7,26 @@ import uvicorn
 
 from .core.agent.agent import Agent
 from .core.agent.context import SandboxProviderProtocol
-from .core.api import create_app
-from .core.api_token import load_or_create_token
+from .core.api.app import create_app
+from .core.api.token import load_or_create_token
+from .core.chats.store import ChatStore
 from .core.config import Config
+from .core.database.upgrade import needs_upgrade, upgrade
 from .core.git.github import GitHubHelper
 from .core.integrations.manager import IntegrationManager
 from .core.integrations.registry import INTEGRATIONS
+from .core.integrations.store import IntegrationStore
 from .core.llm import LLMClient, LLMUnavailableError, resolve_default_model
-from .core.run_process import execute_run
 from .core.sandbox.lima import LimaSandboxProvider
 from .core.sandbox.workspace import WorkspaceSandboxProvider
+from .core.settings.store import UserConfigStore, open_cipher, open_user_config_store
 from .core.skills.extractor import SkillExtractor
-from .core.store.chat import ChatStore
-from .core.store.integration import IntegrationStore
-from .core.store.run import RunStore
-from .core.store.skill import SkillStore
-from .core.store.task import TaskStore
-from .core.store.upgrade import needs_upgrade, upgrade
-from .core.store.user_config import (
-    UserConfigStore,
-    open_cipher,
-    open_user_config_store,
-)
-from .core.store.variable import VariableStore
-from .core.worker import do_run, run_worker, worker_lock
+from .core.skills.store import SkillStore
+from .core.tasks.run_store import RunStore
+from .core.tasks.store import TaskStore
+from .core.variables.store import VariableStore
+from .core.worker.run_process import execute_run
+from .core.worker.worker import do_run, run_worker, worker_lock
 
 
 def _load_config() -> Config:

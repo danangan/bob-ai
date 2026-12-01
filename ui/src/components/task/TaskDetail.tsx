@@ -1,16 +1,16 @@
 import { useCallback, type ReactNode } from 'react'
 import { deleteTask, getTask, isActive } from '@/api'
-import { ErrorAlert } from '@/components/ErrorAlert'
+import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { PageLayout } from '@/components/page/PageLayout'
 import { SidePanel } from '@/components/page/SidePanel'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePolling } from '@/hooks/usePolling'
 import { CancelTaskButton } from './CancelTaskButton'
-import { DeleteButton } from '@/components/DeleteButton'
+import { DeleteButton } from '@/components/common/DeleteButton'
 import { RetryTaskButton } from './RetryTaskButton'
 import { RunList } from './RunList'
 import { TaskInfo } from './TaskInfo'
-import { StatusBadge } from '@/components/StatusBadge'
+import { StatusBadge } from '@/components/task/StatusBadge'
 
 const POLL_MS = 3000
 

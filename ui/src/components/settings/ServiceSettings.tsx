@@ -1,6 +1,6 @@
 import { CircleStop, RotateCcw } from 'lucide-react'
-import { ConfirmButton } from '@/components/ConfirmButton'
-import { ErrorAlert } from '@/components/ErrorAlert'
+import { ConfirmButton } from '@/components/common/ConfirmButton'
+import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAction } from '@/hooks/useAction'

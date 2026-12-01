@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { getRunLogs, type RunLog } from '@/api'
-import { ErrorAlert } from '@/components/ErrorAlert'
+import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePolling } from '@/hooks/usePolling'

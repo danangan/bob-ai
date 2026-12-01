@@ -73,7 +73,7 @@ The LLM API key and GitHub private key are encrypted ([Fernet](https://cryptogra
 
 ## Tasks
 
-A task has runs, and each run has its own logs, folder and VM. A task's status isn't stored. It's the latest run's, unless the task is waiting for a run or was cancelled before its first one (see [task_db.py](../backend/src/coding_agent/core/store/task_db.py)). Folders aren't deleted, so frequent schedules on large repositories can fill the disk.
+A task has runs, and each run has its own logs, folder and VM. A task's status isn't stored. It's the latest run's, unless the task is waiting for a run or was cancelled before its first one (see [task_db.py](../backend/src/coding_agent/core/tasks/database.py)). Folders aren't deleted, so frequent schedules on large repositories can fill the disk.
 
 One run happens at a time. When it's idle, the worker looks for tasks every minute, and scheduled tasks that are due go before one-time tasks. They don't interrupt a run.
 

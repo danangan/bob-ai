@@ -5,8 +5,8 @@ from typing import Protocol
 
 from langchain.tools import BaseTool
 
-from ..encryption import DecryptionError
-from ..store.variable import Variable
+from ..security.encryption import DecryptionError
+from ..variables.store import Variable
 from .base import (
     GetVariable,
     Integration,

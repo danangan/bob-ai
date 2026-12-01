@@ -1,5 +1,5 @@
 import { listVariables } from '@/api'
-import { ErrorAlert } from '@/components/ErrorAlert'
+import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { VariableTarget } from '@/hooks/useHashRoute'
 import { usePolling } from '@/hooks/usePolling'

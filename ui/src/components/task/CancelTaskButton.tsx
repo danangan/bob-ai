@@ -1,6 +1,6 @@
 import { CircleStop } from 'lucide-react'
 import { cancelTask } from '@/api'
-import { ConfirmButton } from '@/components/ConfirmButton'
+import { ConfirmButton } from '@/components/common/ConfirmButton'
 
 interface Props {
   id: string

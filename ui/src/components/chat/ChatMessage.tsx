@@ -1,6 +1,6 @@
 import { isActive, type ChatMessage as Message } from '@/api'
-import { Linkify } from '@/components/Linkify'
-import { Markdown } from '@/components/Markdown'
+import { Linkify } from '@/components/common/Linkify'
+import { Markdown } from '@/components/common/Markdown'
 
 function Steps({ steps, active }: { steps: string[]; active: boolean }) {
   if (steps.length === 0) return null

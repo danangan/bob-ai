@@ -2,8 +2,8 @@ from collections.abc import Callable
 
 from openai import OpenAI, OpenAIError
 
-from .models import LLMConfig
-from .store.user_config import NotConfiguredError
+from .settings.models import LLMConfig
+from .settings.store import NotConfiguredError
 
 TIMEOUT_SECONDS = 10
 
