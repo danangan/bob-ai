@@ -30,7 +30,9 @@ Configure the judge with the `EVAL_JUDGE_*` settings in `.env` (see [.env.exampl
 
 ## Sandbox cleanup
 
-Tasks leave a stopped Lima VM and a workspace behind. This removes the ones unused for 24 hours (change with `--hours`); running VMs are kept.
+Runs and deleted chats leave their folders behind, and sometimes a stopped Lima VM. This command removes the ones unused for 24 hours. To change the time, use `--hours`. It keeps saved chats, unfinished runs, and VMs that aren't stopped.
+
+It uses the app's database to find the saved chats and unfinished runs. If it can't read the database, it deletes nothing. If the app uses a different `.env`, set `CODING_AGENT_ENV_FILE` to that file first.
 
 ```sh
 uv run cleanup-sandboxes           # preview
