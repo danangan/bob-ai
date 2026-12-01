@@ -34,7 +34,7 @@ case "${1:-}" in
       --reasoning-parser qwen3 --max-model-len 32768 --max-num-seqs 2 "$@"
     ;;
   inkling-2-mini | unsloth/Inkling-2-Mini-GGUF*)
-    echo "Inkling 2 Mini is not set up for vLLM on a 12 GB GPU; use $(dirname "$DIR")/llama-cpp/llama-cpp.sh" >&2
+    echo "Inkling 2 Mini is not set up for vLLM on a 12 GB GPU; use $(dirname "$DIR")/../llama-cpp/llama-cpp.sh" >&2
     exit 1
     ;;
 esac
