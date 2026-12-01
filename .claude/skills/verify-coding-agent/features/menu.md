@@ -10,7 +10,7 @@ A user can start a chat or task, open the chat or task history from the `History
 
 ## How to get to it (user POV)
 
-- Use the menu at the top of the sidebar. It has `New chat`, `New task`, `History` (with `Chat` and `Task`) and `Settings`, in that order.
+- Use the menu at the top of the sidebar. It has `New chat`, `New task`, `History` (with `Chat` and `Task`), `Skills` and `Settings`, in that order.
 
 ## Driving it with verify.mjs
 
@@ -25,7 +25,7 @@ Steps:
 - **Open the task history.** Choose `Task`. Run `v click link "Task"`, `v wait "No tasks yet."` and `v capture menu/task`. Only `Task` is highlighted.
 - **Close the submenu.** Choose `History`. Run `v click button "History"`, `v snapshot` and `v capture menu/closed`. `Chat` and `Task` are hidden, the page doesn't change, and `History` is highlighted.
 - **Open it from the keyboard.** `History` still has the focus, so press Enter. Run `v press Enter`, `v click link "Chat"` and `v wait "No chats yet."`. The submenu opens, and its links work.
-- **Open the other pages.** Choose each one. Run `v click link "New chat"`, `v wait "What can I help with?"`, `v click link "New task"`, `v wait "Task options"`, `v click link "Settings"`, `v wait "LLM server"` and `v capture menu/settings`. Each page opens, and `Settings` is highlighted.
+- **Open the other pages.** Choose each one. Run `v click link "New chat"`, `v wait "What can I help with?"`, `v click link "New task"`, `v wait "Task options"`, `v click link "Skills"`, `v wait "No skills yet."`, `v capture menu/skills`, `v click link "Settings"`, `v wait "LLM server"` and `v capture menu/settings`. Each page opens, and `Settings` is highlighted.
 - **Use a small window.** Make the window as small as the app allows. Run `v resize 480 600`, `v capture menu/small`, `v click link "Task"` and `v wait "No tasks yet."`. `Chat` and `Task` are next to each other, and nothing is wider than the window.
 
 ## Gotchas

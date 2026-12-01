@@ -39,6 +39,7 @@ Only describe user paths, stable handles, required state, commands and proof, no
 - [Upgrade a database](./upgrade.md): data from an older version, interrupted and queued work, and the backup.
 - [Search the history](./search-history.md): searching and filtering chats and tasks, and task titles.
 - [Bulk delete](./bulk-delete.md): selecting and deleting several chats or tasks, and keeping ones that are running.
-- [Menu](./menu.md): new chats and tasks, the history submenu and settings.
+- [Skills](./skills.md): finding skills in files, reviewing, saving and replacing them, and using them. **GitHub can't be reached.**
+- [Menu](./menu.md): new chats and tasks, the history submenu, skills and settings.
 - [Theme](./theme.md): system, light and dark themes, code blocks and small windows.
 - [Settings](./settings.md): LLM server, saved secrets and the sandbox warning. Saving GitHub settings isn't covered.

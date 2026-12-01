@@ -159,5 +159,31 @@ export interface Integration {
   tools: { name: string; description: string }[]
 }
 
+/** A skill that hasn't been saved. */
+export interface SkillDraft {
+  name: string
+  description: string
+  /** Markdown. */
+  content: string
+  /** The file or URL it's from. */
+  source: string
+}
+
+export interface Skill extends SkillDraft {
+  enabled: boolean
+  updated_at: string
+}
+
+export interface SourceFile {
+  path: string
+  content: string
+}
+
+export interface ExtractionResult {
+  skills: SkillDraft[]
+  /** Files that couldn't be used, and why. */
+  problems: string[]
+}
+
 export const isActive = (status: TaskStatus | ReplyStatus) =>
   status === 'pending' || status === 'running' || status === 'cancelling'

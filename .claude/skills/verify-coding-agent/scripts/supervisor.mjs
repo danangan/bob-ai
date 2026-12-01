@@ -245,6 +245,11 @@ function createCommands(page, apiUrl, state) {
       await page.getByLabel(label, { exact: true }).selectOption({ label: option })
       return 'selected'
     },
+    upload: async (label, ...files) => {
+      const uploads = files.map((file) => path.join(SKILL, 'fixtures', path.basename(file)))
+      await page.getByLabel(label, { exact: true }).setInputFiles(uploads)
+      return `${uploads.length} chosen`
+    },
     press: async (key) => {
       await page.keyboard.press(key)
       return page.url()

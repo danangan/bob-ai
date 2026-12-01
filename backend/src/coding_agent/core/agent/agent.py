@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from typing import Any
 
@@ -18,6 +18,8 @@ from langchain_core.messages import BaseMessage
 
 from ..models import LLMConfig
 from ..redaction import redact_log
+from ..skills.models import Skill
+from ..skills.tool import create_skill_tool
 from .context import AgentContext, GitHelperProtocol, SandboxProviderProtocol
 from .log import MessageLogger, OnLog
 from .middleware import (
@@ -30,6 +32,7 @@ from .prompts import (
     CHAT_REPO_PROMPT,
     INTEGRATION_PROMPT,
     SANDBOX_PROMPT,
+    SKILL_PROMPT,
     TASK_PROMPT,
     TASK_REPO_PROMPT,
 )
@@ -47,10 +50,20 @@ def _describe(tool_call: ToolCall) -> str:
     return f"{tool_call['name']} {args}".strip()[:MAX_STEP_CHARS]
 
 
-def _join_prompts(prompt: str, sandbox: str, integration_tools: list[BaseTool]) -> str:
-    names = ", ".join(tool.name for tool in integration_tools)
-    integrations = INTEGRATION_PROMPT.format(tools=names) if names else ""
-    return "\n\n".join(part for part in (prompt, sandbox, integrations) if part).strip()
+def _join_prompts(
+    prompt: str,
+    sandbox: str,
+    integration_tools: list[BaseTool],
+    skills: Sequence[Skill],
+) -> str:
+    parts = [prompt, sandbox]
+    if integration_tools:
+        names = ", ".join(tool.name for tool in integration_tools)
+        parts.append(INTEGRATION_PROMPT.format(tools=names))
+    if skills:
+        lines = [f"- {skill.name}: {skill.description}" for skill in skills]
+        parts.append(SKILL_PROMPT.format(skills="\n".join(lines)))
+    return "\n\n".join(part for part in parts if part).strip()
 
 
 class Agent:
@@ -65,6 +78,7 @@ class Agent:
         git_base_url: str = "https://github.com",
         api_base_url: str = "https://api.github.com",
         get_integration_tools: Callable[[], list[BaseTool]] = list,
+        get_skills: Callable[[], Sequence[Skill]] = list,
     ):
         set_debug(debug_mode)
 
@@ -80,12 +94,14 @@ class Agent:
 
         self._get_sandbox_provider = get_sandbox_provider
         self._get_integration_tools = get_integration_tools
+        self._get_skills = get_skills
 
     def _create_agent(
         self,
         model_name: str,
         system_prompt: str,
         integration_tools: list[BaseTool],
+        skills: Sequence[Skill],
         has_repo: bool = True,
         summarization: type[SummarizationMiddleware] = TaskSummarizationMiddleware,
     ):
@@ -109,6 +125,12 @@ class Agent:
             tools=[
                 *create_tools(model, self._context_window, has_repo),
                 *integration_tools,
+                # Half of what one tool can return, see ToolOutputLimitMiddleware
+                *(
+                    [create_skill_tool(skills, self._context_window // 4)]
+                    if skills
+                    else []
+                ),
             ],
             system_prompt=system_prompt,
             middleware=middleware,
@@ -145,15 +167,18 @@ class Agent:
         # Used for the whole task, even if the settings change
         sandbox_provider = self._get_sandbox_provider()
         integration_tools = self._get_integration_tools()
+        skills = self._get_skills()
         full_prompt = _join_prompts(
             self._create_task_prompt(system_prompt, repo, base_branch),
             sandbox_provider.instructions,
             integration_tools,
+            skills,
         )
         agent = self._create_agent(
             model or self._default_model,
             full_prompt,
             integration_tools,
+            skills,
             has_repo=repo is not None,
         )
         text = f"Task:\n{instruction}"
@@ -187,6 +212,7 @@ class Agent:
         Calls on_step with a description of each tool call."""
         sandbox_provider = self._get_sandbox_provider()
         integration_tools = self._get_integration_tools()
+        skills = self._get_skills()
         prompt = CHAT_PROMPT
         if repo:
             prompt += CHAT_REPO_PROMPT.format(
@@ -194,8 +220,11 @@ class Agent:
             )
         agent = self._create_agent(
             model,
-            _join_prompts(prompt, sandbox_provider.instructions, integration_tools),
+            _join_prompts(
+                prompt, sandbox_provider.instructions, integration_tools, skills
+            ),
             integration_tools,
+            skills,
             has_repo=repo is not None,
             # Unlike a task, a chat's first message isn't always the most important
             summarization=SummarizationMiddleware,

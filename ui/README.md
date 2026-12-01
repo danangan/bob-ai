@@ -35,6 +35,14 @@ Replies run in the worker at the same time as tasks, but only one at a time acro
 
 Choose System, Light or Dark in the sidebar. It's saved in the app's `localStorage`, and also changes the title bar (see [theme.ts](src/lib/theme.ts)). The colors are in [index.css](src/index.css).
 
+## Skills
+
+Skills are instructions for certain kinds of work. They're added from text files, or from a public GitHub repository, folder or file, without an account. The LLM set up in Settings finds the skills, so **it gets the text of those files**. Anything that looks like a secret is hidden first. Skills are only saved after you review them. Other files they mention, such as scripts, aren't added.
+
+The agent always gets the names and descriptions of the enabled skills, and gets a skill's instructions when it needs them. Skills can ask it to run commands, so only add ones from people you trust, and read them first.
+
+A GitHub repository is downloaded once and read in memory. It can have up to 100 files with skills, 50 MB to download, and 500 MB unpacked. Branches with a slash in their name aren't supported. Files that are too long for `LLM_CONTEXT_WINDOW` are skipped.
+
 ## Settings
 
 Set up the LLM server, GitHub App and sandbox on the app's Settings page. Changes apply without a restart, but a running task keeps its current LLM server and sandbox. The other settings are in `.env`.

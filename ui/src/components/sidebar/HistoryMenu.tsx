@@ -13,7 +13,7 @@ const LINKS: { section: Section; label: string }[] = [
 export function HistoryMenu({ route, className }: { route: Route; className?: string }) {
   const [open, setOpen] = useState(true)
   const contentId = useId()
-  const current = route.section !== 'settings' && route.view === 'history' ? route.section : null
+  const current = 'view' in route && route.view === 'history' ? route.section : null
 
   return (
     <div className={className}>

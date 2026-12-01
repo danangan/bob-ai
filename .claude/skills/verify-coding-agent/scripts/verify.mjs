@@ -19,6 +19,7 @@ const USAGE = `usage: verify [--run <name>] <command>
   open <text>                     Click the link in the main area that contains text
   fill <label> <value>            Fill in a field by its exact label
   select <label> <option>         Choose an option by the field's and option's exact labels
+  upload <label> <file…>          Choose files from fixtures/ by the field's exact label
   press <key>                     Press a key, such as Enter
   wait <text> [seconds]           Wait until text is visible (default: 10)
   gone <text> [seconds]           Wait until text isn't visible (default: 10)
@@ -32,7 +33,7 @@ const USAGE = `usage: verify [--run <name>] <command>
   url <api|llm|jira>              Print a server's URL
   logs <api|worker|llm|jira|browser|supervisor>`
 
-const PAGE_COMMANDS = ['goto', 'reload', 'click', 'click-text', 'open', 'fill', 'select', 'press', 'wait', 'gone', 'system-theme', 'resize', 'snapshot', 'capture', 'api']
+const PAGE_COMMANDS = ['goto', 'reload', 'click', 'click-text', 'open', 'fill', 'select', 'upload', 'press', 'wait', 'gone', 'system-theme', 'resize', 'snapshot', 'capture', 'api']
 const LOGS = ['api', 'worker', 'llm', 'jira', 'browser', 'supervisor']
 const UP_MS = 240_000
 const DOWN_MS = 30_000

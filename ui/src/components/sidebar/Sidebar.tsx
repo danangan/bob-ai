@@ -1,8 +1,8 @@
-import { ListPlus, Settings, SquarePen } from 'lucide-react'
+import { ListPlus, Settings, Sparkles, SquarePen } from 'lucide-react'
 import type { ChatSummary, Task } from '@/api'
 import { Logo } from '@/components/Logo'
 import { StatusDot } from '@/components/StatusDot'
-import { newHref, settingsHref, type Route } from '@/hooks/useHashRoute'
+import { newHref, settingsHref, skillsHref, type Route } from '@/hooks/useHashRoute'
 import { HistoryMenu } from './HistoryMenu'
 import { RecentSection } from './RecentSection'
 import { SidebarLink } from './SidebarLink'
@@ -20,7 +20,7 @@ interface Props {
 }
 
 export function Sidebar({ route, chats, tasks }: Props) {
-  const newSection = route.section !== 'settings' && route.view === 'new' ? route.section : null
+  const newSection = 'view' in route && route.view === 'new' ? route.section : null
 
   return (
     <div className="text-sidebar-foreground grid max-h-[44vh] min-h-0 grid-cols-[1fr_auto] grid-rows-[auto_minmax(0,1fr)] md:max-h-none md:grid-cols-1 md:grid-rows-[auto_minmax(0,1fr)_auto]">
@@ -40,6 +40,9 @@ export function Sidebar({ route, chats, tasks }: Props) {
             <ListPlus /> New task
           </SidebarLink>
           <HistoryMenu route={route} className="col-span-2 md:col-span-1" />
+          <SidebarLink href={skillsHref} active={route.section === 'skills'}>
+            <Sparkles /> Skills
+          </SidebarLink>
           <SidebarLink href={settingsHref} active={route.section === 'settings'}>
             <Settings /> Settings
           </SidebarLink>

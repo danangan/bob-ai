@@ -13,10 +13,12 @@ export interface VariableTarget {
 export type Route =
   | { section: Section; view: 'new' | 'history' }
   | { section: Section; view: 'detail'; id: string }
+  | { section: 'skills' }
   | { section: 'settings'; page: SettingsPage; target: VariableTarget | null }
 
 const PATHS: Record<Section, string> = { chat: '#/chats', task: '#/tasks' }
 
+export const skillsHref = '#/skills'
 export const settingsHref = '#/settings'
 export const settingsPageHref = (page: SettingsPage) =>
   page === 'general' ? settingsHref : `${settingsHref}/${page}`
@@ -29,6 +31,7 @@ export const detailHref = (section: Section, id: string) =>
   `${PATHS[section]}/${encodeURIComponent(id)}`
 
 function parse(hash: string): Route {
+  if (hash === skillsHref) return { section: 'skills' }
   const settings = hash.match(/^#\/settings(?:\/(variables|integrations))?(?:\?(.*))?$/)
   if (settings) {
     const page = (settings[1] ?? 'general') as SettingsPage

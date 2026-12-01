@@ -75,6 +75,8 @@ Text in the user's message or the task's instruction chooses the stub's response
 | `[code]` | Replies with Markdown that has a code block and a link, starting with `Stub reply: code` |
 | `[jira]` | Gets `WEB-1` with the integration, then replies `Stub reply: Jira returned …`, or `Stub reply: no Jira tools` if the integration isn't enabled |
 | `[jira-comment]` | The same, but adds a comment |
+| `[skill]` | Gets the `review-code` skill and replies with its instructions, or with `Stub reply: no skills` if none are enabled |
+| `Stub skill: <name>` in a file that skills are extracted from | Returns a skill with that name, for each one |
 | `[slow]` | Waits 2 minutes, then replies `Stub reply: slow` |
 | `[fail]` | Returns an error: `Stub LLM failure` |
 | Anything else | Replies `Stub reply: ok` |

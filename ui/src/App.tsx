@@ -3,6 +3,7 @@ import { Chat } from '@/components/chat/Chat'
 import { ChatHistory } from '@/components/chat/ChatHistory'
 import { NewChat } from '@/components/chat/NewChat'
 import { Settings } from '@/components/settings/Settings'
+import { Skills } from '@/components/skills/Skills'
 import { Sidebar } from '@/components/sidebar/Sidebar'
 import { TaskDetail } from '@/components/task/TaskDetail'
 import { TaskForm } from '@/components/task/TaskForm'
@@ -31,6 +32,7 @@ function App() {
   }
 
   function renderPage() {
+    if (route.section === 'skills') return <Skills />
     if (route.section === 'settings') return <Settings page={route.page} target={route.target} />
 
     if (route.section === 'chat') {

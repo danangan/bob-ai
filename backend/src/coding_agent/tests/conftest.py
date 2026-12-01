@@ -19,8 +19,10 @@ from coding_agent.core.integrations.manager import IntegrationManager
 from coding_agent.core.integrations.registry import INTEGRATIONS
 from coding_agent.core.llm import LLMUnavailableError
 from coding_agent.core.models import Repository, TaskStatus
+from coding_agent.core.skills.models import ExtractionResult, SkillImportError
 from coding_agent.core.store.chat import ChatStore
 from coding_agent.core.store.integration import IntegrationStore
+from coding_agent.core.store.skill import SkillStore
 from coding_agent.core.store.sqlite import SQLiteStore
 from coding_agent.core.store.user_config import open_cipher, open_user_config_store
 from coding_agent.core.store.variable import VariableStore
@@ -159,6 +161,29 @@ def integration_manager(tmp_path, variable_store):
     )
 
 
+class FakeSkillExtractor:
+    error = None
+
+    def __init__(self):
+        self.files = []
+
+    def extract(self, files):
+        if self.error:
+            raise SkillImportError(self.error)
+        self.files = files
+        return ExtractionResult(skills=[], problems=["other.md: it's empty"])
+
+
+@pytest.fixture
+def skill_store(tmp_path):
+    return SkillStore(tmp_path / "test.db")
+
+
+@pytest.fixture
+def skill_extractor():
+    return FakeSkillExtractor()
+
+
 @pytest.fixture(scope="session")
 def rsa_key():
     return rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -188,6 +213,8 @@ def client(
     user_config_store,
     variable_store,
     integration_manager,
+    skill_store,
+    skill_extractor,
     llm_client,
     repository_lister,
 ):
@@ -199,6 +226,8 @@ def client(
             user_config_store,
             variable_store,
             integration_manager,
+            skill_store,
+            skill_extractor,
             llm_client,
             repository_lister,
             DEFAULT_MODEL,

@@ -13,13 +13,15 @@ from .core.config import Config
 from .core.git.github import GitHubHelper
 from .core.integrations.manager import IntegrationManager
 from .core.integrations.registry import INTEGRATIONS
-from .core.llm import LLMClient
+from .core.llm import LLMClient, LLMUnavailableError, resolve_default_model
 from .core.run_process import execute_run
 from .core.sandbox.lima import LimaSandboxProvider
 from .core.sandbox.workspace import WorkspaceSandboxProvider
+from .core.skills.extractor import SkillExtractor
 from .core.store.chat import ChatStore
 from .core.store.integration import IntegrationStore
 from .core.store.run import RunStore
+from .core.store.skill import SkillStore
 from .core.store.task import TaskStore
 from .core.store.upgrade import needs_upgrade, upgrade
 from .core.store.user_config import (
@@ -79,11 +81,26 @@ def _create_sandbox_provider(
     return WorkspaceSandboxProvider()
 
 
+def _create_skill_extractor(
+    config: Config, user_config_store: UserConfigStore, llm_client: LLMClient
+) -> SkillExtractor:
+    def get_model() -> str:
+        try:
+            return resolve_default_model(config.llm_model, llm_client.list_models())
+        except LLMUnavailableError:
+            return config.llm_model
+
+    return SkillExtractor(
+        user_config_store.get_llm, get_model, config.llm_context_window
+    )
+
+
 def api():
     config = _load_config()
     _upgrade_database(config)
     user_config_store = open_user_config_store(config.database_path)
     variable_store = _open_variable_store(config)
+    llm_client = LLMClient(user_config_store.get_llm)
     app = create_app(
         task_store=TaskStore(config.database_path),
         run_store=RunStore(config.database_path),
@@ -91,7 +108,9 @@ def api():
         user_config_store=user_config_store,
         variable_store=variable_store,
         integration_manager=_create_integration_manager(config, variable_store),
-        llm_client=LLMClient(user_config_store.get_llm),
+        skill_store=SkillStore(config.database_path),
+        skill_extractor=_create_skill_extractor(config, user_config_store, llm_client),
+        llm_client=llm_client,
         repository_lister=_create_github_helper(config, user_config_store),
         default_model=config.llm_model,
         api_token=load_or_create_token(),
@@ -114,6 +133,7 @@ def _create_agent(config: Config) -> Agent:
         get_sandbox_provider=lambda: _create_sandbox_provider(user_config_store),
         debug_mode=config.debug,
         get_integration_tools=integration_manager.create_tools,
+        get_skills=SkillStore(config.database_path).list_enabled,
     )
 
 

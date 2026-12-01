@@ -1,5 +1,6 @@
 // OpenAI-compatible stub. The user's message picks the scenario: [calc], [code], [slow],
-// [fail], [jira], [jira-comment] or a plain reply. It never calls tools that run
+// [fail], [jira], [jira-comment], [skill] or a plain reply. To
+// extract skills, it makes one for each "Stub skill: <name>" line in the file. It never calls tools that run
 // commands. The Jira tools only use the network, and the URL set in the run.
 import http from 'node:http'
 
@@ -34,10 +35,30 @@ function answerWithJira(name, args, tool, toolNames) {
   return { scenario: 'jira', ...callTool(name, args) }
 }
 
+function extractSkills(prompt) {
+  const names = [...prompt.matchAll(/Stub skill: ([\w-]+)/g)].map((match) => match[1])
+  return {
+    scenario: 'extract',
+    ...callTool('ExtractedSkills', {
+      skills: names.map((name) => ({
+        name,
+        description: `Use it for ${name}`,
+        content: `# ${name}\n\nInstructions from the stub`,
+      })),
+    }),
+  }
+}
+
 function answer(messages, toolNames) {
   const lastUser = messages.findLastIndex((m) => m.role === 'user')
   const prompt = JSON.stringify(messages[lastUser]?.content ?? '')
   const tool = messages.slice(lastUser + 1).find((m) => m.role === 'tool')
+  if (toolNames.includes('ExtractedSkills')) return extractSkills(prompt)
+  if (prompt.includes('[skill]')) {
+    if (!toolNames.includes('use_skill')) return { scenario: 'skill', content: 'Stub reply: no skills' }
+    if (tool) return { scenario: 'skill', content: `Stub reply: ${tool.content}` }
+    return { scenario: 'skill', ...callTool('use_skill', { name: 'review-code' }) }
+  }
   if (prompt.includes('[fail]')) return { scenario: 'fail' }
   if (prompt.includes('[slow]')) return { scenario: 'slow', content: 'Stub reply: slow' }
   if (prompt.includes('[code]')) return { scenario: 'code', content: CODE_REPLY }
