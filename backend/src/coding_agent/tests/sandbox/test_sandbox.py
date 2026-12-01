@@ -176,3 +176,33 @@ def test_lima_runs_commands_as_root_in_the_task_folder(monkeypatch, tmp_path):
             *("sudo", "--set-home", "bash", "-lc", "echo $HOME"),
         ]
     ]
+
+
+@pytest.mark.parametrize("stop_fails", [False, True])
+def test_lima_vm_is_deleted_even_if_it_cannot_be_stopped(monkeypatch, stop_fails):
+    monkeypatch.setattr(shutil, "which", lambda name: f"/bin/{name}")
+    running = {"coding-agent-sandbox-task"}
+
+    def run(args, **kwargs):
+        _, command, *options = args
+        name = options[-1]
+        failed = command == "stop" and stop_fails
+        if command == "delete":
+            # Without --force, Lima doesn't delete a running VM
+            failed = name in running and "--force" not in options
+            if not failed:
+                vms.discard(name)
+        elif command == "stop" and not failed:
+            running.discard(name)
+        return subprocess.CompletedProcess(args, int(failed), "", "stuck")
+
+    vms = set(running)
+    monkeypatch.setattr(subprocess, "run", run)
+    provider = LimaSandboxProvider()
+    if stop_fails:
+        # So that it's logged
+        with pytest.raises(RuntimeError, match="stop.*stuck"):
+            provider.stop("task")
+    else:
+        provider.stop("task")
+    assert vms == set()
