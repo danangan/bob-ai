@@ -32,14 +32,14 @@ Only describe user paths, stable handles, required state, commands and proof, no
 ## Features
 
 - [Chat](./chat.md): new chats, follow-up messages, tool steps, failures, history and deletion.
-- [Create a task](./create-task.md): one-time and scheduled tasks. **Can't be completed, since it needs GitHub.**
+- [Create a task](./create-task.md): one-time and scheduled tasks with a system prompt, and choosing a model. **Choosing a repository needs GitHub, so that step fails.**
 - [Manage tasks](./manage-tasks.md): history, results, logs, failures, cancelling, retrying, schedules and deletion.
 - [Secrets and variables](./variables.md): adding, replacing and deleting them, without showing secrets.
-- [Integrations](./integrations.md): setting up the Jira integration, its tools in chats and tasks, errors and disabling it.
+- [Integrations](./integrations.md): each integration's card and setup instructions, setting up the Jira integration, its tools in chats and tasks, errors and disabling it.
 - [Upgrade a database](./upgrade.md): data from an older version, interrupted and queued work, and the backup.
 - [Search the history](./search-history.md): searching and filtering chats and tasks, and task titles.
 - [Bulk delete](./bulk-delete.md): selecting and deleting several chats or tasks, and keeping ones that are running.
 - [Skills](./skills.md): finding skills in files, reviewing, saving and replacing them, and using them. **GitHub can't be reached.**
-- [Menu](./menu.md): new chats and tasks, the history submenu, skills and settings.
+- [Menu](./menu.md): new chats and tasks, the history and settings submenus, skills, and the recent lists.
 - [Theme](./theme.md): system, light and dark themes, code blocks and small windows.
 - [Settings](./settings.md): LLM server, saved secrets and the sandbox warning. Saving GitHub settings isn't covered.

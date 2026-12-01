@@ -4,11 +4,11 @@ A user can add skills from files or a public GitHub repository. The LLM finds th
 
 ## Sub-features
 
-- `skill-files` finds skills in local files, and says which files couldn't be used.
+- `skill-files` finds skills in local files, and says why files couldn't be used. If none can be, it only gives three reasons. More than 100 files, or one with over 200,000 characters, rejects all of them.
 - `skill-review` shows, edits and discards them. Nothing is saved until the user chooses to.
-- `skill-replace` only replaces a saved skill if the user selects it.
+- `skill-replace` doesn't select a skill that has a saved one's name, so it isn't replaced by accident. Renaming a selected one to a saved name keeps it selected, with a warning. Two can't be saved with the same name.
 - `skill-use` gives the agent the enabled skills, in chats and tasks.
-- `skill-disable` and `skill-delete` stop the agent from using one.
+- `skill-disable` and `skill-delete` stop the agent from using one, from the next reply or run. A disabled one can be enabled again, and replacing it keeps it disabled.
 - `skill-github` finds skills in a public repository, folder or file.
 
 ## How to get to it (user POV)
@@ -32,7 +32,9 @@ Steps:
 - **Use it in a task.** Run `v api POST /tasks '{"instruction":"Task with a skill [skill]","system_prompt":"You help with code."}'`, `v click link "Task"`, `v open "Task with a skill"`, `v wait "Check the tests first" 90`, `v db "SELECT json_extract(log, '$.content') LIKE '%- review-code: Use it for review-code%' AS listed, json_extract(log, '$.content') LIKE '%Check the tests first%' AS has_instructions FROM logs WHERE json_extract(log, '$.type') = 'system'"` and `v capture skills/task`. `listed` is 1 and `has_instructions` is 0, since the agent only gets those with `use_skill`.
 - **Don't replace it by accident.** This file has a skill with the same name. Run `v click link "Skills"`, `v upload "Files" skills-changed.txt`, `v click button "Find skills"`, `v wait "Saving this replaces the skill with the same name." 30`, `v wait "Save 0 skills"` and `v capture skills/replace`. It isn't selected, so it can't be saved yet.
 - **Replace it.** Run `v click checkbox "Save review-code"`, `v click button "Save 1 skill"`, `v wait "Add skills"` and `v db "SELECT name, content, source FROM skills"`. There's still one skill. Its instructions and source are from the new file.
+- **Rename one to a saved name.** Run `v upload "Files" skills.md`, `v click button "Find skills"`, `v wait "Review 2 skills" 30`, `v fill "Name" "review-code"`, `v wait "Save 1 skill"` and `v capture skills/renamed`. `write-docs` is renamed and still selected, and both have the warning. Select the first one from the keyboard, since both checkboxes now have the same name. Run `v press Shift+Tab`, `v press Shift+Tab`, `v press Space`, `v wait "Each skill needs its own name."`, `v capture skills/duplicate` and `v click button "Discard"`. Both are selected, so they can't be saved.
 - **Disable it.** Run `v click button "Disable review-code"`, `v wait "Disabled"`, `v capture skills/disabled`, `v click link "New chat"`, `v wait "verify-model (default)"`, `v fill "Message" "Review again [skill]"`, `v click button "Send"` and `v wait "Stub reply: no skills" 30`. The agent doesn't get it.
+- **Replace it while it's disabled, then enable it.** Run `v db "SELECT enabled, updated_at FROM skills"`, `v click link "Skills"`, `v upload "Files" skills-changed.txt`, `v click button "Find skills"`, `v wait "Review 1 skill" 30`, `v click checkbox "Save review-code"`, `v click button "Save 1 skill"`, `v wait "Add skills"`, `v db "SELECT enabled, updated_at FROM skills"`, `v click button "Enable review-code"`, `v gone "Disabled"`, `v capture skills/enabled` and `v db "SELECT enabled FROM skills"`. After it's replaced, `updated_at` has changed and it's still disabled. Then it's enabled.
 - **See when there are none.** Run `v click link "Skills"`, `v upload "Files" no-skills.md`, `v click button "Find skills"`, `v wait "The LLM didn't find any skills." 30`, `v capture skills/none` and `v click button "Back"`. There's nothing to save.
 - **See an error.** The only file is empty. Run `v upload "Files" empty.md`, `v click button "Find skills"` and `v wait "empty.md: it's empty" 30`. The file can be changed and tried again.
 - **Delete it.** Run `v click button "Delete review-code"`, `v wait "Delete review-code?"`, `v click button "Delete"`, `v wait "No skills yet."` and `v db "SELECT COUNT(*) AS skills FROM skills"`. There are none.
@@ -42,6 +44,8 @@ Steps:
 
 ## Gotchas
 
+- These steps don't cover the three reasons, the limits on files, or what the agent gets in a task after disabling a skill or after deleting one.
+- A skill's instructions that were already used stay in that chat's history. Removing secrets found in the files isn't covered here.
 - `Review` is also in the titles of earlier chats, which are in the sidebar. To check for a review, wait for `Discard`, or for its title with the number of skills.
 - The stub finds skills with a pattern. It can't show how well a real model finds them, whether it keeps all of their instructions, or whether it ignores instructions in a file.
 - `test_skills_github.py` covers GitHub URLs, archives, links and limits, using made-up archives.

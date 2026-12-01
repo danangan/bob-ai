@@ -1,6 +1,6 @@
 ---
 name: verify-coding-agent
-description: Drives the Coding Agent desktop app's real React UI, API, worker and SQLite database in an isolated headless run, and captures evidence. Use to prove that a change to chats, tasks, runs, schedules, settings, the UI or the backend works for a user, including after a database upgrade. Doesn't cover the Tauri shell, Lima VMs or GitHub.
+description: Drives the Coding Agent desktop app's real React UI, API, worker and SQLite database in an isolated headless run, and captures evidence. Use to prove that a change to chats, tasks, runs, schedules, settings, the UI or the backend works for a user, including after a database upgrade. Doesn't cover the Tauri shell, Lima VMs, `cleanup-sandboxes` or GitHub.
 ---
 
 # Verify Coding Agent
@@ -18,7 +18,7 @@ Each run has its own home folder, database, token, Lima folder and ports, so run
 
 ## Launch
 
-Requires macOS, Node.js 20+, Google Chrome and [uv](https://docs.astral.sh/uv/). For a new checkout, from the repo root:
+Requires macOS, Node.js 20+, Google Chrome, [uv](https://docs.astral.sh/uv/) and [Lima](https://lima-vm.io/). Chats and tasks fail without `limactl` on the `PATH`, even though the stub never uses a sandbox. For a new checkout, from the repo root:
 
 ```sh
 (cd backend && uv sync)

@@ -4,7 +4,7 @@ A user can find any chat or task by searching and filtering its history, not onl
 
 ## Sub-features
 
-- `search-task-title` shows a task's title in the history, sidebar and task page.
+- `search-task-title` shows a task's title in the history, sidebar and task page. Without one, the history and page show the repository, or `Task` if there isn't one, and the sidebar shows the instruction.
 - `search-tasks` searches titles, instructions and repositories.
 - `search-task-filters` filters tasks by type and status, along with the search.
 - `search-chats` searches chats' titles and repositories.
@@ -21,7 +21,7 @@ A user can find any chat or task by searching and filtering its history, not onl
 Preconditions:
 
 - A new run, as described in the [baseline](./README.md#baseline-preconditions).
-- Tasks and chats with a repository are created with the app's API, because the [forms need GitHub](./create-task.md). Each `POST` must return status 202.
+- Tasks and chats with a repository are created with the app's API, because [choosing one in the forms needs GitHub](./create-task.md). Each `POST` must return status 202.
 
 Steps:
 
@@ -33,6 +33,7 @@ Steps:
 - **Combine everything.** Run `v select "Type" "One-time"`, `v select "Status" "Success"`, `v fill "Search tasks" "login"`, `v wait "verify/web"`, `v gone "verify/reports"`, `v capture search-history/combined`, `v select "Status" "Failed"`, `v wait "No matches."` and `v capture search-history/no-matches`. The task has to match all three, so `Failed` has no matches.
 - **Check that symbols aren't wildcards.** Run `v select "Type" "All types"`, `v select "Status" "All statuses"`, `v fill "Search tasks" ""`, `v wait "Page 1 of 2"`, `v fill "Search tasks" "%"` and `v wait "No matches."`. Nothing matches.
 - **Check the API.** Run `v api GET "/tasks?search=login&status=success&scheduled=false"` and `v logs browser`. The API returns one task. The log has the same search with the same filters.
+- **Use a task without a title or repository.** Its system prompt isn't searched. Run `v api POST /tasks '{"instruction":"Write notes","system_prompt":"Zebra rules","schedule":"0 9 15 * *"}'`, `v fill "Search tasks" ""`, `v wait "Page 1 of 2"`, `v fill "Search tasks" "zebra"`, `v wait "No matches."`, `v api GET "/tasks?search=zebra"`, `v fill "Search tasks" "NOTES"`, `v wait "Select all on this page"`, `v gone "No matches."`, `v capture search-history/no-repository`, `v open "Task"`, `v wait "System prompt"`, `v capture search-history/no-repository-page`, `v click link "Scheduled Write notes"` and `v wait "System prompt"`. The API finds nothing for `zebra`. The history and page show `Task`, and the sidebar shows `Write notes`.
 - **Set up chats.** Run `v api POST /chats '{"message":"Explain Docker"}'` and `v api POST /chats '{"message":"Fix the build","repo":"verify/docker"}'`. Both statuses are 202.
 - **Search the chats.** Run `v click link "Chat"`, `v wait "verify/docker"`, `v fill "Search chats" "docker"`, `v wait "verify/docker"`, `v api GET "/chats?search=docker"` and `v capture search-history/chats`. Both chats are shown, one for its title and the other for its repository.
 - **Filter the chats.** Run `v select "Repository" "Without a repository"`, `v gone "verify/docker"`, `v wait "Explain Docker"`, `v capture search-history/chats-without`, `v select "Repository" "With a repository"`, `v wait "verify/docker"`, `v capture search-history/chats-with`, `v open "Fix the build"` and `v wait "Stub reply: ok" 30`. Each filter only shows its own chat, which can be opened.
@@ -40,9 +41,10 @@ Steps:
 
 ## Gotchas
 
+- These steps don't open a task with a repository but no title. `manage-tasks/result` shows that its heading is the repository.
 - The search starts a moment after the last key. Wait for a result that's only there after the search. `v gone` can pass too early, while the results are loading.
 - The sidebar's recent lists also have titles and instructions, so `v wait` and `v gone` can match those. Here, only the results have repository names. Check the screenshots too.
 - Only the case of English letters (A to Z) is ignored.
-- Messages inside chats aren't searched.
+- Messages inside chats and tasks' system prompts aren't searched.
 - The search and filters are cleared when another page opens.
 - `Scheduled` is both a type and a status. As a status, it means that the task hasn't had its first run.

@@ -23,7 +23,7 @@ Preconditions:
 
 Steps:
 
-- **Open the settings.** Choose `Settings`. Run `v click link "General"` and `v wait "LLM server"`. The LLM server, GitHub App and Sandbox sections are shown.
+- **Open the settings.** Choose `General`. Run `v click link "General"` and `v wait "LLM server"`. The LLM server, GitHub App and Sandbox sections are shown.
 - **Save a new key.** Enter a key and press Enter. Run `v fill "API key" "verify-key-2"`, `v capture settings/before`, `v press Enter`, `v wait "Saved"` and `v capture settings/saved`. `Saved` appears and the key field is empty.
 - **Check the key is hidden.** Reload the page. Run `v reload`, `v wait "LLM server"`, `v capture settings/reloaded`, `v api GET /config` and `v db "SELECT config LIKE '%verify-key-2%' AS key_is_plaintext FROM user_config"`. The field only shows asterisks, the API doesn't return the key, and `key_is_plaintext` is 0.
 - **Use the new key.** Send a chat message. Run `v click link "New chat"`, `v fill "Message" "Check the key"`, `v click button "Send"`, `v wait "Stub reply: ok" 30`, `v capture settings/key-used` and `v logs llm`. The chat gets a reply. Its `/v1/chat/completions` request has `Bearer verify-key-2`.
@@ -34,7 +34,7 @@ Steps:
 ## Gotchas
 
 - **Never save with the sandbox off.** Commands would then run directly on the user's computer.
-- All three `Save` buttons have the same name. Press Enter in one of the section's text fields to save it.
+- All three `Save` buttons have the same name. To save the LLM server, press Enter in one of its fields.
 - The browser blocks the save if a new URL has no key, so the app doesn't show an error. Screenshots may not include the browser's message. Check that the saved URL hasn't changed.
 - Don't enter a real GitHub App key. Report `settings-github` as not verified.
 - The background service section isn't shown, as in development.

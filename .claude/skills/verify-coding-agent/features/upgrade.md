@@ -6,7 +6,7 @@ After an app update, a user keeps the chats, tasks, runs, logs and schedules fro
 
 - `upgrade-history` keeps finished runs, results and logs.
 - `upgrade-status` keeps the status of tasks that never ran or are waiting for a schedule.
-- `upgrade-interrupted` marks an unfinished run as failed.
+- `upgrade-interrupted` marks a running run as failed.
 - `upgrade-queue` runs a task that was already in the queue.
 - `upgrade-chat` keeps chats.
 - `upgrade-integrations` keeps integrations (previously called plugins) enabled. Only `v2` has one.
@@ -24,7 +24,7 @@ Preconditions:
 
 Steps:
 
-- **Check the upgrade and backup.** Run `v db "PRAGMA user_version"`, `v db "PRAGMA user_version" backup`, `v db "SELECT id FROM tasks ORDER BY id" backup` and `v db "SELECT COUNT(*) AS without_title FROM tasks WHERE title IS NULL"`. The database has the `VERSION` in `task_db.py`, and the backup has the old version. Both have all five tasks, none with a title.
+- **Check the upgrade and backup.** Run `v db "PRAGMA user_version"`, `v db "PRAGMA user_version" backup`, `v db "SELECT id FROM tasks ORDER BY id" backup` and `v db "SELECT COUNT(*) AS without_title FROM tasks WHERE title IS NULL"`. The database has the `VERSION` in `core/tasks/database.py`, and the backup has the old version. Both have all five tasks, none with a title.
 - **See old results.** Open the finished task from the history. Run `v click link "Task"`, `v open "Old finished job"`, `v wait "Second attempt worked"`, `v wait "First attempt broke"` and `v capture upgrade/history`. Both runs are listed, newest first, with the result and the error already shown.
 - **See old logs.** Check which run has the log. Run `v db "SELECT run_id, json_extract(log, '$.content') AS content FROM logs WHERE run_id IN ('old-run-1', 'old-run-2') ORDER BY run_id"` and `v api GET /runs/old-run-2/logs`. Each run still has its own log.
 - **See a task that never ran.** Open it. Run `v click link "Task"`, `v open "Old unstarted job"`, `v wait "Cancelled"`, `v wait "No runs yet"` and `v capture upgrade/never-ran`. It's still cancelled, with no runs.
@@ -36,6 +36,7 @@ Steps:
 
 ## Gotchas
 
+- The made-up data has no run that was being cancelled, which would become cancelled, or interrupted chat reply, which would fail. Report those as not verified.
 - Don't replace the made-up data with a copy of the user's database, or update the schemas. If the current version changes, keep these fixtures and add one for the version being replaced.
 - `v up` saves the stub LLM server's settings after the upgrade, so this doesn't prove that saved settings and secrets are kept.
 - `v0` is the last database before versions were numbered. `test_upgrade.py` covers older ones, failed upgrades, simultaneous upgrades and waiting for an older worker.
