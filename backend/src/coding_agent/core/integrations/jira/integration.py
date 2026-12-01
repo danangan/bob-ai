@@ -1,4 +1,3 @@
-import re
 from collections.abc import Sequence
 from typing import Annotated, Any
 
@@ -12,9 +11,11 @@ from ..base import (
     IntegrationField,
     makes_changes,
 )
+from ..http import ApiClient, check_path_value
 from .adf import from_adf, to_adf
-from .client import JiraClient
+from .client import create_client
 
+API = "/rest/api/3"
 MAX_COMMENTS = 10
 SEARCH_FIELDS = ("summary", "status", "issuetype", "priority", "assignee", "updated")
 ISSUE_FIELDS = (
@@ -43,10 +44,10 @@ Jira Data Center isn't supported."""
 
 
 def _issue_path(key: str) -> str:
-    # It's part of the URL
-    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*-[0-9]+", key.strip(), re.ASCII):
-        raise IntegrationError(f"{key!r} isn't an issue key, such as PROJ-123")
-    return f"/issue/{key.strip().upper()}"
+    key = check_path_value(
+        key, r"[A-Za-z][A-Za-z0-9_]*-[0-9]+", "an issue key, such as PROJ-123"
+    )
+    return f"{API}/issue/{key.upper()}"
 
 
 def _simplify(value: Any) -> Any:
@@ -94,8 +95,8 @@ class JiraIntegration:
     )
 
     def create_tools(self, get_value: GetValue) -> list[BaseTool]:
-        def client() -> JiraClient:
-            return JiraClient(
+        def client() -> ApiClient:
+            return create_client(
                 get_value("base_url"),
                 get_value("email"),
                 get_value("api_token"),
@@ -116,7 +117,7 @@ class JiraIntegration:
             }
             if next_page_token:
                 params["nextPageToken"] = next_page_token
-            page = client().get("/search/jql", params)
+            page = client().get(f"{API}/search/jql", params)
             result = {"issues": [_format_issue(i) for i in page.get("issues") or []]}
             if token := page.get("nextPageToken"):
                 result["next_page_token"] = token
@@ -151,7 +152,7 @@ class JiraIntegration:
             }
             if description.strip():
                 fields["description"] = to_adf(description)
-            return {"key": client().post("/issue", {"fields": fields}).get("key")}
+            return {"key": client().post(f"{API}/issue", {"fields": fields}).get("key")}
 
         @makes_changes
         @tool

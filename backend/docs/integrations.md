@@ -42,7 +42,8 @@ With an instance named `Web shop`, these tools are called `example_web_shop_sear
 - **Fields:** a field without a default has to be linked before an instance can be enabled. A secret field can't have a default, and only accepts secrets.
 - **Values:** only call `get_value` while a tool runs, and don't keep its values. It only returns the fields' values for that instance.
 - **Errors:** raise `IntegrationError` with a message that helps the agent. The agent and the logs get it, so never include a secret. For other errors, they only get the type.
-- **Where tools run:** in the backend, not in the sandbox. Don't let the agent choose which server gets a secret. Use HTTPS, set a timeout, and don't follow redirects.
+- **Where tools run:** in the backend, not in the sandbox. Send requests with `ApiClient` from [http.py](../src/coding_agent/core/integrations/http.py), which needs HTTPS, has a timeout, doesn't follow redirects and never uses saved logins. Don't let the agent choose which server gets a secret. Check values in a path with `check_path_value`.
+- **Private data:** only return what the agent needs, instead of the whole response. Check whether text from the agent can do something else, such as GitLab's quick actions.
 - **Changes:** mark tools that change something with `makes_changes`, and say "Only use this if you were asked to." in their descriptions. A test checks that they match. If it isn't clear whether a change worked, say so in the error, so that it isn't made twice.
 
 [IntegrationManager](../src/coding_agent/core/integrations/manager.py) connects instances to the [secrets and variables](../src/coding_agent/core/variables/store.py), which don't depend on integrations. Enabled instances with missing values are skipped.

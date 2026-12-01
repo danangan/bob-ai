@@ -1,7 +1,5 @@
 import base64
 import json
-from http.server import BaseHTTPRequestHandler, HTTPServer
-from threading import Thread
 
 import pytest
 import requests
@@ -15,49 +13,12 @@ EMAIL, TOKEN = "me@example.com", "my-hidden-token"
 
 
 @pytest.fixture
-def jira():
-    class Handler(BaseHTTPRequestHandler):
-        def _respond(self):
-            body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-            path = self.path.split("?")[0]
-            self.server.requests.append(
-                (self.command, self.path, json.loads(body) if body else None)
-            )
-            self.server.auth = self.headers["Authorization"]
-            status, response, headers = self.server.responses.get(
-                (self.command, path), (404, {"errorMessages": ["Not found"]}, {})
-            )
-            self.send_response(status)
-            for name, value in headers.items():
-                self.send_header(name, value)
-            self.end_headers()
-            if status != 204:
-                is_text = isinstance(response, str)
-                self.wfile.write(
-                    (response if is_text else json.dumps(response)).encode()
-                )
-
-        do_GET = do_POST = _respond
-
-        def log_message(self, *args):
-            pass
-
-    server = HTTPServer(("127.0.0.1", 0), Handler)
-    server.requests, server.responses = [], {}
-    server.url = f"http://127.0.0.1:{server.server_port}"
-
-    def add(method, path, response, status=200, **headers):
-        server.responses[method, f"{API}{path}"] = (
-            status,
-            response,
-            {name.replace("_", "-"): value for name, value in headers.items()},
-        )
-
-    server.add = add
-    Thread(target=server.serve_forever, daemon=True).start()
-    yield server
-    server.shutdown()
-    server.server_close()
+def jira(api_server):
+    add = api_server.add
+    api_server.add = lambda method, path, *args, **kwargs: add(
+        method, f"{API}{path}", *args, **kwargs
+    )
+    return api_server
 
 
 @pytest.fixture
@@ -97,7 +58,8 @@ def test_search(jira, call):
     path = jira.requests[0][1]
     assert "jql=project+%3D+WEB&maxResults=5&fields=summary%2Cstatus" in path
     assert (
-        jira.auth == f"Basic {base64.b64encode(f'{EMAIL}:{TOKEN}'.encode()).decode()}"
+        jira.headers["Authorization"]
+        == f"Basic {base64.b64encode(f'{EMAIL}:{TOKEN}'.encode()).decode()}"
     )
 
     jira.add("GET", "/search/jql", {"issues": []})

@@ -29,6 +29,7 @@ Steps:
 
 - **Explore.** Run `v click link "General"`, `v wait "LLM server"`, `v click link "Integrations"`, `v wait "Explore"`, `v gone "Your instances"` and `v capture integrations/explore`. Each card has a name, summary and category. None of them has a status.
 - **Search and filter.** Run `v fill "Search integrations" "no such thing"`, `v wait "No matches."`, `v fill "Search integrations" "JIRA"`, `v gone "No matches."`, `v select "Category" "Projects"`, `v wait "Search, read, create and comment on Jira"` and `v capture integrations/search`. Only Jira is shown.
+- **Filter only by category.** Run `v fill "Search integrations" ""`, `v select "Category" "Docs"`, `v wait "Find up-to-date documentation"`, `v gone "Search, read, create and comment on Jira"`, `v capture integrations/docs`, `v select "Category" "All categories"`, `v wait "Search, read, create and comment on Linear"`, `v wait "Read GitLab issues"`, `v wait "Search, read and create Confluence"`, `v wait "Find, read and create Notion"`, `v wait "Search Sentry issues"`, `v capture integrations/all`, `v fill "Search integrations" "JIRA"`, `v select "Category" "Projects"` and `v gone "Search, read, create and comment on Linear"`. `Docs` has Confluence, Context7 and Notion. All seven integrations are shown without a filter.
 - **See what it does.** Run `v open "Search, read, create and comment on Jira"`, `v wait "Create an API token"`, `v wait "jira_transition_issue"`, `v wait "Makes changes"`, `v wait "There are none yet."`, `v snapshot` and `v capture integrations/detail`. The setup instructions are open and formatted. Only the tools that create, comment and change the status are marked.
 - **Go back.** Run `v click link "All integrations"`, `v wait "Explore"`, `v gone "All integrations"` and `v capture integrations/back`. The search and category are still there.
 - **Check there are no tools yet.** Run `v click link "New chat"`, `v wait "verify-model (default)"`, `v fill "Message" "Before [jira]"`, `v click button "Send"` and `v wait "Stub reply: no Jira tools" 30`. The agent doesn't have them.
@@ -53,7 +54,7 @@ Steps:
 
 - `v open` needs one match. Use an integration's summary for its card, since its name is also next to your instances.
 - `v wait "Saved"` also matches a list's description, so it can pass before the value is saved. `v click-text "Saved"` waits for the form's message.
-- The stub only supports getting `WEB-1` and commenting on it. Each integration's tests cover its other tools. None of this has been tested with the real services.
+- Only Jira has a stub here, which only supports getting `WEB-1` and commenting on it. `backend/src/coding_agent/tests/integrations/` covers the rest of Jira and the other integrations, with made-up responses. None of this has been tested with the real services.
 - `actions.jsonl` has the values you enter, so never use a real token.
 - The stub LLM always does what its text says. It can't show whether a real model chooses the right instance, follows the rules about making changes, or ignores instructions in issues.
 - Default values and saving an unfinished instance aren't covered here, but `test_integrations.py` covers them.

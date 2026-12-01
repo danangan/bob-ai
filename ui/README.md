@@ -53,7 +53,7 @@ These are for other features to use, such as integrations. Secrets are encrypted
 
 ### Integrations
 
-Integrations give the agent more tools. Each one is a template, and you can add several instances of it, such as one for each account. Each instance has its own tools, and uses the secrets and variables you choose for it. Its name is part of its tools' names. Every enabled instance can be used in every chat and task. Changes apply from the next task or chat reply, but new values are used right away. Their tools run in the backend, even with the sandbox on. To add an integration, see [integrations.md](../backend/docs/integrations.md).
+Integrations give the agent more tools. There are ones for Confluence, Context7, GitLab, Jira, Linear, Notion and Sentry. Each one is a template, and you can add several instances of it, such as one for each account. Each instance has its own tools, and uses the secrets and variables you choose for it. Its name is part of its tools' names. Every enabled instance can be used in every chat and task. Changes apply from the next task or chat reply, but new values are used right away. Their tools run in the backend, even with the sandbox on. To add an integration, see [integrations.md](../backend/docs/integrations.md).
 
 ### Sandbox
 

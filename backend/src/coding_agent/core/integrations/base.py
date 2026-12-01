@@ -18,14 +18,12 @@ class IntegrationStatus(StrEnum):
 
 
 class IntegrationCategory(StrEnum):
-    """Shown to the user, in this order."""
+    """Shown to the user. The registry sets their order."""
 
     PROJECTS = "Projects"
-    DOCS = "Docs and design"
-    MESSAGING = "Messaging"
-    CODE = "Code and deployment"
+    CODE = "Code"
+    DOCS = "Docs"
     MONITORING = "Monitoring"
-    SEARCH = "Web search"
 
 
 class IntegrationError(Exception):
