@@ -38,7 +38,7 @@ function App() {
         case 'new':
           return <NewChat onCreated={(id) => openChat(detailHref('chat', id))} />
         case 'history':
-          return <ChatHistory />
+          return <ChatHistory onDeleted={chats.refresh} />
         case 'detail':
           return (
             <Chat
@@ -55,7 +55,7 @@ function App() {
       case 'new':
         return <TaskForm onCreated={(id) => openTask(detailHref('task', id))} />
       case 'history':
-        return <TaskHistory />
+        return <TaskHistory onDeleted={tasks.refresh} />
       case 'detail':
         return (
           <TaskDetail

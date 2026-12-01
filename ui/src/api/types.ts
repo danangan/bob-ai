@@ -35,6 +35,11 @@ export interface Page<T> {
   total: number
 }
 
+export interface BulkDeleteResult {
+  /** The ones that are running. */
+  kept: string[]
+}
+
 /** Query parameters. Empty ones are left out. */
 export type Filters = Record<string, string>
 

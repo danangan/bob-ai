@@ -1,29 +1,15 @@
 import { Search } from 'lucide-react'
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
-import type { Filters, Page } from '@/api'
-import { ErrorAlert } from '@/components/ErrorAlert'
+import { useMemo, useState } from 'react'
+import type { Filters } from '@/api'
 import { PageLayout } from '@/components/page/PageLayout'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
-import { Skeleton } from '@/components/ui/skeleton'
 import { useDebounced } from '@/hooks/useDebounced'
-import { detailHref, type Section } from '@/hooks/useHashRoute'
-import { usePages } from '@/hooks/usePages'
-import { Pagination } from './Pagination'
+import { HistoryResults, type ResultsProps } from './HistoryResults'
 
-const POLL_MS = 5000
 const SEARCH_DELAY_MS = 250
 /** The most the API accepts. */
 const MAX_SEARCH_CHARS = 200
-
-interface ResultsProps<T> {
-  section: Section
-  title: string
-  emptyText: string
-  /** Must not change on each render. */
-  fetchPage: (limit: number, offset: number, filters: Filters) => Promise<Page<T>>
-  renderItem: (item: T) => ReactNode
-}
 
 export interface FilterSelect {
   /** The query parameter. */
@@ -36,44 +22,6 @@ export interface FilterSelect {
 interface Props<T> extends ResultsProps<T> {
   searchLabel: string
   selects: FilterSelect[]
-}
-
-/** Use the filters as the key, so it starts from the first page when they change. */
-function Results<T extends { id: string }>({
-  section,
-  title,
-  emptyText,
-  fetchPage,
-  renderItem,
-  filters,
-}: ResultsProps<T> & { filters: Filters }) {
-  const fetchMatches = useCallback(
-    (limit: number, offset: number) => fetchPage(limit, offset, filters),
-    [fetchPage, filters],
-  )
-  const { items, error, page, pages, setPage } = usePages(fetchMatches, POLL_MS)
-
-  return (
-    <>
-      {error && <ErrorAlert>{error}</ErrorAlert>}
-      {!items && !error && [0, 1, 2].map((i) => <Skeleton key={i} className="h-20" />)}
-      {items?.length === 0 && (
-        <p className="text-muted-foreground text-sm" role="status">
-          {Object.values(filters).some(Boolean) ? 'No matches.' : emptyText}
-        </p>
-      )}
-      {items?.map((item) => (
-        <a
-          key={item.id}
-          href={detailHref(section, item.id)}
-          className="bg-card hover:bg-muted flex min-w-0 flex-col gap-1.5 rounded-2xl p-4 transition-colors"
-        >
-          {renderItem(item)}
-        </a>
-      ))}
-      <Pagination label={`${title} pages`} page={page} pages={pages} onChange={setPage} />
-    </>
-  )
 }
 
 export function HistoryList<T extends { id: string }>({
@@ -120,7 +68,7 @@ export function HistoryList<T extends { id: string }>({
             </NativeSelect>
           ))}
         </div>
-        <Results key={JSON.stringify(filters)} {...props} filters={filters} />
+        <HistoryResults key={JSON.stringify(filters)} {...props} filters={filters} />
       </div>
     </PageLayout>
   )

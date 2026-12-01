@@ -4,6 +4,7 @@ from typing import Annotated, Protocol
 from fastapi import APIRouter, HTTPException, Query, status
 
 from .api_errors import check_changed
+from .bulk_delete import BulkDeleteRequest, BulkDeleteResult, bulk_delete
 from .models import TaskRequest, TaskStatus
 from .store.run import RunInput
 
@@ -105,6 +106,14 @@ def create_task_router(
             task_store.cancel_task(task_id),
             lambda: task_store.get_task(task_id) is not None,
             "Only a pending or running task can be cancelled",
+        )
+
+    @router.post("/tasks/bulk-delete")
+    def delete_tasks(request: BulkDeleteRequest) -> BulkDeleteResult:
+        return bulk_delete(
+            request.ids,
+            task_store.delete_task,
+            lambda task_id: task_store.get_task(task_id) is not None,
         )
 
     @router.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)

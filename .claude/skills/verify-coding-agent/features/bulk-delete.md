@@ -1,0 +1,46 @@
+# Bulk delete
+
+A user can select several chats or tasks in the history, on one page or all of them, and delete them together. Ones that are running are kept.
+
+## Sub-features
+
+- `bulk-select` selects items one at a time, including on different pages, without opening them.
+- `bulk-select-page` selects everything on the page.
+- `bulk-select-all` selects every result, on all pages.
+- `bulk-filter` clears the selection when the search or filters change.
+- `bulk-cancel` deletes nothing if it isn't confirmed.
+- `bulk-delete` deletes only what's selected.
+- `bulk-running` keeps tasks that are running, and says so.
+
+## How to get to it (user POV)
+
+- Choose `Chat` or `Task` in the `History` submenu, then use the checkboxes.
+
+## Driving it with verify.mjs
+
+Preconditions:
+
+- A new run, as described in the [baseline](./README.md#baseline-preconditions).
+- Tasks are created with the app's API, because the [form needs GitHub](./create-task.md). Each `POST` must return status 202.
+
+Steps:
+
+- **Set up the tasks.** Run `for i in 1 2 3 4 5 6 7 8 9 10 11 12; do v api POST /tasks "{\"title\":\"Report $i\",\"instruction\":\"Make a report\",\"repo\":\"verify/reports\",\"schedule\":\"0 9 15 * *\"}"; done` and `v api POST /tasks '{"title":"Keep me","instruction":"Something else","repo":"verify/keep","schedule":"0 9 15 * *"}'`. There are 13 scheduled tasks, which don't run.
+- **Select two, on different pages.** Run `v click link "Task"`, `v wait "Page 1 of 2"`, `v click checkbox "Select Report 12"`, `v wait "1 selected"`, `v click button "Next"`, `v wait "Page 2 of 2"`, `v click checkbox "Select Report 1"`, `v wait "2 selected"` and `v capture bulk-delete/two`. The history stays open, and the first one is still selected.
+- **Cancel.** Run `v click button "Delete 2 tasks"`, `v wait "Delete 2 tasks?"`, `v capture bulk-delete/confirm`, `v click button "Cancel"`, `v wait "2 selected"` and `v db "SELECT COUNT(*) AS tasks FROM tasks"`. There are still 13.
+- **Delete them.** Run `v click button "Delete 2 tasks"`, `v wait "Delete 2 tasks?"`, `v click button "Delete"`, `v gone "2 selected"` and `v db "SELECT COUNT(*) AS tasks, SUM(title IN ('Report 1', 'Report 12')) AS deleted_ones FROM tasks"`. There are 11, and `deleted_ones` is 0.
+- **Clear the selection by filtering.** Run `v click checkbox "Select all on this page"`, `v wait "selected"`, `v fill "Search tasks" "report"`, `v gone "selected"`, `v wait "verify/reports"` and `v capture bulk-delete/filtered`. Nothing is selected.
+- **Select a page, then everything.** Clear the search, then add two more reports so that there are two pages of them. Run `for i in 13 14; do v api POST /tasks "{\"title\":\"Report $i\",\"instruction\":\"Make a report\",\"repo\":\"verify/reports\",\"schedule\":\"0 9 15 * *\"}"; done`, `v wait "Page 1 of 2" 15`, `v click checkbox "Select all on this page"`, `v wait "10 selected"`, `v capture bulk-delete/page`, `v click button "Select all 12"`, `v wait "12 selected"` and `v capture bulk-delete/all`. First the 10 on the page are selected, then all 12 results.
+- **Add one after selecting.** It also matches the search. Run `v api POST /tasks '{"title":"Late report","instruction":"Make a report","repo":"verify/late","schedule":"0 9 15 * *"}'`, `v wait "verify/late" 15`, `v wait "12 selected"`, `v click button "Delete 12 tasks"`, `v wait "Delete 12 tasks?"`, `v click button "Delete"`, `v gone "12 selected"`, `v capture bulk-delete/deleted` and `v db "SELECT title FROM tasks ORDER BY title"`. Only `Keep me`, which didn't match, and `Late report`, which wasn't selected, are left.
+- **Keep a running task.** Run `v api POST /tasks '{"title":"Busy","instruction":"Busy [slow]","repo":"verify/busy"}'`, `v fill "Search tasks" ""`, `v wait "verify/busy" 15`, `v open "Busy"`, `v wait "In progress" 90`, `v click link "Task"`, `v wait "verify/busy"`, `v click checkbox "Select all on this page"`, `v wait "3 selected"`, `v click button "Delete 3 tasks"`, `v wait "Delete 3 tasks?"`, `v click button "Delete"`, `v wait "1 task is running"`, `v wait "1 selected"`, `v capture bulk-delete/running` and `v db "SELECT t.title, r.status FROM tasks t LEFT JOIN runs r ON r.task_id = t.id"`. Only `Busy` is left. It's still running and still selected.
+- **Delete chats.** Run `for i in 1 2 3; do v api POST /chats "{\"message\":\"Chat number $i\"}"; done`, `v click link "Chat"`, `v open "Chat number 3"`, `v wait "Stub reply: ok" 30`, `v click link "Chat"`, `v click checkbox "Select Chat number 1"`, `v click checkbox "Select Chat number 2"`, `v click button "Delete 2 chats"`, `v wait "Delete 2 chats?"`, `v click button "Delete"`, `v gone "2 selected"`, `v capture bulk-delete/chats` and `v db "SELECT (SELECT GROUP_CONCAT(title) FROM chats) AS chats, (SELECT COUNT(*) FROM chat_messages) AS messages"`. Only `Chat number 3` and its two messages are left, and the sidebar only lists that chat.
+- **Use a small window.** Run `v resize 480 600`, `v click checkbox "Select all on this page"`, `v wait "1 selected"` and `v capture bulk-delete/small`. Nothing is wider than the window.
+
+## Gotchas
+
+- Choosing `Task` or `Chat` while it's already open keeps the search and filters.
+- The button that opens the confirmation has the number in its name, such as `Delete 2 tasks`. The one that confirms it is `Delete`.
+- Use `Select <title>` for the checkboxes. If there's no title, it's the instruction.
+- New items show up within 5 seconds, when the list refreshes.
+- The stub's `[slow]` reply takes 2 minutes. Finish that step before then.
+- `test_bulk_delete.py` covers chats with a reply in progress. More than 100 at once is only split up by the UI, which isn't covered here.

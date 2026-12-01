@@ -4,6 +4,7 @@ from typing import Protocol
 from fastapi import APIRouter, HTTPException, Query, status
 
 from .api_errors import check_changed
+from .bulk_delete import BulkDeleteRequest, BulkDeleteResult, bulk_delete
 from .models import ChatMessageRequest, ChatRequest
 from .store.chat import ChatBusyError
 
@@ -59,6 +60,14 @@ def create_chat_router(
             ) from e
         if not found:
             raise HTTPException(status.HTTP_404_NOT_FOUND)
+
+    @router.post("/bulk-delete")
+    def delete_chats(request: BulkDeleteRequest) -> BulkDeleteResult:
+        return bulk_delete(
+            request.ids,
+            chat_store.delete_chat,
+            lambda chat_id: chat_store.get_chat(chat_id) is not None,
+        )
 
     @router.delete("/{chat_id}", status_code=status.HTTP_204_NO_CONTENT)
     def delete_chat(chat_id: str):

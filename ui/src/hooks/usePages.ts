@@ -30,5 +30,13 @@ export function usePages<T>(
     if (loaded && page > lastPage) setPage(lastPage)
   }, [loaded, page, lastPage])
 
-  return { items: loaded ? data.items : null, error, page, pages, setPage }
+  return {
+    items: loaded ? data.items : null,
+    total: data?.total ?? 0,
+    error,
+    page,
+    pages,
+    setPage,
+    refresh,
+  }
 }

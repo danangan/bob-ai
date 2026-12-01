@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { updateSandboxConfig, type SandboxConfig } from '@/api'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { SettingsCard } from './SettingsCard'
 
@@ -24,10 +25,8 @@ export function SandboxSettings({ saved, onSaved }: Props) {
       onSave={save}
     >
       <Label htmlFor="sandbox-enabled">
-        <input
+        <Checkbox
           id="sandbox-enabled"
-          type="checkbox"
-          className="accent-primary size-4"
           checked={enabled}
           onChange={(e) => setEnabled(e.target.checked)}
         />

@@ -1,5 +1,5 @@
-import { listChats } from '@/api'
-import { HistoryList, type FilterSelect } from '@/components/HistoryList'
+import { deleteChats, listChats } from '@/api'
+import { HistoryList, type FilterSelect } from '@/components/history/HistoryList'
 
 const SELECTS: FilterSelect[] = [
   {
@@ -13,7 +13,7 @@ const SELECTS: FilterSelect[] = [
   },
 ]
 
-export function ChatHistory() {
+export function ChatHistory({ onDeleted }: { onDeleted: () => void }) {
   return (
     <HistoryList
       section="chat"
@@ -22,6 +22,10 @@ export function ChatHistory() {
       searchLabel="Search chats"
       selects={SELECTS}
       fetchPage={listChats}
+      getName={(chat) => chat.title}
+      deleteItems={deleteChats}
+      deleteDescription="This can't be undone. Their files stay in ~/.coding-agent/sandbox, and any branches or pull requests they created stay on GitHub. Chats with a reply in progress are kept."
+      onDeleted={onDeleted}
       renderItem={(chat) => (
         <>
           <span className="truncate text-sm font-medium">{chat.title}</span>

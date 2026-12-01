@@ -1,5 +1,6 @@
 import { request } from './client'
 import type {
+  BulkDeleteResult,
   Chat,
   ChatRequest,
   ChatSummary,
@@ -29,6 +30,41 @@ function pageQuery(limit: number, offset: number, filters: Filters) {
     if (value) query.set(name, value)
   }
   return query
+}
+
+/** The most IDs the API accepts at once, and the largest page it returns. */
+const MAX_BATCH = 100
+
+async function bulkDelete(path: string, ids: string[]): Promise<BulkDeleteResult> {
+  const kept: string[] = []
+  for (let i = 0; i < ids.length; i += MAX_BATCH) {
+    const result = await request<BulkDeleteResult>(`${path}/bulk-delete`, {
+      method: 'POST',
+      body: JSON.stringify({ ids: ids.slice(i, i + MAX_BATCH) }),
+    })
+    kept.push(...result.kept)
+  }
+  return { kept }
+}
+
+export const deleteTasks = (ids: string[]) => bulkDelete('/tasks', ids)
+
+export const deleteChats = (ids: string[]) => bulkDelete('/chats', ids)
+
+/** Gets the IDs from every page. */
+export async function listAllIds(
+  fetchPage: (limit: number, offset: number) => Promise<Page<{ id: string }>>,
+): Promise<string[]> {
+  const ids = new Set<string>()
+  let total = 0
+  let offset = 0
+  do {
+    const page = await fetchPage(MAX_BATCH, offset)
+    page.items.forEach((item) => ids.add(item.id))
+    total = page.total
+    offset += MAX_BATCH
+  } while (offset < total)
+  return [...ids]
 }
 
 export const createTask = (task: TaskRequest) =>

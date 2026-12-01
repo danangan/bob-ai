@@ -1,6 +1,6 @@
-import { listTasks } from '@/api'
+import { deleteTasks, listTasks } from '@/api'
 import { describeCron } from '@/lib/schedule'
-import { HistoryList, type FilterSelect } from '@/components/HistoryList'
+import { HistoryList, type FilterSelect } from '@/components/history/HistoryList'
 import { StatusBadge } from '@/components/StatusBadge'
 import { STATUS_LABELS } from '@/lib/status'
 
@@ -24,7 +24,7 @@ const SELECTS: FilterSelect[] = [
   },
 ]
 
-export function TaskHistory() {
+export function TaskHistory({ onDeleted }: { onDeleted: () => void }) {
   return (
     <HistoryList
       section="task"
@@ -33,6 +33,10 @@ export function TaskHistory() {
       searchLabel="Search tasks"
       selects={SELECTS}
       fetchPage={listTasks}
+      getName={(task) => task.title ?? task.instruction}
+      deleteItems={deleteTasks}
+      deleteDescription="This can't be undone. It also deletes their schedules, runs and logs. Any branches or pull requests they created stay on GitHub. Tasks that are running are kept."
+      onDeleted={onDeleted}
       renderItem={(task) => (
         <>
           <div className="flex items-center justify-between gap-2">
