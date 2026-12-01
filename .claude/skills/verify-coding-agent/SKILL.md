@@ -65,7 +65,11 @@ v select "Status" "Failed"     # Exact labels of the list and option
 v press Enter
 v wait "Stub reply: ok" 30     # Not case-sensitive, and matches part of the text
 v snapshot                     # Shows roles and names
+v fail DELETE /skills/a 3      # The page's next request to it fails after 3 seconds
+v delay GET /skills 3          # Its next one is sent after 3 seconds
 ```
+
+`v fail` and `v delay` are only for requests from the page, not `v api`. Each is used once, in order. If the page is also polling that path, add the start of the query, such as `/tasks?limit=100`.
 
 Text in the user's message or the task's instruction chooses the stub's response:
 

@@ -25,6 +25,9 @@ const USAGE = `usage: verify [--run <name>] <command>
   gone <text> [seconds]           Wait until text isn't visible (default: 10)
   system-theme <light|dark>       Change the system's theme, as the page sees it
   resize <width> <height>         Resize the window (starts at 1200 by 800)
+  delay <method> <path> <seconds> Delay the page's next request to this API path
+  fail <method> <path> [seconds]  Make the page's next request to it fail, without sending it.
+                                  Both print the ones that haven't been used.
   snapshot                        Print the page's ARIA tree
   capture <name>                  Save a screenshot and the ARIA tree as evidence
 
@@ -33,7 +36,7 @@ const USAGE = `usage: verify [--run <name>] <command>
   url <api|llm|jira>              Print a server's URL
   logs <api|worker|llm|jira|browser|supervisor>`
 
-const PAGE_COMMANDS = ['goto', 'reload', 'click', 'click-text', 'open', 'fill', 'select', 'upload', 'press', 'wait', 'gone', 'system-theme', 'resize', 'snapshot', 'capture', 'api']
+const PAGE_COMMANDS = ['goto', 'reload', 'click', 'click-text', 'open', 'fill', 'select', 'upload', 'press', 'wait', 'gone', 'system-theme', 'resize', 'delay', 'fail', 'snapshot', 'capture', 'api']
 const LOGS = ['api', 'worker', 'llm', 'jira', 'browser', 'supervisor']
 const UP_MS = 240_000
 const DOWN_MS = 30_000

@@ -133,3 +133,10 @@ def test_only_failed_or_cancelled_tasks_can_be_retried(store, path):
         runs.finish_run(run.id, status, "result")
         assert store.retry_task(task_id) == can_retry
         assert not store.retry_task(task_id)
+
+
+@pytest.mark.parametrize("instruction", ["", " ", "\n\t"])
+def test_blank_instructions_are_rejected(client, instruction):
+    task = {"instruction": instruction, "system_prompt": "Be brief"}
+    assert client.post("/tasks", json=task).status_code == 422
+    assert client.get("/tasks").json()["total"] == 0

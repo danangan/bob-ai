@@ -145,6 +145,19 @@ async function startUI(port) {
   await server.listen()
 }
 
+// For v delay and v fail. Each one is used once, in order.
+const interceptions = []
+
+/** Returns whether the request should fail. */
+async function intercept(method, { pathname, search }) {
+  const matches = (x) => (x.path.includes('?') ? `${pathname}${search}`.startsWith(x.path) : pathname === x.path)
+  const i = interceptions.findIndex((x) => x.method === method && matches(x))
+  if (i === -1) return false
+  const [{ delay, fail }] = interceptions.splice(i, 1)
+  await new Promise((resolve) => setTimeout(resolve, delay))
+  return fail
+}
+
 async function openPage(uiUrl, apiUrl) {
   const browser = await chromium.launch({
     channel: 'chrome',
@@ -161,6 +174,11 @@ async function openPage(uiUrl, apiUrl) {
   // Same URL scope as ui/src-tauri/capabilities/default.json
   await context.exposeFunction('__verifyFetch', async ({ method, url, headers, body }) => {
     if (!url.startsWith(`${APP_API}/`)) throw new Error(`URL isn't allowed: ${url}`)
+    if (await intercept(method, new URL(url))) {
+      logBrowser({ request: `${method} ${url.slice(APP_API.length)}`, failed: 'by v fail' })
+      const body = JSON.stringify({ detail: 'Stub API failure' })
+      return { status: 500, statusText: 'Stub', url, headers: [['content-type', 'application/json']], body }
+    }
     const res = await fetch(url.replace(APP_API, apiUrl), {
       method,
       headers: headers.filter(([name]) => name.toLowerCase() !== 'content-length'),
@@ -199,6 +217,14 @@ const seconds = (value, fallback) => {
   const n = Number(value ?? fallback)
   if (!(n > 0)) throw new Error(`Invalid number of seconds: ${value}`)
   return n * 1000
+}
+
+function addInterception(method, pathname, delay, fail) {
+  if (!/^[A-Z]+$/.test(method ?? '') || !pathname?.startsWith('/')) {
+    throw new Error('Use a method and a path, such as GET /skills')
+  }
+  interceptions.push({ method, path: pathname, delay, fail })
+  return interceptions
 }
 
 function createCommands(page, apiUrl, state) {
@@ -271,6 +297,9 @@ function createCommands(page, apiUrl, state) {
       await page.setViewportSize({ width: Number(width), height: Number(height) })
       return page.viewportSize()
     },
+    delay: (method, pathname, time) => addInterception(method, pathname, seconds(time), false),
+    fail: (method, pathname, time) =>
+      addInterception(method, pathname, time === undefined ? 0 : seconds(time), true),
     snapshot: () => page.locator('body').ariaSnapshot(),
     capture: async (name) => {
       if (!/^[a-z0-9][a-z0-9/-]*$/.test(name ?? '')) throw new Error('Use a name such as chat/reply')
