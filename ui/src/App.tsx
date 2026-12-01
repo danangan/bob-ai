@@ -31,7 +31,7 @@ function App() {
   }
 
   function renderPage() {
-    if (route.section === 'settings') return <Settings />
+    if (route.section === 'settings') return <Settings page={route.page} target={route.target} />
 
     if (route.section === 'chat') {
       switch (route.view) {

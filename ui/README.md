@@ -39,6 +39,14 @@ Choose System, Light or Dark in the sidebar. It's saved in the app's `localStora
 
 Set up the LLM server, GitHub App and sandbox on the app's Settings page. Changes apply without a restart, but a running task keeps its current LLM server and sandbox. The other settings are in `.env`.
 
+### Secrets and variables
+
+These are for other features to use, such as plugins. Secrets are encrypted like the [LLM API key](#data), and the API never returns them. Variables are saved as plain text. Neither is in the environment of the agent's commands. With the sandbox off, those commands can still read the database and its key file.
+
+### Plugins
+
+Plugins give the agent more tools. Each one lists the secrets and variables it needs, and can be enabled once they're set. Changes apply from the next task or chat reply, but new values are used right away. Their tools run in the backend, even with the sandbox on. To add a plugin, see [plugins.md](../backend/docs/plugins.md).
+
 ### Sandbox
 
 Each task's or chat's files are in `~/.coding-agent/sandbox/<id>`. By default, commands run as root in its own Lima VM, where that's the only shared folder. When the sandbox is off, commands run directly on your computer, starting in that folder. **The folder doesn't limit the agent then:** it can read, change or delete anything you can, including your saved keys. Only turn the sandbox off for repositories and models you trust.

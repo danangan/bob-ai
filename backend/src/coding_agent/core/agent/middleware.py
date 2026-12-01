@@ -1,5 +1,6 @@
 import json
-from collections.abc import Callable
+import logging
+from collections.abc import Callable, Collection
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, SummarizationMiddleware
@@ -8,7 +9,10 @@ from langchain.messages import AIMessage, ToolMessage
 from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.types import Command
 
+from ..plugins.base import PluginError
 from ..redaction import PLACEHOLDER, redact
+
+logger = logging.getLogger(__name__)
 
 
 def _truncate(text: str, max_chars: int) -> str:
@@ -90,6 +94,40 @@ class ToolOutputLimitMiddleware(AgentMiddleware[Any, Any]):
         if len(content) <= max_chars:
             return result
         return result.model_copy(update={"content": _truncate(content, max_chars)})
+
+
+class PluginErrorMiddleware(AgentMiddleware[Any, Any]):
+    """Returns errors from plugins' tools to the agent. Otherwise, they'd end the task."""
+
+    def __init__(self, tool_names: Collection[str]):
+        super().__init__()
+        self._tool_names = tool_names
+
+    def wrap_tool_call(
+        self,
+        request: ToolCallRequest,
+        handler: Callable[[ToolCallRequest], ToolMessage | Command[Any]],
+    ) -> ToolMessage | Command[Any]:
+        name = request.tool_call["name"]
+        if name not in self._tool_names:
+            return handler(request)
+        try:
+            return handler(request)
+        except PluginError as e:
+            error = str(e)
+        except Exception as e:  # noqa: BLE001
+            # Not logger.exception, since its message could have secrets
+            logger.error("Plugin tool %s failed (%s)", name, type(e).__name__)
+            error = (
+                f"The tool failed unexpectedly ({type(e).__name__}). If it was making"
+                " a change, check whether it did before trying again"
+            )
+        return ToolMessage(
+            f"Error: {error}",
+            name=name,
+            tool_call_id=request.tool_call["id"],
+            status="error",
+        )
 
 
 class TaskSummarizationMiddleware(SummarizationMiddleware):

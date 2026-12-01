@@ -8,6 +8,8 @@ import type {
   LLMConfig,
   ModelList,
   Page,
+  Plugin,
+  PluginStatus,
   Repository,
   Run,
   RunLog,
@@ -15,6 +17,7 @@ import type {
   Task,
   TaskRequest,
   UserConfig,
+  Variable,
 } from './types'
 
 export { checkHealth } from './client'
@@ -41,6 +44,25 @@ export const updateGitHubConfig = (config: GitHubConfig & { app_private_key?: st
 
 export const updateSandboxConfig = (config: SandboxConfig) =>
   request<void>('/config/sandbox', { method: 'PUT', body: JSON.stringify(config) })
+
+export const listVariables = () => request<Variable[]>('/variables')
+
+export const saveVariable = (name: string, variable: { value: string; secret: boolean }) =>
+  request<void>(`/variables/${encodeURIComponent(name)}`, {
+    method: 'PUT',
+    body: JSON.stringify(variable),
+  })
+
+export const deleteVariable = (name: string) =>
+  request<void>(`/variables/${encodeURIComponent(name)}`, { method: 'DELETE' })
+
+export const listPlugins = () => request<Plugin[]>('/plugins')
+
+export const updatePlugin = (id: string, status: PluginStatus) =>
+  request<void>(`/plugins/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ status }),
+  })
 
 export const listModels = () => request<ModelList>('/models')
 

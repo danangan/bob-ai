@@ -12,6 +12,7 @@ from langchain.agents.middleware import (
 )
 from langchain.chat_models import init_chat_model
 from langchain.messages import HumanMessage, ToolCall
+from langchain.tools import BaseTool
 from langchain_core.globals import set_debug
 from langchain_core.messages import BaseMessage
 
@@ -19,8 +20,12 @@ from ..models import LLMConfig
 from ..redaction import redact_log
 from .context import AgentContext, GitHelperProtocol, SandboxProviderProtocol
 from .log import MessageLogger, OnLog
-from .middleware import TaskSummarizationMiddleware, create_context_middleware
-from .prompts import CHAT_PROMPT, CHAT_REPO_PROMPT, TASK_PROMPT
+from .middleware import (
+    PluginErrorMiddleware,
+    TaskSummarizationMiddleware,
+    create_context_middleware,
+)
+from .prompts import CHAT_PROMPT, CHAT_REPO_PROMPT, PLUGIN_PROMPT, TASK_PROMPT
 from .tools import create_tools
 
 logger = logging.getLogger(__name__)
@@ -35,6 +40,12 @@ def _describe(tool_call: ToolCall) -> str:
     return f"{tool_call['name']} {args}".strip()[:MAX_STEP_CHARS]
 
 
+def _join_prompts(prompt: str, sandbox: str, plugin_tools: list[BaseTool]) -> str:
+    names = ", ".join(tool.name for tool in plugin_tools)
+    plugins = PLUGIN_PROMPT.format(tools=names) if names else ""
+    return "\n\n".join(part for part in (prompt, sandbox, plugins) if part).strip()
+
+
 class Agent:
     def __init__(
         self,
@@ -46,6 +57,7 @@ class Agent:
         debug_mode: bool = False,
         git_base_url: str = "https://github.com",
         api_base_url: str = "https://api.github.com",
+        get_plugin_tools: Callable[[], list[BaseTool]] = list,
     ):
         set_debug(debug_mode)
 
@@ -60,11 +72,13 @@ class Agent:
         self._git_helper = git_helper
 
         self._get_sandbox_provider = get_sandbox_provider
+        self._get_plugin_tools = get_plugin_tools
 
     def _create_agent(
         self,
         model_name: str,
         system_prompt: str,
+        plugin_tools: list[BaseTool],
         has_repo: bool = True,
         summarization: type[SummarizationMiddleware] = TaskSummarizationMiddleware,
     ):
@@ -79,11 +93,16 @@ class Agent:
         middleware: list[AgentMiddleware[Any, Any]] = [
             TodoListMiddleware(),
             *create_context_middleware(model, self._context_window, summarization),
+            # Last, so the others also apply to the errors
+            PluginErrorMiddleware({tool.name for tool in plugin_tools}),
         ]
 
         return create_agent(
             model=model,
-            tools=create_tools(model, self._context_window, has_repo),
+            tools=[
+                *create_tools(model, self._context_window, has_repo),
+                *plugin_tools,
+            ],
             system_prompt=system_prompt,
             middleware=middleware,
             context_schema=AgentContext,
@@ -99,11 +118,16 @@ class Agent:
         on_log: OnLog = lambda log: None,
     ) -> str:
         """Calls on_log with the system prompt and each message as it's added."""
-        # Used for the whole task, even if the setting changes
+        # Used for the whole task, even if the settings change
         sandbox_provider = self._get_sandbox_provider()
+        plugin_tools = self._get_plugin_tools()
         prompt = TASK_PROMPT.format(**self._base_urls)
-        system_prompt = f"{prompt}\n\n{sandbox_provider.instructions}".strip()
-        agent = self._create_agent(model or self._default_model, system_prompt)
+        system_prompt = _join_prompts(
+            prompt, sandbox_provider.instructions, plugin_tools
+        )
+        agent = self._create_agent(
+            model or self._default_model, system_prompt, plugin_tools
+        )
         message = HumanMessage(
             f"Repository: {repo}\nBase branch: {base_branch}\n\nTask:\n{instruction}"
         )
@@ -133,6 +157,7 @@ class Agent:
         """Returns the messages with the reply added. They may have been summarized.
         Calls on_step with a description of each tool call."""
         sandbox_provider = self._get_sandbox_provider()
+        plugin_tools = self._get_plugin_tools()
         prompt = CHAT_PROMPT
         if repo:
             prompt += CHAT_REPO_PROMPT.format(
@@ -140,7 +165,8 @@ class Agent:
             )
         agent = self._create_agent(
             model,
-            f"{prompt}\n\n{sandbox_provider.instructions}".strip(),
+            _join_prompts(prompt, sandbox_provider.instructions, plugin_tools),
+            plugin_tools,
             has_repo=repo is not None,
             # Unlike a task, a chat's first message isn't always the most important
             summarization=SummarizationMiddleware,

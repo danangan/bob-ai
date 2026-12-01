@@ -12,14 +12,22 @@ from .core.api_token import load_or_create_token
 from .core.config import Config
 from .core.git.github import GitHubHelper
 from .core.llm import LLMClient
+from .core.plugins.manager import PluginManager
+from .core.plugins.registry import PLUGINS
 from .core.run_process import execute_run
 from .core.sandbox.lima import LimaSandboxProvider
 from .core.sandbox.workspace import WorkspaceSandboxProvider
 from .core.store.chat import ChatStore
+from .core.store.plugin import PluginStore
 from .core.store.run import RunStore
 from .core.store.task import TaskStore
 from .core.store.upgrade import needs_upgrade, upgrade
-from .core.store.user_config import UserConfigStore, open_user_config_store
+from .core.store.user_config import (
+    UserConfigStore,
+    open_cipher,
+    open_user_config_store,
+)
+from .core.store.variable import VariableStore
 from .core.worker import do_run, run_worker, worker_lock
 
 
@@ -51,6 +59,16 @@ def _create_github_helper(
     )
 
 
+def _open_variable_store(config: Config) -> VariableStore:
+    return VariableStore(config.database_path, open_cipher(config.database_path))
+
+
+def _create_plugin_manager(
+    config: Config, variable_store: VariableStore
+) -> PluginManager:
+    return PluginManager(PLUGINS, PluginStore(config.database_path), variable_store)
+
+
 def _create_sandbox_provider(
     user_config_store: UserConfigStore,
 ) -> SandboxProviderProtocol:
@@ -63,11 +81,14 @@ def api():
     config = _load_config()
     _upgrade_database(config)
     user_config_store = open_user_config_store(config.database_path)
+    variable_store = _open_variable_store(config)
     app = create_app(
         task_store=TaskStore(config.database_path),
         run_store=RunStore(config.database_path),
         chat_store=ChatStore(config.database_path),
         user_config_store=user_config_store,
+        variable_store=variable_store,
+        plugin_manager=_create_plugin_manager(config, variable_store),
         llm_client=LLMClient(user_config_store.get_llm),
         repository_lister=_create_github_helper(config, user_config_store),
         default_model=config.llm_model,
@@ -80,6 +101,7 @@ def api():
 
 def _create_agent(config: Config) -> Agent:
     user_config_store = open_user_config_store(config.database_path)
+    plugin_manager = _create_plugin_manager(config, _open_variable_store(config))
     return Agent(
         get_llm_config=user_config_store.get_llm,
         model_name=config.llm_model,
@@ -87,6 +109,7 @@ def _create_agent(config: Config) -> Agent:
         context_window=config.llm_context_window,
         get_sandbox_provider=lambda: _create_sandbox_provider(user_config_store),
         debug_mode=config.debug,
+        get_plugin_tools=plugin_manager.create_tools,
     )
 
 

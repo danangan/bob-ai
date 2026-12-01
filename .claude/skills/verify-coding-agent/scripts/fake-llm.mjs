@@ -1,5 +1,6 @@
 // OpenAI-compatible stub. The user's message picks the scenario: [calc], [code], [slow],
-// [fail], or a plain reply. It never calls tools that run commands or use the network.
+// [fail], [jira], [jira-comment] or a plain reply. It never calls tools that run
+// commands. The Jira tools only use the network, and the URL set in the run.
 import http from 'node:http'
 
 const MODELS = ['verify-model', 'verify-model-2']
@@ -15,27 +16,41 @@ function add(a, b) {
 
 See [the docs](https://example.com/docs).`
 
-function answer(messages) {
+const callTool = (name, args) => ({
+  content: null,
+  tool_calls: [
+    {
+      index: 0,
+      id: 'call_verify',
+      type: 'function',
+      function: { name, arguments: JSON.stringify(args) },
+    },
+  ],
+})
+
+function answerWithJira(name, args, tool, toolNames) {
+  if (!toolNames.includes(name)) return { scenario: 'jira', content: 'Stub reply: no Jira tools' }
+  if (tool) return { scenario: 'jira', content: `Stub reply: Jira returned ${tool.content}` }
+  return { scenario: 'jira', ...callTool(name, args) }
+}
+
+function answer(messages, toolNames) {
   const lastUser = messages.findLastIndex((m) => m.role === 'user')
   const prompt = JSON.stringify(messages[lastUser]?.content ?? '')
   const tool = messages.slice(lastUser + 1).find((m) => m.role === 'tool')
   if (prompt.includes('[fail]')) return { scenario: 'fail' }
   if (prompt.includes('[slow]')) return { scenario: 'slow', content: 'Stub reply: slow' }
   if (prompt.includes('[code]')) return { scenario: 'code', content: CODE_REPLY }
+  if (prompt.includes('[jira]')) {
+    return answerWithJira('jira_get_issue', { issue_key: 'WEB-1' }, tool, toolNames)
+  }
+  if (prompt.includes('[jira-comment]')) {
+    const args = { issue_key: 'WEB-1', comment: 'Comment from the agent' }
+    return answerWithJira('jira_add_comment', args, tool, toolNames)
+  }
   if (!prompt.includes('[calc]')) return { scenario: 'plain', content: 'Stub reply: ok' }
   if (tool) return { scenario: 'calc', content: `Stub reply: calculator returned ${tool.content}` }
-  return {
-    scenario: 'calc',
-    content: null,
-    tool_calls: [
-      {
-        index: 0,
-        id: 'call_verify',
-        type: 'function',
-        function: { name: 'calculator', arguments: '{"expression":"6*7"}' },
-      },
-    ],
-  }
+  return { scenario: 'calc', ...callTool('calculator', { expression: '6*7' }) }
 }
 
 export function startFakeLLM(log) {
@@ -56,9 +71,10 @@ export function startFakeLLM(log) {
       return send(404, { error: { message: `Stub doesn't support ${req.method} ${req.url}` } })
     }
 
-    const { messages, model, stream } = JSON.parse(raw)
-    const { scenario, ...message } = answer(messages)
-    log({ path: req.url, auth, model, scenario, stream: Boolean(stream) })
+    const { messages, model, stream, tools = [] } = JSON.parse(raw)
+    const toolNames = tools.map((tool) => tool.function?.name)
+    const { scenario, ...message } = answer(messages, toolNames)
+    log({ path: req.url, auth, model, scenario, stream: Boolean(stream), tools: toolNames })
     if (scenario === 'fail') return send(400, { error: { message: 'Stub LLM failure' } })
     if (scenario === 'slow') {
       await new Promise((resolve) => {

@@ -124,5 +124,31 @@ export interface UserConfig {
   sandbox: SandboxConfig
 }
 
+export interface Variable {
+  name: string
+  /** null for a secret, which the API never returns. */
+  value: string | null
+  secret: boolean
+  updated_at: string
+}
+
+export type PluginStatus = 'enabled' | 'disabled'
+
+export interface Plugin {
+  id: string
+  name: string
+  /** Markdown. */
+  description: string
+  status: PluginStatus
+  variables: {
+    name: string
+    description: string
+    secret: boolean
+    /** Why the plugin can't use it, if it can't. */
+    problem: string | null
+  }[]
+  tools: { name: string; description: string }[]
+}
+
 export const isActive = (status: TaskStatus | ReplyStatus) =>
   status === 'pending' || status === 'running' || status === 'cancelling'

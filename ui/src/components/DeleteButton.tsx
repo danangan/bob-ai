@@ -2,6 +2,7 @@ import { Trash2 } from 'lucide-react'
 import { ConfirmButton } from './ConfirmButton'
 
 interface Props {
+  accessibleLabel?: string
   title: string
   description: string
   disabledReason?: string

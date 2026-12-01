@@ -1,31 +1,42 @@
-import { getConfig } from '@/api'
-import { ErrorAlert } from '@/components/ErrorAlert'
 import { PageLayout } from '@/components/page/PageLayout'
-import { Skeleton } from '@/components/ui/skeleton'
-import { usePolling } from '@/hooks/usePolling'
-import { GitHubSettings } from './GitHubSettings'
-import { LLMSettings } from './LLMSettings'
-import { SandboxSettings } from './SandboxSettings'
-import { ServiceSettings } from './ServiceSettings'
+import { Button } from '@/components/ui/button'
+import { settingsPageHref, type SettingsPage, type VariableTarget } from '@/hooks/useHashRoute'
+import { GeneralSettings } from './GeneralSettings'
+import { PluginSettings } from './plugins/PluginSettings'
+import { VariableSettings } from './variables/VariableSettings'
 
-export function Settings() {
-  const { data: config, error, refresh } = usePolling(getConfig, null)
+const PAGES: { page: SettingsPage; label: string }[] = [
+  { page: 'general', label: 'General' },
+  { page: 'variables', label: 'Secrets and variables' },
+  { page: 'plugins', label: 'Plugins' },
+]
 
+interface Props {
+  page: SettingsPage
+  target: VariableTarget | null
+}
+
+export function Settings({ page: current, target }: Props) {
   return (
     <PageLayout title="Settings">
-      {error && (
-        <ErrorAlert>{error}</ErrorAlert>
-      )}
-      {!config && !error && [0, 1, 2].map((i) => <Skeleton key={i} className="h-64" />)}
-      {config && (
-        <>
-          <LLMSettings saved={config.llm} onSaved={refresh} />
-          <GitHubSettings saved={config.github} onSaved={refresh} />
-          <SandboxSettings saved={config.sandbox} onSaved={refresh} />
-        </>
-      )}
-      {/* Doesn't need the API, so it can be used to fix it */}
-      <ServiceSettings />
+      <nav aria-label="Settings" className="bg-muted flex flex-wrap gap-1 rounded-xl p-1">
+        {PAGES.map(({ page, label }) => (
+          <Button
+            key={page}
+            asChild
+            size="sm"
+            variant={page === current ? 'default' : 'ghost'}
+            className="flex-1"
+          >
+            <a href={settingsPageHref(page)} aria-current={page === current ? 'page' : undefined}>
+              {label}
+            </a>
+          </Button>
+        ))}
+      </nav>
+      {current === 'general' && <GeneralSettings />}
+      {current === 'variables' && <VariableSettings target={target} />}
+      {current === 'plugins' && <PluginSettings />}
     </PageLayout>
   )
 }

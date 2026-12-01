@@ -17,9 +17,13 @@ from coding_agent.core.config import Config
 from coding_agent.core.git.github import GitHubUnavailableError
 from coding_agent.core.llm import LLMUnavailableError
 from coding_agent.core.models import Repository, TaskStatus
+from coding_agent.core.plugins.manager import PluginManager
+from coding_agent.core.plugins.registry import PLUGINS
 from coding_agent.core.store.chat import ChatStore
+from coding_agent.core.store.plugin import PluginStore
 from coding_agent.core.store.sqlite import SQLiteStore
-from coding_agent.core.store.user_config import open_user_config_store
+from coding_agent.core.store.user_config import open_cipher, open_user_config_store
+from coding_agent.core.store.variable import VariableStore
 
 collect_ignore = ["evals"]
 
@@ -143,6 +147,16 @@ def user_config_store(tmp_path):
     return open_user_config_store(tmp_path / "test.db")
 
 
+@pytest.fixture
+def variable_store(tmp_path):
+    return VariableStore(tmp_path / "test.db", open_cipher(tmp_path / "test.db"))
+
+
+@pytest.fixture
+def plugin_manager(tmp_path, variable_store):
+    return PluginManager(PLUGINS, PluginStore(tmp_path / "test.db"), variable_store)
+
+
 @pytest.fixture(scope="session")
 def rsa_key():
     return rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -166,13 +180,23 @@ def public_key(rsa_key):
 
 
 @pytest.fixture
-def client(task_store, chat_store, user_config_store, llm_client, repository_lister):
+def client(
+    task_store,
+    chat_store,
+    user_config_store,
+    variable_store,
+    plugin_manager,
+    llm_client,
+    repository_lister,
+):
     with TestClient(
         create_app(
             task_store,
             task_store,  # Also has the runs
             chat_store,
             user_config_store,
+            variable_store,
+            plugin_manager,
             llm_client,
             repository_lister,
             DEFAULT_MODEL,

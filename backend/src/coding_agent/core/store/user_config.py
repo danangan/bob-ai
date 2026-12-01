@@ -89,8 +89,12 @@ class UserConfigStore(SQLiteStore):
             )
 
 
-def open_user_config_store(database_path: Path) -> UserConfigStore:
+def open_cipher(database_path: Path) -> SecretCipher:
     """Creates the salt and the key file, next to the DB, the first time it runs."""
     salt = SystemDataStore(database_path).get_or_create_salt()
     key = load_or_create_key(database_path.with_suffix(".key"))
-    return UserConfigStore(database_path, SecretCipher(key, salt))
+    return SecretCipher(key, salt)
+
+
+def open_user_config_store(database_path: Path) -> UserConfigStore:
+    return UserConfigStore(database_path, open_cipher(database_path))

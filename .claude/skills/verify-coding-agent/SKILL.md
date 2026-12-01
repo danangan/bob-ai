@@ -11,7 +11,7 @@ description: Drives the Coding Agent desktop app's real React UI, API, worker an
 | --- | --- |
 | React UI (Vite, headless Chrome) | Tauri shell and WebView: [tauri-shim.js](scripts/tauri-shim.js) |
 | API, token check, worker, run processes | LLM server: [fake-llm.mjs](scripts/fake-llm.mjs) |
-| Agent loop and calculator tool | GitHub: not set up |
+| Agent loop and calculator tool | GitHub: not set up<br>Jira: [fake-jira.mjs](scripts/fake-jira.mjs) |
 | SQLite and secret encryption | Lima: the stub never asks for a sandbox |
 
 Each run has its own home folder, database, token, Lima folder and ports, so runs with different names can be used at the same time. The backend doesn't get your environment variables or load `.env`. Its proxy settings block requests to other computers, but only for clients that use them. This isn't an OS sandbox: **don't add stub scenarios that run commands, turn off the app's sandbox, or enter real keys.**
@@ -73,6 +73,8 @@ Text in the user's message or the task's instruction chooses the stub's response
 | --- | --- |
 | `[calc]` | Calls the real calculator, then replies `Stub reply: calculator returned 42` |
 | `[code]` | Replies with Markdown that has a code block and a link, starting with `Stub reply: code` |
+| `[jira]` | Gets `WEB-1` with the plugin, then replies `Stub reply: Jira returned …`, or `Stub reply: no Jira tools` if the plugin isn't enabled |
+| `[jira-comment]` | The same, but adds a comment |
 | `[slow]` | Waits 2 minutes, then replies `Stub reply: slow` |
 | `[fail]` | Returns an error: `Stub LLM failure` |
 | Anything else | Replies `Stub reply: ok` |

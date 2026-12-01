@@ -10,6 +10,7 @@ from pydantic import (
     StringConstraints,
 )
 
+from .plugins.base import PluginStatus
 from .schedule import check_cron, check_timezone
 
 CronSchedule = Annotated[str, AfterValidator(check_cron)]
@@ -162,3 +163,41 @@ class UserConfig(BaseModel):
     llm: LLMConfig | None = None
     github: GitHubConfig | None = None
     sandbox: SandboxConfig = SandboxConfig(enabled=True)
+
+
+class VariableUpdate(BaseModel):
+    # Hidden when logged, even if it isn't a secret
+    value: Annotated[SecretStr, Field(min_length=1, max_length=20_000)]
+    secret: bool
+
+
+class VariablePublic(BaseModel):
+    name: str
+    value: str | None = Field(description="null for a secret")
+    secret: bool
+    updated_at: str
+
+
+class PluginVariablePublic(BaseModel):
+    name: str
+    description: str
+    secret: bool
+    problem: str | None = Field(description="Why the plugin can't use it, if it can't")
+
+
+class PluginToolPublic(BaseModel):
+    name: str
+    description: str
+
+
+class PluginPublic(BaseModel):
+    id: str
+    name: str
+    description: str = Field(description="Markdown")
+    status: PluginStatus
+    variables: list[PluginVariablePublic]
+    tools: list[PluginToolPublic]
+
+
+class PluginUpdate(BaseModel):
+    status: PluginStatus

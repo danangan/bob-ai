@@ -28,10 +28,11 @@ const USAGE = `usage: verify [--run <name>] <command>
 
   api <method> <path> [json]      Call the API with this run's token
   db <sql> [backup]               Query this run's database, or its backup (read-only)
-  logs <api|worker|llm|browser|supervisor>`
+  url <api|llm|jira>              Print a server's URL
+  logs <api|worker|llm|jira|browser|supervisor>`
 
 const PAGE_COMMANDS = ['goto', 'reload', 'click', 'open', 'fill', 'select', 'press', 'wait', 'gone', 'system-theme', 'resize', 'snapshot', 'capture', 'api']
-const LOGS = ['api', 'worker', 'llm', 'browser', 'supervisor']
+const LOGS = ['api', 'worker', 'llm', 'jira', 'browser', 'supervisor']
 const UP_MS = 240_000
 const DOWN_MS = 30_000
 
@@ -214,6 +215,11 @@ async function perform() {
     return existsSync(file) ? readFileSync(file, 'utf8').trimEnd() : '(empty)'
   }
   if (!existsSync(paths.state)) throw new Error(`Run "${run}" isn't up`)
+  if (command === 'url') {
+    const url = JSON.parse(readFileSync(paths.state, 'utf8'))[`${args[0]}Url`]
+    if (!url) throw new Error('Choose api, llm or jira')
+    return url
+  }
   if (command === 'db') return db(...args)
   return control(paths.socket, { command, args })
 }
@@ -237,7 +243,7 @@ try {
   if (command === 'up') print(await up())
   else if (command === 'doctor') await doctor()
   else if (command === 'down') print(await down())
-  else if ([...PAGE_COMMANDS, 'db', 'logs'].includes(command)) print(await performAndRecord())
+  else if ([...PAGE_COMMANDS, 'db', 'logs', 'url'].includes(command)) print(await performAndRecord())
   else {
     console.error(USAGE)
     process.exitCode = 2

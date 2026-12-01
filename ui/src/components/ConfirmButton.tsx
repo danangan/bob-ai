@@ -18,6 +18,8 @@ import { useAction } from '@/hooks/useAction'
 interface Props {
   Icon: LucideIcon
   label: string
+  /** For screen readers, if the label isn't clear enough on its own. */
+  accessibleLabel?: string
   title: string
   description: string
   confirmLabel: string
@@ -32,6 +34,7 @@ interface Props {
 export function ConfirmButton({
   Icon,
   label,
+  accessibleLabel,
   title,
   description,
   confirmLabel,
@@ -62,7 +65,12 @@ export function ConfirmButton({
     <AlertDialog open={open} onOpenChange={changeOpen}>
       <span title={disabledReason}>
         <AlertDialogTrigger asChild>
-          <Button variant={variant} size="sm" disabled={disabledReason !== undefined}>
+          <Button
+            variant={variant}
+            size="sm"
+            aria-label={accessibleLabel}
+            disabled={disabledReason !== undefined}
+          >
             <Icon /> {label}
           </Button>
         </AlertDialogTrigger>
