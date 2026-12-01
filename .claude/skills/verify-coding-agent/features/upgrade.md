@@ -1,0 +1,41 @@
+# Upgrade a database
+
+After an app update, a user keeps the chats, tasks, runs, logs and schedules from the older version, and gets a backup of the old database.
+
+## Sub-features
+
+- `upgrade-history` keeps finished runs, results and logs.
+- `upgrade-status` keeps the status of tasks that never ran or are waiting for a schedule.
+- `upgrade-interrupted` marks an unfinished run as failed.
+- `upgrade-queue` runs a task that was already in the queue.
+- `upgrade-chat` keeps chats.
+- `upgrade-backup` saves the database from before the upgrade.
+
+## How to get to it (user POV)
+
+- Open the updated app. It upgrades the database as it starts.
+
+## Driving it with verify.mjs
+
+Preconditions:
+
+- A new run started with `up --old-database` instead of `up`. It uses [made-up data](../fixtures/v0.sql) from before versions were numbered. Otherwise, follow the [baseline](./README.md#baseline-preconditions).
+
+Steps:
+
+- **Check the upgrade and backup.** Run `v db "PRAGMA user_version"`, `v db "PRAGMA user_version" backup` and `v db "SELECT id, status FROM tasks ORDER BY id" backup`. The database has the `VERSION` in `task_db.py`, and the backup has 0. The backup still has all five tasks and their old statuses.
+- **See old results.** Open the finished task from the history. Run `v click link "Task history"`, `v open "Old finished job"`, `v wait "Second attempt worked"`, `v wait "old-run-1"` and `v capture upgrade/history`. Both runs are listed, newest first.
+- **See old logs.** Check which run has the log. Run `v db "SELECT run_id, json_extract(log, '$.content') AS content FROM logs WHERE run_id IN ('old-run-1', 'old-run-2') ORDER BY run_id"` and `v api GET /runs/old-run-2/logs`. Each run still has its own log.
+- **See a task that never ran.** Open it. Run `v click link "Task history"`, `v open "Old unstarted job"`, `v wait "Cancelled"`, `v wait "No runs yet"` and `v capture upgrade/never-ran`. It's still cancelled, with no runs.
+- **See a schedule.** Open the scheduled task. Run `v click link "Task history"`, `v open "Old monthly job"`, `v wait "Next run"`, `v wait "No runs yet"`, `v capture upgrade/schedule` and `v db "SELECT next_run_at FROM tasks WHERE id = 'old-scheduled'"`. The next run is still in January 2099, in UTC.
+- **See interrupted work.** Open the task that was running. Run `v click link "Task history"`, `v open "Old interrupted job"`, `v wait "The worker stopped before this run finished"` and `v capture upgrade/interrupted`. Its run has failed, and it can be retried.
+- **See queued work.** Open the task that was in the queue. Run `v click link "Task history"`, `v open "Old queued job"`, `v wait "Stub reply: calculator returned 42" 90` and `v capture upgrade/queued`. It ran successfully.
+- **See an old chat.** Open the chat from the history. Run `v click link "Chat history"`, `v open "Old chat"`, `v wait "Old answer"` and `v capture upgrade/chat`. Both messages are shown.
+
+## Gotchas
+
+- Don't replace the made-up data with a copy of the user's database, or update its schema. If the current version changes, keep this fixture and add one for the version being replaced.
+- `v up` saves the stub LLM server's settings after the upgrade, so this doesn't prove that saved settings and secrets are kept.
+- This only starts from the last database before versions were numbered. `test_upgrade.py` covers older ones, failed upgrades, simultaneous upgrades and waiting for an older worker.
+- Going back to an older version with the backup isn't covered.
+- Deleting the VM of `old-run-3` isn't covered, since it never had one.

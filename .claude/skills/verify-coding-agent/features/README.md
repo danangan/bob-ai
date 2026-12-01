@@ -5,8 +5,8 @@ Read this before driving the app, then follow the matching feature file.
 ## Baseline preconditions
 
 - Define `v` as shown in [SKILL.md](../SKILL.md#launch), with your own run name.
-- Use a new run for each feature file: `v up`, then `v doctor` with every check `ok`.
-- The run has no chats or tasks. It has the stub LLM server's settings but no GitHub App, and its sandbox setting is on.
+- Use a new run for each feature file: `v up` (or the command in its preconditions), then `v doctor` with every check `ok`.
+- Unless the file says otherwise, the run has no chats or tasks. It has the stub LLM server's settings but no GitHub App, and its sandbox setting is on.
 - Never drive a run you didn't start.
 
 ## Driving conventions
@@ -34,4 +34,5 @@ Only describe user paths, stable handles, required state, commands and proof, no
 - [Chat](./chat.md): new chats, follow-up messages, tool steps, failures, history and deletion.
 - [Create a task](./create-task.md): one-time and scheduled tasks. **Can't be completed, since it needs GitHub.**
 - [Manage tasks](./manage-tasks.md): history, results, logs, failures, cancelling, retrying, schedules and deletion.
+- [Upgrade a database](./upgrade.md): data from an older version, interrupted and queued work, and the backup.
 - [Settings](./settings.md): LLM server, saved secrets and the sandbox warning. Saving GitHub settings isn't covered.

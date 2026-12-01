@@ -8,6 +8,7 @@ A user can follow a task's progress, read its result and logs, see its schedule,
 - `task-logs` shows what the agent did.
 - `task-fail` shows why a run failed.
 - `task-cancel` stops a run after confirmation.
+- `task-cancel-pending` takes a task out of the queue. It goes back to its latest run's status, or is cancelled if it never ran.
 - `task-retry` puts a failed or cancelled task back in the queue.
 - `task-schedule` shows a task's schedule and next run.
 - `task-delete` deletes a task, its runs and its logs after confirmation.
@@ -35,6 +36,9 @@ Steps:
 - **See a schedule.** Create a scheduled task, then open it. Run `v api POST /tasks '{"instruction":"Monthly job","repo":"verify/example","schedule":"0 9 15 * *","timezone":"UTC"}'`, `v click link "Task history"`, `v open "Monthly job"`, `v wait "Next run"` and `v capture manage-tasks/schedule`. The page shows the schedule, its time zone and the next run.
 - **See a failure.** Create a task that fails, then open it. Run `v api POST /tasks '{"instruction":"Broken job [fail]","repo":"verify/example"}'`, `v click link "Task history"`, `v open "Broken job [fail]"`, `v wait "Stub LLM failure" 90`, `v wait "Retry"` and `v capture manage-tasks/failed`. The error and `Retry` are shown.
 - **Start a long task.** Create it, then wait for its run. Run `v api POST /tasks '{"instruction":"Long job [slow]","repo":"verify/example"}'`, `v click link "Task history"`, `v open "Long job [slow]"`, `v wait "In progress" 90` and `v capture manage-tasks/running`. It's in progress.
+- **Cancel before the first run.** While the long task runs, create another, open it and cancel it. Run `v api POST /tasks '{"instruction":"Unstarted job","repo":"verify/example"}'`, `v click link "Task history"`, `v open "Unstarted job"`, `v wait "Pending"`, `v click button "Cancel"`, `v wait "Cancel this run?"`, `v click button "Cancel run"`, `v wait "Cancelled"`, `v wait "No runs yet"`, `v capture manage-tasks/cancelled-pending` and `v db "SELECT queued, (SELECT COUNT(*) FROM runs r WHERE r.task_id = t.id) AS runs FROM tasks t WHERE instruction = 'Unstarted job'"`. It's cancelled, and both values are 0.
+- **Cancel a queued retry.** Retry the failed task, then cancel it. Run `v click link "Task history"`, `v open "Broken job [fail]"`, `v click button "Retry"`, `v wait "Pending"`, `v capture manage-tasks/retry-pending`, `v click button "Cancel"`, `v wait "Cancel this run?"`, `v click button "Cancel run"`, `v gone "Pending"`, `v wait "Retry"`, `v capture manage-tasks/retry-cancelled` and `v db "SELECT t.queued, r.status FROM tasks t JOIN runs r ON r.task_id = t.id WHERE t.instruction = 'Broken job [fail]'"`. The task is `Failed` again, not `Cancelled`. It still has one run, with `queued` 0 and status `failed`.
+- **Return to the long task.** Open it. Run `v click link "Task history"`, `v open "Long job [slow]"` and `v wait "In progress"`. It's still in progress.
 - **Cancel it.** Choose `Cancel`, then confirm. Run `v click button "Cancel"`, `v wait "Cancel this run?"`, `v capture manage-tasks/cancel-confirm`, `v click button "Cancel run"`, `v wait "Cancelled" 30`, `v capture manage-tasks/cancelled` and `v db "SELECT t.queued, r.status, r.finished_at IS NOT NULL AS finished FROM tasks t JOIN runs r ON r.task_id = t.id WHERE t.instruction = 'Long job [slow]'"`. The page shows `Cancelled`. The database has `queued` 0, status `cancelled` and `finished` 1.
 - **Retry it.** Choose `Retry`. Run `v click button "Retry"`, `v gone "Retry"`, `v capture manage-tasks/retried` and `v api GET /tasks`. The button disappears, and the API shows `Long job [slow]` as `pending` or `running`.
 
@@ -42,6 +46,7 @@ Steps:
 
 - An idle worker can take up to 60 seconds to find a task. After finishing a run, it immediately looks for another.
 - Runs happen one at a time. A retried task keeps its original place in the queue, so run the `[slow]` steps last.
+- The stub's `[slow]` reply takes 2 minutes. Finish the steps from starting the long task to cancelling it before then.
 - The UI shows a `running` task as `In progress`.
 - In the sidebar, a task link's name starts with its status, such as `Success Sum job [calc]`. In the history, it also has the repository and time, so use `v open`.
 - `v api` exits with 0 even for an error response. Check `status`.

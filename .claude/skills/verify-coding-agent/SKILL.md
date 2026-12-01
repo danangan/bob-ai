@@ -1,6 +1,6 @@
 ---
 name: verify-coding-agent
-description: Drives the Coding Agent desktop app's real React UI, API, worker and SQLite database in an isolated headless run, and captures evidence. Use to prove that a change to chats, tasks, runs, schedules, settings, the UI or the backend works for a user. Doesn't cover the Tauri shell, Lima VMs or GitHub.
+description: Drives the Coding Agent desktop app's real React UI, API, worker and SQLite database in an isolated headless run, and captures evidence. Use to prove that a change to chats, tasks, runs, schedules, settings, the UI or the backend works for a user, including after a database upgrade. Doesn't cover the Tauri shell, Lima VMs or GitHub.
 ---
 
 # Verify Coding Agent
@@ -37,7 +37,9 @@ v() { .claude/skills/verify-coding-agent/scripts/verify.mjs --run my-run "$@"; }
 v up
 ```
 
-It's ready when `v up` prints JSON, usually in under a minute. By then, the new database has the stub LLM server's settings, the worker has logged `Worker ready`, and the UI's main navigation is visible. If it fails, it cleans up and prints where the logs are.
+To test a database upgrade, use `v up --old-database`. Its [made-up data](fixtures/v0.sql) is from before database versions. Never copy the user's database.
+
+It's ready when `v up` prints JSON, usually in under a minute. By then, the database has the stub LLM server's settings, the worker has logged `Worker ready`, and the UI's main navigation is visible. If it fails, it cleans up and prints where the logs are.
 
 To stop it, see [Cleanup](#cleanup).
 
@@ -85,7 +87,7 @@ Proof must:
 
 - Use the UI path being tested. Only use `v api` for setup the feature file allows, or to check results.
 - Capture the action as well as its result.
-- Check side effects with `v db`, `v api` or `v logs`, not only the page. `v db` is read-only.
+- Check side effects with `v db`, `v api` or `v logs`, not only the page. `v db` is read-only, and `v db <sql> backup` reads an upgrade's backup.
 - Cover every entry point that the change affects. Report the ones you couldn't reach, with the command and error.
 - Say that the Tauri shell was replaced.
 

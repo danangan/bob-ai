@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { appendFileSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, cpSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { control, fingerprint, PYTHON, REPO, runPaths, SKILL } from './common.mjs'
 
 const USAGE = `usage: verify [--run <name>] <command>
 
-  up                              Start an isolated app and open its UI
+  up [--old-database]             Start an isolated app and open its UI. With the option,
+                                  its made-up data is from before database versions.
   doctor                          Check the run without changing anything
   down                            Stop the run and keep its evidence
 
@@ -23,7 +24,7 @@ const USAGE = `usage: verify [--run <name>] <command>
   capture <name>                  Save a screenshot and the ARIA tree as evidence
 
   api <method> <path> [json]      Call the API with this run's token
-  db <sql>                        Query this run's database (read-only)
+  db <sql> [backup]               Query this run's database, or its backup (read-only)
   logs <api|worker|llm|browser|supervisor>`
 
 const PAGE_COMMANDS = ['goto', 'reload', 'click', 'open', 'fill', 'press', 'wait', 'gone', 'snapshot', 'capture', 'api']
@@ -72,6 +73,7 @@ function ownProcesses() {
 }
 
 async function up() {
+  if (args.length > 1 || (args[0] && args[0] !== '--old-database')) throw new Error('up only accepts --old-database')
   for (const [file, fix] of [
     [PYTHON, 'cd backend && uv sync'],
     [path.join(REPO, 'ui/node_modules/vite'), 'cd ui && npm ci'],
@@ -87,6 +89,7 @@ async function up() {
   }
   for (const dir of [paths.home, paths.logs, path.join(paths.dir, 'tmp')]) mkdirSync(dir)
   writeFileSync(path.join(paths.dir, 'empty.env'), '')
+  if (args[0]) createOldDatabase()
   const artifacts = path.join(SKILL, 'artifacts', `${run}-${new Date().toISOString().replace(/[:.]/g, '-')}`)
   mkdirSync(artifacts, { recursive: true })
 
@@ -108,6 +111,16 @@ async function up() {
   }
   child.unref()
   return JSON.parse(readFileSync(paths.state, 'utf8'))
+}
+
+function createOldDatabase() {
+  mkdirSync(path.dirname(paths.db), { recursive: true })
+  const script = `
+import pathlib, sqlite3, sys
+conn = sqlite3.connect(sys.argv[1])
+conn.executescript(pathlib.Path(sys.argv[2]).read_text())
+conn.close()`
+  execFileSync(PYTHON, ['-I', '-c', script, paths.db, path.join(SKILL, 'fixtures/v0.sql')])
 }
 
 async function doctor() {
@@ -169,14 +182,23 @@ async function down() {
   return `Stopped. Evidence: ${artifacts}`
 }
 
-function db(sql) {
+function backupPath() {
+  const dir = path.dirname(paths.db)
+  const names = readdirSync(dir).filter((name) => name.startsWith(`${path.basename(paths.db)}.before-v`))
+  if (names.length !== 1) throw new Error(`Expected one backup, but found ${names.length}`)
+  return path.join(dir, names[0])
+}
+
+function db(sql, source) {
   if (!sql) throw new Error('Enter a query')
+  if (source && source !== 'backup') throw new Error('The only other database is backup')
+  const file = source ? backupPath() : paths.db
   const script = `
 import json, pathlib, sqlite3, sys
 conn = sqlite3.connect(pathlib.Path(sys.argv[1]).as_uri() + "?mode=ro", uri=True)
 conn.row_factory = sqlite3.Row
 print(json.dumps([dict(r) for r in conn.execute(sys.argv[2])], indent=2))`
-  return execFileSync(PYTHON, ['-I', '-c', script, paths.db, sql], { encoding: 'utf8' }).trim()
+  return execFileSync(PYTHON, ['-I', '-c', script, file, sql], { encoding: 'utf8' }).trim()
 }
 
 async function perform() {
@@ -186,7 +208,7 @@ async function perform() {
     return existsSync(file) ? readFileSync(file, 'utf8').trimEnd() : '(empty)'
   }
   if (!existsSync(paths.state)) throw new Error(`Run "${run}" isn't up`)
-  if (command === 'db') return db(args[0])
+  if (command === 'db') return db(...args)
   return control(paths.socket, { command, args })
 }
 
