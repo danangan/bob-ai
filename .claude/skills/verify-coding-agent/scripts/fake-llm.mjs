@@ -1,7 +1,8 @@
 // OpenAI-compatible stub. The user's message picks the scenario: [calc], [code], [slow],
-// [fail], [jira], [jira-comment], [skill] or a plain reply. To
-// extract skills, it makes one for each "Stub skill: <name>" line in the file. It never calls tools that run
-// commands. The Jira tools only use the network, and the URL set in the run.
+// [fail], [jira], [jira-comment], [skill] or a plain reply. The Jira ones use the instance
+// named Web shop, or another one, such as [jira:home]. To extract skills, it makes one for
+// each "Stub skill: <name>" line in the file. It never calls tools that run commands. The
+// Jira tools only use the network, and the URL set in the run.
 import http from 'node:http'
 
 const MODELS = ['verify-model', 'verify-model-2']
@@ -62,12 +63,13 @@ function answer(messages, toolNames) {
   if (prompt.includes('[fail]')) return { scenario: 'fail' }
   if (prompt.includes('[slow]')) return { scenario: 'slow', content: 'Stub reply: slow' }
   if (prompt.includes('[code]')) return { scenario: 'code', content: CODE_REPLY }
-  if (prompt.includes('[jira]')) {
-    return answerWithJira('jira_get_issue', { issue_key: 'WEB-1' }, tool, toolNames)
-  }
-  if (prompt.includes('[jira-comment]')) {
-    const args = { issue_key: 'WEB-1', comment: 'Comment from the agent' }
-    return answerWithJira('jira_add_comment', args, tool, toolNames)
+  const jira = prompt.match(/\[jira(-comment)?(?::(\w+))?\]/)
+  if (jira) {
+    const [, isComment, instance = 'web_shop'] = jira
+    const args = { issue_key: 'WEB-1' }
+    return isComment
+      ? answerWithJira(`jira_${instance}_add_comment`, { ...args, comment: 'Comment from the agent' }, tool, toolNames)
+      : answerWithJira(`jira_${instance}_get_issue`, args, tool, toolNames)
   }
   if (!prompt.includes('[calc]')) return { scenario: 'plain', content: 'Stub reply: ok' }
   if (tool) return { scenario: 'calc', content: `Stub reply: calculator returned ${tool.content}` }

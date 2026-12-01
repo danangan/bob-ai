@@ -1,8 +1,7 @@
-import { Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { Filters } from '@/api'
+import { SearchInput } from '@/components/common/SearchInput'
 import { PageLayout } from '@/components/page/PageLayout'
-import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useDebounced } from '@/hooks/useDebounced'
 import { HistoryResults, type ResultsProps } from './HistoryResults'
@@ -38,21 +37,12 @@ export function HistoryList<T extends { id: string }>({
     <PageLayout title={props.title}>
       <div className="flex flex-col gap-3">
         <div className="mb-3 flex flex-wrap gap-3" role="search">
-          <div className="relative min-w-48 flex-1">
-            <Search
-              aria-hidden
-              className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-            />
-            <Input
-              type="search"
-              aria-label={searchLabel}
-              placeholder={searchLabel}
-              value={text}
-              maxLength={MAX_SEARCH_CHARS}
-              onChange={(e) => setText(e.target.value)}
-              className="pl-9"
-            />
-          </div>
+          <SearchInput
+            label={searchLabel}
+            value={text}
+            maxLength={MAX_SEARCH_CHARS}
+            onChange={setText}
+          />
           {selects.map(({ name, label, options }) => (
             <NativeSelect
               key={name}

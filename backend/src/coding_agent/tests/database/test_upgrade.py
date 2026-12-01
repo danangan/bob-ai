@@ -9,7 +9,7 @@ import pytest
 
 from coding_agent.core.database.upgrade import needs_upgrade, upgrade
 from coding_agent.core.integrations.base import IntegrationStatus
-from coding_agent.core.integrations.store import IntegrationStore
+from coding_agent.core.integrations.store import InstanceStore
 from coding_agent.core.tasks.database import VERSION, OutdatedDatabaseError
 from coding_agent.core.tasks.models import TaskRequest, TaskStatus
 from coding_agent.core.tasks.run_store import RunStore
@@ -100,6 +100,22 @@ PRAGMA user_version = 1;
 VERSION_2_SCHEMA = VERSION_1_SCHEMA.replace(
     "    instruction TEXT", "    title TEXT,\n    instruction TEXT", 1
 ).replace("user_version = 1", "user_version = 2")
+
+# Before instances of integrations
+VERSION_3_SCHEMA = (
+    VERSION_2_SCHEMA.replace(
+        "    repo TEXT NOT NULL", "    system_prompt TEXT,\n    repo TEXT"
+    )
+    .replace("base_branch TEXT NOT NULL", "base_branch TEXT")
+    .replace("user_version = 2", "user_version = 3")
+    + """
+CREATE TABLE integrations (
+    integration_id TEXT PRIMARY KEY,
+    status TEXT NOT NULL CHECK (status IN ('enabled', 'disabled')),
+    updated_at TEXT NOT NULL
+);
+"""
+)
 
 
 @pytest.fixture
@@ -223,7 +239,10 @@ def test_upgrade_keeps_everything(latest, backup):
     assert sorted(queued) == ["queued", "retried", "scheduled-retry"]
 
 
-@pytest.mark.parametrize("schema", [RUNS_SCHEMA, VERSION_1_SCHEMA, VERSION_2_SCHEMA])
+@pytest.mark.parametrize(
+    "schema",
+    [RUNS_SCHEMA, VERSION_1_SCHEMA, VERSION_2_SCHEMA, VERSION_3_SCHEMA],
+)
 def test_upgraded_and_new_databases_have_the_same_tables(path, tmp_path, schema):
     create(path, schema)
     upgrade(path)
@@ -318,7 +337,21 @@ def test_upgrade_from_version_2_keeps_everything(path, backup):
     assert (general["repo"], general["base_branch"]) == (None, None)
 
 
-def test_enabled_plugins_become_enabled_integrations(path):
+def get_instances(path):
+    return [
+        (i.integration_id, i.name, i.status, i.variables)
+        for i in InstanceStore(path).list_instances()
+    ]
+
+
+JIRA_LINKS = {
+    "base_url": "JIRA_BASE_URL",
+    "email": "JIRA_EMAIL",
+    "api_token": "JIRA_API_TOKEN",
+}
+
+
+def test_enabled_plugins_become_enabled_instances(path):
     create(path, VERSION_2_SCHEMA)
     execute(
         path,
@@ -327,11 +360,53 @@ def test_enabled_plugins_become_enabled_integrations(path):
     )
     execute(path, "INSERT INTO plugins VALUES ('jira', 'enabled', '1')")
     upgrade(path)
-    store = IntegrationStore(path)
-    assert store.get_status("jira") == IntegrationStatus.ENABLED
-    store.save_status("jira", IntegrationStatus.DISABLED)
-    assert store.get_status("jira") == IntegrationStatus.DISABLED
-    assert execute(path, "SELECT COUNT(*) FROM integrations") == [(1,)]
+    enabled = IntegrationStatus.ENABLED
+    assert get_instances(path) == [("jira", "Default", enabled, JIRA_LINKS)]
+
+
+@pytest.mark.parametrize("status", ["enabled", "disabled"])
+def test_upgrade_from_version_3_keeps_everything(path, backup, status):
+    create(path, VERSION_3_SCHEMA)
+    execute(
+        path,
+        "INSERT INTO tasks (rowid, id, title, instruction, system_prompt, queued,"
+        " created_at, updated_at) VALUES (5, 'a', 'Title', 'Hi', 'Be brief', 1, '1', '2')",
+    )
+    add_run(path, "run", "a", "success", "1", "result")
+    execute(
+        path,
+        "INSERT INTO integrations VALUES ('jira', ?, '3'), ('unknown', 'enabled', '3')",
+        status,
+    )
+    before = dump(path)
+    tasks_before = execute(path, "SELECT rowid, * FROM tasks")
+    runs_before = execute(path, "SELECT * FROM runs")
+    upgrade(path)
+
+    assert dump(backup) == before
+    assert execute(path, "SELECT rowid, * FROM tasks") == tasks_before
+    assert execute(path, "SELECT * FROM runs") == runs_before
+    assert execute(path, "PRAGMA integrity_check") == [("ok",)]
+    task = TaskStore(path).get_task("a")
+    assert task and task["system_prompt"] == "Be brief"
+    expected = [("jira", "Default", IntegrationStatus(status), JIRA_LINKS)]
+    assert get_instances(path) == expected
+    tables = execute(path, "SELECT name FROM sqlite_master WHERE name = 'integrations'")
+    assert tables == []
+
+
+@pytest.mark.parametrize("has_table", [False, True])
+def test_upgrade_from_version_3_without_integrations(path, has_table):
+    create(path, VERSION_3_SCHEMA)
+    if not has_table:
+        execute(path, "DROP TABLE integrations")
+    upgrade(path)
+    assert get_instances(path) == []
+    # Its tables are the same as a new database's
+    new = path.with_name("new.db")
+    InstanceStore(new)
+    info = "PRAGMA table_info(integration_instances)"
+    assert execute(path, info) == execute(new, info)
 
 
 def test_failed_upgrade_from_version_2_changes_nothing(path, monkeypatch):

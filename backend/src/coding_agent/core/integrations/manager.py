@@ -8,12 +8,15 @@ from langchain.tools import BaseTool
 from ..security.encryption import DecryptionError
 from ..variables.store import Variable
 from .base import (
-    GetVariable,
+    GetValue,
     Integration,
     IntegrationError,
+    IntegrationField,
     IntegrationStatus,
-    IntegrationVariable,
+    is_change,
 )
+from .models import InstanceSettings
+from .store import Instance, NameTakenError
 
 logger = logging.getLogger(__name__)
 
@@ -22,147 +25,257 @@ class VariableReader(Protocol):
     def get(self, name: str) -> Variable | None: ...
 
 
-class IntegrationStoreProtocol(Protocol):
-    def get_status(self, integration_id: str) -> IntegrationStatus: ...
+class InstanceStoreProtocol(Protocol):
+    def list_instances(self) -> list[Instance]: ...
 
-    def save_status(self, integration_id: str, status: IntegrationStatus) -> None: ...
+    def create(self, integration_id: str, settings: InstanceSettings) -> str: ...
+
+    def update(self, instance_id: str, settings: InstanceSettings) -> bool: ...
+
+    def delete(self, instance_id: str) -> bool: ...
 
 
-class IntegrationNotReadyError(Exception):
-    pass
+class InstanceError(Exception):
+    """Why an instance can't be saved."""
 
 
-def _check_names(integration: Integration):
+def _check_template(integration: Integration):
     if not re.fullmatch(r"[a-z][a-z0-9_]*", integration.id):
         raise ValueError(f"Invalid integration ID: {integration.id!r}")
-    for variable in integration.variables:
-        prefix = f"{integration.id.upper()}_"
-        if not re.fullmatch(rf"{prefix}[A-Z0-9_]+", variable.name):
-            raise ValueError(f"{variable.name} has to start with {prefix}")
+    keys = [field.key for field in integration.fields]
+    if len(set(keys)) != len(keys):
+        raise ValueError(f"Each {integration.id} field needs its own key")
+    for field in integration.fields:
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", field.key):
+            raise ValueError(f"Invalid {integration.id} field: {field.key!r}")
+        if field.secret and field.default is not None:
+            raise ValueError(f"{integration.id} can't have a default {field.key}")
+
+
+def get_tool_prefix(integration_id: str, slug: str) -> str:
+    return f"{integration_id}_{slug}_"
+
+
+def get_tool_name(integration_id: str, slug: str, name: str) -> str:
+    return get_tool_prefix(integration_id, slug) + name.removeprefix(
+        f"{integration_id}_"
+    )
+
+
+def _create_template_tools(
+    integration: Integration, get_value: GetValue
+) -> list[BaseTool]:
+    tools = integration.create_tools(get_value)
+    names = [tool.name for tool in tools]
+    if len(set(names)) != len(names) or not all(
+        name.startswith(f"{integration.id}_") for name in names
+    ):
+        raise ValueError(
+            f"Each {integration.id} tool needs its own name, starting with {integration.id}_"
+        )
+    return tools
+
+
+def _no_value(key: str) -> str:
+    raise IntegrationError("There's no instance")
 
 
 class IntegrationManager:
-    """Gives the agent the tools of the integrations that the user enabled. Each integration can
-    only read the variables it declares."""
+    """Gives the agent the tools of each enabled instance. They can only read the secrets
+    and variables that the user linked to that instance."""
 
     def __init__(
         self,
         integrations: Sequence[Integration],
-        integration_store: IntegrationStoreProtocol,
+        instance_store: InstanceStoreProtocol,
         variables: VariableReader,
     ):
         for integration in integrations:
-            _check_names(integration)
+            _check_template(integration)
         self._integrations = {
             integration.id: integration for integration in integrations
         }
         if len(self._integrations) != len(integrations):
             raise ValueError("Each integration needs its own ID")
-        self._integration_store = integration_store
+        self._instances = instance_store
         self._variables = variables
 
-    def _read(self, variable: IntegrationVariable) -> str:
+    def _read(self, field: IntegrationField, name: str | None) -> str:
+        if name is None:
+            if field.default is None:
+                raise IntegrationError(f"{field.label} isn't linked")
+            return field.default
         try:
-            saved = self._variables.get(variable.name)
+            saved = self._variables.get(name)
         except DecryptionError as e:
             raise IntegrationError(str(e)) from e
         if saved is None:
-            raise IntegrationError(f"{variable.name} isn't set")
-        if variable.secret and not saved.secret:
-            raise IntegrationError(f"{variable.name} has to be saved as a secret")
+            raise IntegrationError(f"{name} isn't saved")
+        if field.secret and not saved.secret:
+            raise IntegrationError(f"{name} has to be a secret")
         return saved.value
 
-    def _problem(self, variable: IntegrationVariable) -> str | None:
-        try:
-            self._read(variable)
-        except IntegrationError as e:
-            return str(e)
-        return None
+    def _problems(
+        self, integration: Integration, variables: dict[str, str]
+    ) -> list[str]:
+        problems = []
+        for field in integration.fields:
+            try:
+                self._read(field, variables.get(field.key))
+            except IntegrationError as e:
+                problems.append(str(e))
+        return problems
 
-    def _problems(self, integration: Integration) -> list[str]:
-        return [p for v in integration.variables if (p := self._problem(v))]
+    def _create_instance_tools(
+        self, integration: Integration, instance: Instance
+    ) -> list[BaseTool]:
+        fields = {field.key: field for field in integration.fields}
 
-    def _create_getter(self, integration: Integration) -> GetVariable:
-        declared = {variable.name: variable for variable in integration.variables}
+        def get_value(key: str) -> str:
+            if key not in fields:
+                raise IntegrationError(f"{integration.id} doesn't have a {key} field")
+            return self._read(fields[key], instance.variables.get(key))
 
-        def get_variable(name: str) -> str:
-            if name not in declared:
-                raise IntegrationError(
-                    f"The {integration.id} integration doesn't declare {name}"
-                )
-            return self._read(declared[name])
-
-        return get_variable
-
-    def _create_integration_tools(self, integration: Integration) -> list[BaseTool]:
-        tools = integration.create_tools(self._create_getter(integration))
-        names = [tool.name for tool in tools]
-        if len(set(names)) != len(names) or not all(
-            name.startswith(f"{integration.id}_") for name in names
-        ):
-            raise ValueError(
-                f"Each {integration.id} tool needs its own name, starting with {integration.id}_"
+        tools = _create_template_tools(integration, get_value)
+        for tool in tools:
+            tool.name = get_tool_name(integration.id, instance.slug, tool.name)
+            tool.description = (
+                f"[{integration.name}: {instance.name}] {tool.description}"
             )
         return tools
 
     def create_tools(self) -> list[BaseTool]:
-        """Skips integrations that aren't set up or don't work, so that the agent can still
+        """Skips instances that aren't set up or don't work, so that the agent can still
         work without them."""
-        tools = []
-        for integration in self._integrations.values():
-            if (
-                self._integration_store.get_status(integration.id)
-                != IntegrationStatus.ENABLED
-            ):
+        tools: dict[str, BaseTool] = {}
+        for instance in self._instances.list_instances():
+            integration = self._integrations.get(instance.integration_id)
+            if integration is None or instance.status != IntegrationStatus.ENABLED:
                 continue
-            if problems := self._problems(integration):
-                logger.warning(
-                    "Skipped integration %s: %s", integration.id, "; ".join(problems)
-                )
+            label = f"{instance.name} of integration {integration.id}"
+            if problems := self._problems(integration, instance.variables):
+                logger.warning("Skipped %s: %s", label, "; ".join(problems))
                 continue
             try:
-                tools += self._create_integration_tools(integration)
+                created = {
+                    tool.name: tool
+                    for tool in self._create_instance_tools(integration, instance)
+                }
             except Exception:
-                logger.exception(
-                    "Could not create the tools of integration %s", integration.id
+                logger.exception("Could not create the tools of %s", label)
+                continue
+            if taken := tools.keys() & created.keys():
+                logger.warning(
+                    "Skipped %s: another instance has %s", label, ", ".join(taken)
                 )
-        return tools
+                continue
+            tools |= created
+        return list(tools.values())
 
     def list_integrations(self) -> list[dict]:
+        instances = self._instances.list_instances()
         return [
-            self._describe(integration) for integration in self._integrations.values()
+            self._describe(
+                integration,
+                [i for i in instances if i.integration_id == integration.id],
+            )
+            for integration in self._integrations.values()
         ]
 
-    def _describe(self, integration: Integration) -> dict:
+    def _describe(self, integration: Integration, instances: list[Instance]) -> dict:
+        try:
+            tools = _create_template_tools(integration, _no_value)
+        except Exception:
+            logger.exception("Could not list the tools of %s", integration.id)
+            tools = []
         return {
             "id": integration.id,
             "name": integration.name,
+            "category": integration.category,
+            "summary": integration.summary,
             "description": integration.description,
-            "status": self._integration_store.get_status(integration.id),
-            "variables": [
+            "fields": [
                 {
-                    "name": variable.name,
-                    "description": variable.description,
-                    "secret": variable.secret,
-                    "problem": self._problem(variable),
+                    "key": field.key,
+                    "label": field.label,
+                    "description": field.description,
+                    "secret": field.secret,
+                    "required": field.default is None,
+                    "default": field.default,
                 }
-                for variable in integration.variables
+                for field in integration.fields
             ],
             "tools": [
-                {"name": tool.name, "description": tool.description}
-                for tool in self._create_integration_tools(integration)
+                {
+                    "name": tool.name,
+                    "description": tool.description,
+                    "makes_changes": is_change(tool),
+                }
+                for tool in tools
+            ],
+            "instances": [
+                {
+                    "id": instance.id,
+                    "name": instance.name,
+                    "status": instance.status,
+                    "variables": instance.variables,
+                    "tool_prefix": get_tool_prefix(integration.id, instance.slug),
+                    "problems": self._problems(integration, instance.variables),
+                }
+                for instance in instances
             ],
         }
 
-    def set_status(self, integration_id: str, status: IntegrationStatus) -> bool:
-        """Returns False if there's no such integration. Raises IntegrationNotReadyError if it
-        can't be enabled yet."""
+    def _check(self, integration: Integration, settings: InstanceSettings):
+        keys = {field.key for field in integration.fields}
+        for key in settings.variables:
+            if key not in keys:
+                raise InstanceError(f"{integration.name} doesn't have a {key} field")
+        # It can always be disabled, or saved to finish later
+        if settings.status == IntegrationStatus.ENABLED and (
+            problems := self._problems(integration, settings.variables)
+        ):
+            raise InstanceError("; ".join(problems))
+
+    def create_instance(
+        self, integration_id: str, settings: InstanceSettings
+    ) -> str | None:
+        """Returns its ID, or None if there's no such integration. Raises InstanceError
+        if it can't be saved."""
         integration = self._integrations.get(integration_id)
         if integration is None:
+            return None
+        self._check(integration, settings)
+        try:
+            return self._instances.create(integration_id, settings)
+        except NameTakenError as e:
+            raise _name_taken(integration, settings) from e
+
+    def update_instance(self, instance_id: str, settings: InstanceSettings) -> bool:
+        """Returns False if it doesn't exist. Raises InstanceError if it can't be saved."""
+        integration = next(
+            (
+                self._integrations.get(instance.integration_id)
+                for instance in self._instances.list_instances()
+                if instance.id == instance_id
+            ),
+            None,
+        )
+        if integration is None:
             return False
-        if status == IntegrationStatus.ENABLED and (
-            problems := self._problems(integration)
-        ):
-            raise IntegrationNotReadyError("; ".join(problems))
-        self._integration_store.save_status(integration_id, status)
-        return True
+        self._check(integration, settings)
+        try:
+            return self._instances.update(instance_id, settings)
+        except NameTakenError as e:
+            raise _name_taken(integration, settings) from e
+
+    def delete_instance(self, instance_id: str) -> bool:
+        """Returns False if it doesn't exist."""
+        return self._instances.delete(instance_id)
+
+
+def _name_taken(integration: Integration, settings: InstanceSettings) -> InstanceError:
+    return InstanceError(
+        f"There's already an instance of {integration.name} with the same name as"
+        f" {settings.name}, or one that's too similar"
+    )

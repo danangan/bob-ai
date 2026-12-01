@@ -37,7 +37,7 @@ v() { .claude/skills/verify-coding-agent/scripts/verify.mjs --run my-run "$@"; }
 v up
 ```
 
-To test a database upgrade, use `v up --old-database v0`, `v1` or `v2`. Each has the same [made-up data](fixtures/), in that version's format. Never copy the user's database.
+To test a database upgrade, use `v up --old-database v0`, `v1`, `v2` or `v3`. Each has the same [made-up data](fixtures/), in that version's format. Never copy the user's database.
 
 It's ready when `v up` prints JSON, usually in under a minute. By then, the database has the stub LLM server's settings, the worker has logged `Worker ready`, and the UI's main navigation is visible. If it fails, it cleans up and prints where the logs are.
 
@@ -73,8 +73,9 @@ Text in the user's message or the task's instruction chooses the stub's response
 | --- | --- |
 | `[calc]` | Calls the real calculator, then replies `Stub reply: calculator returned 42` |
 | `[code]` | Replies with Markdown that has a code block and a link, starting with `Stub reply: code` |
-| `[jira]` | Gets `WEB-1` with the integration, then replies `Stub reply: Jira returned …`, or `Stub reply: no Jira tools` if the integration isn't enabled |
-| `[jira-comment]` | The same, but adds a comment |
+| `[jira]` | Gets `WEB-1` with the Jira instance named `Web shop`, then replies `Stub reply: Jira returned …`, or `Stub reply: no Jira tools` if the agent doesn't have its tools |
+| `[jira:home]` | The same, with the instance named `Home` |
+| `[jira-comment]` | The same as `[jira]`, but adds a comment |
 | `[skill]` | Gets the `review-code` skill and replies with its instructions, or with `Stub reply: no skills` if none are enabled |
 | `Stub skill: <name>` in a file that skills are extracted from | Returns a skill with that name, for each one |
 | `[slow]` | Waits 2 minutes, then replies `Stub reply: slow` |

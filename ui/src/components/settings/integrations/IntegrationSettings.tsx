@@ -2,21 +2,34 @@ import { listIntegrations } from '@/api'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePolling } from '@/hooks/usePolling'
-import { IntegrationCard } from './IntegrationCard'
+import { IntegrationCatalog } from './IntegrationCatalog'
+import { IntegrationDetail } from './IntegrationDetail'
 
-export function IntegrationSettings() {
+interface Props {
+  /** Shows all of them if it's null. */
+  integrationId: string | null
+}
+
+export function IntegrationSettings({ integrationId }: Props) {
   const { data: integrations, error, refresh } = usePolling(listIntegrations, null)
+  const integration = integrations?.find(({ id }) => id === integrationId)
 
   return (
     <>
-      <p className="text-muted-foreground text-sm">
-        Integrations give the agent more tools. Changes apply from the next task or chat reply.
-      </p>
       {error && <ErrorAlert>{error}</ErrorAlert>}
       {!integrations && !error && <Skeleton className="h-40" />}
-      {integrations?.map((integration) => (
-        <IntegrationCard key={integration.id} integration={integration} onChanged={refresh} />
-      ))}
+      {/* So that searches and filters are kept when going back */}
+      {integrations && (
+        <div hidden={integrationId !== null}>
+          <IntegrationCatalog integrations={integrations} />
+        </div>
+      )}
+      {integration && (
+        <IntegrationDetail key={integration.id} integration={integration} onChanged={refresh} />
+      )}
+      {integrations && integrationId !== null && !integration && (
+        <ErrorAlert>There's no such integration.</ErrorAlert>
+      )}
     </>
   )
 }

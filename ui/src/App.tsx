@@ -33,7 +33,10 @@ function App() {
 
   function renderPage() {
     if (route.section === 'skills') return <Skills />
-    if (route.section === 'settings') return <Settings page={route.page} target={route.target} />
+    if (route.section === 'settings') {
+      const { page, target, integrationId } = route
+      return <Settings page={page} target={target} integrationId={integrationId} />
+    }
 
     if (route.section === 'chat') {
       switch (route.view) {

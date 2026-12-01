@@ -9,7 +9,8 @@ After an app update, a user keeps the chats, tasks, runs, logs and schedules fro
 - `upgrade-interrupted` marks a running run as failed.
 - `upgrade-queue` runs a task that was already in the queue.
 - `upgrade-chat` keeps chats.
-- `upgrade-integrations` keeps integrations (previously called plugins) enabled. Only `v2` has one.
+- `upgrade-integrations` turns an enabled integration (previously called a plugin) into an enabled instance named `Default`. Only `v2` and `v3` have one.
+- `upgrade-prompt` keeps tasks' system prompts. Only `v3` has one.
 - `upgrade-backup` saves the database from before the upgrade.
 
 ## How to get to it (user POV)
@@ -20,7 +21,7 @@ After an app update, a user keeps the chats, tasks, runs, logs and schedules fro
 
 Preconditions:
 
-- A new run started with `up --old-database v0` instead of `up`. It uses [made-up data](../fixtures/) from that version. **Then repeat every step in other runs with `v1` and `v2`.** Otherwise, follow the [baseline](./README.md#baseline-preconditions).
+- A new run started with `up --old-database v0` instead of `up`. It uses [made-up data](../fixtures/) from that version. **Then repeat every step in other runs with `v1`, `v2` and `v3`.** Otherwise, follow the [baseline](./README.md#baseline-preconditions).
 
 Steps:
 
@@ -30,9 +31,10 @@ Steps:
 - **See a task that never ran.** Open it. Run `v click link "Task"`, `v open "Old unstarted job"`, `v wait "Cancelled"`, `v wait "No runs yet"` and `v capture upgrade/never-ran`. It's still cancelled, with no runs.
 - **See a schedule.** Open the scheduled task. Run `v click link "Task"`, `v open "Old monthly job"`, `v wait "Next run"`, `v wait "No runs yet"`, `v capture upgrade/schedule` and `v db "SELECT next_run_at FROM tasks WHERE id = 'old-scheduled'"`. The next run is still in January 2099, in UTC.
 - **See interrupted work.** Open the task that was running. Run `v click link "Task"`, `v open "Old interrupted job"`, `v wait "The worker stopped before this run finished"` and `v capture upgrade/interrupted`. Its run has failed, and it can be retried.
+- **Check the system prompt.** Run `v db "SELECT id, system_prompt FROM tasks WHERE system_prompt IS NOT NULL"`. From `v3`, `old-cancelled` still has `Old system prompt`. From the others, there are none.
 - **See queued work.** Open the task that was in the queue. Run `v click link "Task"`, `v open "Old queued job"`, `v wait "Stub reply: calculator returned 42" 90` and `v capture upgrade/queued`. It ran successfully.
 - **See an old chat.** Open the chat from the history. Run `v click link "Chat"`, `v open "Old chat"`, `v wait "Old answer"` and `v capture upgrade/chat`. Both messages are shown.
-- **See the integration.** Run `v click link "General"`, `v click link "Integrations"`, `v wait "Setup instructions"`, `v capture upgrade/integration` and `v db "SELECT integration_id, status FROM integrations"`. From `v2`, Jira is still enabled, and the card says it isn't set up. From `v0` and `v1`, it's disabled, with nothing in the database.
+- **See the instance.** Run `v click link "General"`, `v click link "Integrations"`, `v wait "Explore"`, `v open "Search, read, create and comment on Jira"`, `v wait "jira_search_issues"`, `v capture upgrade/integration`, `v db "SELECT integration_id, name, status, variables FROM integration_instances"` and `v db "SELECT name FROM sqlite_master WHERE name IN ('plugins', 'integrations')"`. From `v2` and `v3`, there's an enabled `Default` instance that uses `JIRA_BASE_URL`, `JIRA_EMAIL` and `JIRA_API_TOKEN`. It's marked `Not working`, since they aren't saved. From `v0` and `v1`, there are no instances. The old tables are gone.
 
 ## Gotchas
 

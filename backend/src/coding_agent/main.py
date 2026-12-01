@@ -15,7 +15,7 @@ from .core.database.upgrade import needs_upgrade, upgrade
 from .core.git.github import GitHubHelper
 from .core.integrations.manager import IntegrationManager
 from .core.integrations.registry import INTEGRATIONS
-from .core.integrations.store import IntegrationStore
+from .core.integrations.store import InstanceStore
 from .core.llm import LLMClient, LLMUnavailableError, resolve_default_model
 from .core.sandbox.lima import LimaSandboxProvider
 from .core.sandbox.workspace import WorkspaceSandboxProvider
@@ -65,7 +65,7 @@ def _create_integration_manager(
     config: Config, variable_store: VariableStore
 ) -> IntegrationManager:
     return IntegrationManager(
-        INTEGRATIONS, IntegrationStore(config.database_path), variable_store
+        INTEGRATIONS, InstanceStore(config.database_path), variable_store
     )
 
 

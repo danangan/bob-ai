@@ -12,7 +12,7 @@ A user can save values for other features, such as integrations, to use. Secrets
 ## How to get to it (user POV)
 
 - Choose `Secrets and variables` in the `Settings` submenu.
-- Choose `Set up` or `Change` next to an integration's variable (see [Integrations](./integrations.md)).
+- Choose `Secrets and variables` in an instance's form (see [Integrations](./integrations.md)).
 
 ## Driving it with verify.mjs
 

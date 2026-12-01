@@ -1,4 +1,5 @@
 import logging
+import re
 
 import pytest
 from langchain.messages import AIMessage, HumanMessage
@@ -7,15 +8,21 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 
 from coding_agent.core.agent.agent import Agent
 from coding_agent.core.integrations.base import (
+    IntegrationCategory,
     IntegrationError,
+    IntegrationField,
     IntegrationStatus,
-    IntegrationVariable,
+    is_change,
+    makes_changes,
 )
 from coding_agent.core.integrations.manager import (
+    InstanceError,
     IntegrationManager,
-    IntegrationNotReadyError,
+    get_tool_name,
 )
-from coding_agent.core.integrations.store import IntegrationStore
+from coding_agent.core.integrations.models import MAX_NAME_LENGTH, InstanceSettings
+from coding_agent.core.integrations.registry import INTEGRATIONS
+from coding_agent.core.integrations.store import InstanceStore
 from coding_agent.core.sandbox.workspace import WorkspaceSandboxProvider
 from coding_agent.core.security.encryption import DecryptionError
 from coding_agent.core.security.redaction import PLACEHOLDER
@@ -25,24 +32,30 @@ from coding_agent.core.variables.store import Variable
 ENABLED, DISABLED = IntegrationStatus.ENABLED, IntegrationStatus.DISABLED
 
 
+LINKS = {"token": "WORK_TOKEN"}
+
+
 class EchoIntegration:
     id = "echo"
     name = "Echo"
+    category = IntegrationCategory.PROJECTS
+    summary = "Repeats things."
     description = "A guide"
-    variables = (
-        IntegrationVariable("ECHO_URL", "The URL"),
-        IntegrationVariable("ECHO_TOKEN", "The token", secret=True),
+    fields = (
+        IntegrationField("url", "URL", "Where it is", default="http://default"),
+        IntegrationField("token", "Token", "From its settings", secret=True),
     )
 
-    def __init__(self, read="ECHO_TOKEN"):
+    def __init__(self, read="token"):
         self._read = read
 
-    def create_tools(self, get_variable):
+    def create_tools(self, get_value):
         @tool
         def echo_length() -> str:
-            """Return the length of a variable."""
-            return f"length {len(get_variable(self._read))}"
+            """Return the length of a value."""
+            return f"length {len(get_value(self._read))}"
 
+        @makes_changes
         @tool
         def echo_fail(kind: str) -> str:
             """Fail."""
@@ -57,7 +70,7 @@ class EchoIntegration:
 def create_manager(tmp_path, variable_store):
     def create(*integrations):
         return IntegrationManager(
-            integrations, IntegrationStore(tmp_path / "test.db"), variable_store
+            integrations, InstanceStore(tmp_path / "test.db"), variable_store
         )
 
     return create
@@ -65,90 +78,187 @@ def create_manager(tmp_path, variable_store):
 
 @pytest.fixture
 def set_up(variable_store):
-    variable_store.save("ECHO_URL", Variable("http://x", secret=False))
-    variable_store.save("ECHO_TOKEN", Variable("12345", secret=True))
+    variable_store.save("WORK_TOKEN", Variable("12345", secret=True))
+    variable_store.save("HOME_TOKEN", Variable("1234567", secret=True))
+
+
+def settings(name="Work", status=ENABLED, variables=None):
+    links = LINKS if variables is None else variables
+    return InstanceSettings(name=name, status=status, variables=links)
 
 
 def names(manager):
     return [t.name for t in manager.create_tools()]
 
 
-def test_only_enabled_integrations_have_tools(create_manager, set_up):
+def get_instances(manager):
+    return manager.list_integrations()[0]["instances"]
+
+
+def test_each_enabled_instance_has_its_own_tools_and_values(create_manager, set_up):
     manager = create_manager(EchoIntegration())
     assert names(manager) == []
-    assert manager.set_status("echo", ENABLED)
-    assert names(create_manager(EchoIntegration())) == ["echo_length", "echo_fail"]
-    assert manager.create_tools()[0].invoke({}) == "length 5"
-    assert manager.set_status("echo", DISABLED)
-    assert names(manager) == []
-    assert not manager.set_status("missing", ENABLED)
+    work = manager.create_instance("echo", settings("Work"))
+    manager.create_instance(
+        "echo", settings("My home", ENABLED, {"token": "HOME_TOKEN"})
+    )
+    manager.create_instance("echo", settings("Off", DISABLED))
+
+    tools = {t.name: t for t in create_manager(EchoIntegration()).create_tools()}
+    assert list(tools) == [
+        *("echo_work_length", "echo_work_fail"),
+        *("echo_my_home_length", "echo_my_home_fail"),
+    ]
+    assert tools["echo_work_length"].invoke({}) == "length 5"
+    assert tools["echo_my_home_length"].invoke({}) == "length 7"
+    assert tools["echo_my_home_length"].description == (
+        "[Echo: My home] Return the length of a value."
+    )
+
+    assert manager.update_instance(work, settings("Work", DISABLED))
+    assert names(manager) == ["echo_my_home_length", "echo_my_home_fail"]
+    assert manager.delete_instance(work)
+    assert not manager.delete_instance(work)
+    assert not manager.update_instance(work, settings())
+    assert manager.create_instance("missing", settings()) is None
+    assert [i["name"] for i in get_instances(manager)] == ["My home", "Off"]
 
 
-def test_integration_is_described_before_it_is_set_up(create_manager):
+def test_template_is_described_without_instances(create_manager):
     [integration] = create_manager(EchoIntegration()).list_integrations()
     assert (integration["id"], integration["description"]) == ("echo", "A guide")
-    assert integration["status"] == DISABLED
-    assert [v["problem"] for v in integration["variables"]] == [
-        "ECHO_URL isn't set",
-        "ECHO_TOKEN isn't set",
+    assert [f["key"] for f in integration["fields"]] == ["url", "token"]
+    assert [f["required"] for f in integration["fields"]] == [False, True]
+    assert integration["category"] == "Projects"
+    assert integration["summary"] == "Repeats things."
+    assert [(t["name"], t["makes_changes"]) for t in integration["tools"]] == [
+        ("echo_length", False),
+        ("echo_fail", True),
     ]
-    assert [t["name"] for t in integration["tools"]] == ["echo_length", "echo_fail"]
+    assert integration["instances"] == []
 
 
-def test_variables_are_required_and_secrets_have_to_be_secret(
+def test_default_is_used_until_a_variable_is_linked(
+    create_manager, variable_store, set_up
+):
+    manager = create_manager(EchoIntegration(read="url"))
+    instance = manager.create_instance("echo", settings())
+    assert manager.create_tools()[0].invoke({}) == f"length {len('http://default')}"
+
+    variable_store.save("MY_URL", Variable("http://x", secret=False))
+    linked = LINKS | {"url": "MY_URL"}
+    assert manager.update_instance(instance, settings(variables=linked))
+    assert manager.create_tools()[0].invoke({}) == "length 8"
+
+    # It doesn't go back to the default, which could be another server
+    variable_store.delete("MY_URL")
+    assert names(manager) == []
+    assert get_instances(manager)[0]["problems"] == ["MY_URL isn't saved"]
+
+
+def test_can_only_be_enabled_if_every_link_works(
     create_manager, variable_store, set_up
 ):
     manager = create_manager(EchoIntegration())
-    variable_store.save("ECHO_TOKEN", Variable("12345", secret=False))
-    with pytest.raises(
-        IntegrationNotReadyError, match="ECHO_TOKEN has to be saved as a"
+    variable_store.save("PLAIN", Variable("12345", secret=False))
+    for links, problem in (
+        ({}, "Token isn't linked"),
+        ({"token": "MISSING"}, "MISSING isn't saved"),
+        ({"token": "PLAIN"}, "PLAIN has to be a secret"),
     ):
-        manager.set_status("echo", ENABLED)
-    variable_store.save("ECHO_TOKEN", Variable("12345", secret=True))
-    manager.set_status("echo", ENABLED)
+        with pytest.raises(InstanceError, match=problem):
+            manager.create_instance("echo", settings(variables=links))
+        # It can be finished later
+        instance = manager.create_instance("echo", settings("Later", DISABLED, links))
+        assert get_instances(manager)[0]["problems"] == [problem]
+        with pytest.raises(InstanceError, match=problem):
+            manager.update_instance(instance, settings("Later", ENABLED, links))
+        assert get_instances(manager)[0]["status"] == DISABLED
+        manager.delete_instance(instance)
 
+
+def test_values_are_read_when_a_tool_runs(create_manager, variable_store, set_up):
+    manager = create_manager(EchoIntegration())
+    instance = manager.create_instance("echo", settings())
     tools = manager.create_tools()
-    # The new value is used right away
-    variable_store.save("ECHO_TOKEN", Variable("1234567", secret=True))
-    assert tools[0].invoke({}) == "length 7"
-    variable_store.delete("ECHO_TOKEN")
-    with pytest.raises(IntegrationError, match="ECHO_TOKEN isn't set"):
+    variable_store.save("WORK_TOKEN", Variable("123456789", secret=True))
+    assert tools[0].invoke({}) == "length 9"
+    variable_store.delete("WORK_TOKEN")
+    with pytest.raises(IntegrationError, match="WORK_TOKEN isn't saved"):
         tools[0].invoke({})
     assert names(manager) == []
-    assert manager.set_status("echo", DISABLED)
+    # It can always be disabled
+    assert manager.update_instance(instance, settings(status=DISABLED))
 
 
-def test_unreadable_secret_is_a_problem(create_manager, variable_store, set_up):
+def test_unreadable_secret_is_a_problem(create_manager, set_up):
     class Broken:
         def get(self, name):
             raise DecryptionError(f"Could not decrypt {name}, save it again")
 
     manager = create_manager(EchoIntegration())
+    manager.create_instance("echo", settings())
     manager._variables = Broken()
-    problems = [v["problem"] for v in manager.list_integrations()[0]["variables"]]
-    assert problems[1] == "Could not decrypt ECHO_TOKEN, save it again"
+    problem = "Could not decrypt WORK_TOKEN, save it again"
+    assert get_instances(manager)[0]["problems"] == [problem]
 
 
-def test_integration_cannot_read_other_variables(
-    create_manager, variable_store, set_up
-):
-    variable_store.save("JIRA_API_TOKEN", Variable("other", secret=True))
-    manager = create_manager(EchoIntegration(read="JIRA_API_TOKEN"))
-    manager.set_status("echo", ENABLED)
-    with pytest.raises(IntegrationError, match="doesn't declare JIRA_API_TOKEN"):
+def test_tools_can_only_read_their_fields(create_manager, set_up):
+    # It's saved, but it isn't one of the fields
+    manager = create_manager(EchoIntegration(read="HOME_TOKEN"))
+    manager.create_instance("echo", settings())
+    with pytest.raises(IntegrationError, match="doesn't have a HOME_TOKEN field"):
         manager.create_tools()[0].invoke({})
+    with pytest.raises(InstanceError, match="doesn't have a other field"):
+        manager.create_instance("echo", settings("Other", variables={"other": "X"}))
+
+
+def test_tool_names_have_to_be_unique(create_manager, set_up):
+    manager = create_manager(EchoIntegration())
+    work = manager.create_instance("echo", settings("My work"))
+    home = manager.create_instance("echo", settings("Home"))
+    for name in ("my-WORK", "My  work", "my_work_"):
+        with pytest.raises(InstanceError, match="already an instance"):
+            manager.create_instance("echo", settings(name))
+        with pytest.raises(InstanceError, match="already an instance"):
+            manager.update_instance(home, settings(name))
+    assert manager.update_instance(work, settings("MY WORK"))
+    assert names(manager)[0] == "echo_my_work_length"
+
+
+def test_tool_names_are_never_the_same_in_different_integrations(
+    create_manager, set_up, caplog
+):
+    class OtherIntegration(EchoIntegration):
+        id = "echo_a"
+
+        def create_tools(self, get_value):
+            @tool
+            def echo_a_length() -> str:
+                """Return something else."""
+                return "other"
+
+            return [echo_a_length]
+
+    manager = create_manager(EchoIntegration(), OtherIntegration())
+    manager.create_instance("echo", settings("A b"))
+    manager.create_instance("echo_a", settings("B"))
+    # Both would have echo_a_b_length
+    assert names(manager) == ["echo_a_b_length", "echo_a_b_fail"]
+    assert manager.create_tools()[0].invoke({}) == "length 5"
+    assert "B of integration echo_a" in caplog.text
 
 
 @pytest.mark.parametrize(
     ("attribute", "value"),
     [
         ("id", "Echo"),
-        ("id", "other"),
-        ("variables", [IntegrationVariable("TOKEN", "")]),
-        ("variables", [IntegrationVariable("ECHO_", "")]),
+        ("fields", [IntegrationField("Token", "", "")]),
+        ("fields", [IntegrationField("a", "", ""), IntegrationField("a", "", "")]),
+        ("fields", [IntegrationField("a", "", "", secret=True, default="x")]),
     ],
 )
-def test_names_have_to_follow_the_convention(create_manager, attribute, value):
+def test_invalid_templates_are_rejected(create_manager, attribute, value):
     integration = EchoIntegration()
     setattr(integration, attribute, value)
     with pytest.raises(ValueError):
@@ -163,35 +273,94 @@ def test_ids_have_to_be_unique(create_manager):
 def test_broken_integration_does_not_affect_others(create_manager, set_up, caplog):
     class BrokenIntegration(EchoIntegration):
         id = "broken"
-        variables = ()
 
         # Its tools' names start with echo_
 
     manager = create_manager(BrokenIntegration(), EchoIntegration())
-    manager.set_status("broken", ENABLED)
-    manager.set_status("echo", ENABLED)
-    assert names(manager) == ["echo_length", "echo_fail"]
+    manager.create_instance("broken", settings())
+    manager.create_instance("echo", settings())
+    assert names(manager) == ["echo_work_length", "echo_work_fail"]
     assert "integration broken" in caplog.text
+    # The others can still be set up
+    broken, echo = manager.list_integrations()
+    assert (broken["tools"], len(echo["tools"])) == ([], 2)
+
+
+def test_instances_of_a_removed_integration_are_ignored(create_manager, set_up):
+    create_manager(EchoIntegration()).create_instance("echo", settings())
+    manager = create_manager()
+    assert (names(manager), manager.list_integrations()) == ([], [])
+
+
+def test_every_tool_name_is_short_enough_for_llms():
+    for integration in INTEGRATIONS:
+        for created in integration.create_tools(lambda key: ""):
+            name = get_tool_name(integration.id, "a" * MAX_NAME_LENGTH, created.name)
+            assert re.fullmatch(r"[a-z0-9_]{1,64}", name)
+
+
+def test_tools_that_make_changes_are_marked():
+    """Their descriptions also tell the agent when it can use them."""
+    for integration in INTEGRATIONS:
+        for created in integration.create_tools(lambda key: ""):
+            asks_first = "Only use this if you were asked to." in created.description
+            assert is_change(created) == asks_first, created.name
 
 
 def test_integration_api(client, variable_store):
-    [jira] = client.get("/integrations").json()
-    assert (jira["id"], jira["status"]) == ("jira", "disabled")
-    enable = {"status": "enabled"}
-    response = client.put("/integrations/jira", json=enable)
-    assert response.status_code == 409
-    assert "JIRA_API_TOKEN isn't set" in response.json()["detail"]
-
-    for variable in jira["variables"]:
+    [jira] = [i for i in client.get("/integrations").json() if i["id"] == "jira"]
+    assert jira["instances"] == []
+    links = {}
+    for field in jira["fields"]:
+        links[field["key"]] = f"ANY_{field['key'].upper()}"
         variable_store.save(
-            variable["name"], Variable("my-hidden-value", variable["secret"])
+            links[field["key"]], Variable("my-hidden-value", field["secret"])
         )
-    assert client.put("/integrations/jira", json=enable).status_code == 204
+
+    url = "/integrations/jira/instances"
+    body = {"name": "Web shop", "status": "enabled", "variables": links}
+    response = client.post(url, json=body)
+    assert response.status_code == 201
+    instance_url = f"/integration-instances/{response.json()['id']}"
+    assert client.post(url, json=body).status_code == 409
+    missing = body | {"name": "Other", "variables": links | {"email": "MISSING"}}
+    response = client.post(url, json=missing)
+    assert response.status_code == 409
+    assert response.json()["detail"] == "MISSING isn't saved"
+
     response = client.get("/integrations")
-    assert response.json()[0]["status"] == "enabled"
+    [jira] = [i for i in response.json() if i["id"] == "jira"]
+    [instance] = jira["instances"]
+    assert (instance["name"], instance["status"]) == ("Web shop", "enabled")
+    assert (instance["variables"], instance["problems"]) == (links, [])
+    assert instance["tool_prefix"] == "jira_web_shop_"
     assert "my-hidden-value" not in response.text
-    assert client.put("/integrations/missing", json=enable).status_code == 404
-    assert client.put("/integrations/jira", json={"status": "on"}).status_code == 422
+
+    disabled = body | {"status": "disabled"}
+    assert client.put(instance_url, json=disabled).status_code == 204
+    assert client.delete(instance_url).status_code == 204
+    assert client.delete(instance_url).status_code == 404
+    assert client.put(instance_url, json=body).status_code == 404
+    other = "/integrations/missing/instances"
+    assert client.post(other, json=body).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"name": ""},
+        {"name": " "},
+        {"name": "-a"},
+        {"name": "Café"},
+        {"name": "a" * 31},
+        {"status": "on"},
+        {"variables": {"email": "not-a-name"}},
+    ],
+)
+def test_invalid_settings_are_rejected(client, change):
+    body = {"name": "Work", "status": "disabled", "variables": {}} | change
+    response = client.post("/integrations/jira/instances", json=body)
+    assert response.status_code == 422
 
 
 @pytest.fixture
@@ -219,7 +388,8 @@ def run_agent(monkeypatch, tmp_path, create_manager):
             lambda **kwargs: Model(messages=iter([*replies, AIMessage("done")])),
         )
         manager = create_manager(EchoIntegration())
-        manager.set_status("echo", ENABLED if enabled else DISABLED)
+        status = ENABLED if enabled else DISABLED
+        manager.create_instance("echo", settings("Work", status))
         agent = Agent(
             get_llm_config=lambda: LLMConfig.model_validate(
                 {"api_url": "http://localhost", "api_key": "x"}
@@ -246,12 +416,15 @@ def run_agent(monkeypatch, tmp_path, create_manager):
 
 
 @pytest.mark.parametrize("chat", [False, True])
-def test_agent_gets_the_tools_of_enabled_integrations(run_agent, set_up, chat):
-    tools, prompt, results = run_agent([("echo_length", {})], True, chat)
-    assert {"run_command", "echo_length", "echo_fail"} <= set(tools)
-    assert "integrations: echo_length, echo_fail." in prompt
+def test_agent_gets_the_tools_of_enabled_instances(run_agent, set_up, chat):
+    tools, prompt, results = run_agent([("echo_work_length", {})], True, chat)
+    assert {"run_command", "echo_work_length", "echo_work_fail"} <= set(tools)
+    assert "integrations: echo_work_length, echo_work_fail." in prompt
     assert results == ["length 5"]
 
+
+@pytest.mark.parametrize("chat", [False, True])
+def test_agent_does_not_get_the_tools_of_disabled_instances(run_agent, set_up, chat):
     tools, prompt, _ = run_agent([], False, chat)
     assert "run_command" in tools
     assert not any(name.startswith("echo_") for name in tools)
@@ -262,7 +435,8 @@ def test_integration_errors_do_not_end_the_task_or_show_secrets(
     run_agent, set_up, caplog
 ):
     caplog.set_level(logging.INFO)
-    calls = [("echo_fail", {"kind": "expected"}), ("echo_fail", {"kind": "other"})]
+    fail = "echo_work_fail"
+    calls = [(fail, {"kind": "expected"}), (fail, {"kind": "other"})]
     _, _, results = run_agent(calls, True, False)
     assert results[0] == f"Error: The token is {PLACEHOLDER}"
     assert "failed unexpectedly (RuntimeError)" in results[1]

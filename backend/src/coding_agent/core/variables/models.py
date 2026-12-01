@@ -6,6 +6,8 @@ from pydantic import (
     SecretStr,
 )
 
+VariableName = Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9_]*$", max_length=100)]
+
 
 class VariableUpdate(BaseModel):
     # Hidden when logged, even if it isn't a secret

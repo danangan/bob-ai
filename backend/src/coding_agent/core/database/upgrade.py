@@ -1,11 +1,13 @@
-"""Upgrades the tables in task_db.py. Each version's SQL is kept as it was then, so it
+"""Upgrades the database to the VERSION in tasks/database.py. Each version's SQL is kept as it was then, so it
 doesn't use the current schema."""
 
+import json
 import os
 import sqlite3
 import tempfile
 from contextlib import closing
 from pathlib import Path
+from uuid import uuid4
 
 from ..tasks.database import VERSION
 from .sqlite import BUSY_TIMEOUT_SECONDS
@@ -33,8 +35,10 @@ def upgrade(path: Path):
                     _remove_task_status(conn)
                 if _version(conn) < 2:
                     _add_title(conn)
-                _make_tasks_general(conn)
-                _rename_plugins(conn)
+                if _version(conn) < 3:
+                    _make_tasks_general(conn)
+                    _rename_plugins(conn)
+                _add_instances(conn)
                 conn.execute(f"PRAGMA user_version = {VERSION}")
             conn.execute("COMMIT")
         except BaseException:
@@ -164,3 +168,30 @@ def _rename_plugins(conn: sqlite3.Connection):
         conn.execute(
             "ALTER TABLE integrations RENAME COLUMN plugin_id TO integration_id"
         )
+
+
+def _add_instances(conn: sqlite3.Connection):
+    """Integrations used to be enabled once, and used secrets and variables with certain
+    names. Jira was the only one. The table may not exist."""
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS integration_instances (id TEXT PRIMARY KEY,"
+        " integration_id TEXT NOT NULL, name TEXT NOT NULL, slug TEXT NOT NULL,"
+        " status TEXT NOT NULL CHECK (status IN ('enabled', 'disabled')),"
+        " variables TEXT NOT NULL CHECK (json_valid(variables)),"
+        " created_at TEXT NOT NULL, updated_at TEXT NOT NULL,"
+        " UNIQUE (integration_id, slug))"
+    )
+    if not _columns(conn, "integrations"):
+        return
+    links = {
+        "base_url": "JIRA_BASE_URL",
+        "email": "JIRA_EMAIL",
+        "api_token": "JIRA_API_TOKEN",
+    }
+    conn.execute(
+        "INSERT INTO integration_instances SELECT ?, integration_id, 'Default',"
+        " 'default', status, ?, updated_at, updated_at FROM integrations"
+        " WHERE integration_id = 'jira'",
+        (str(uuid4()), json.dumps(links)),
+    )
+    conn.execute("DROP TABLE integrations")

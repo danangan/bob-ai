@@ -5,7 +5,13 @@ from typing import Annotated, Any
 from langchain.tools import BaseTool, tool
 from pydantic import Field
 
-from ..base import GetVariable, IntegrationError, IntegrationVariable
+from ..base import (
+    GetValue,
+    IntegrationCategory,
+    IntegrationError,
+    IntegrationField,
+    makes_changes,
+)
 from .adf import from_adf, to_adf
 from .client import JiraClient
 
@@ -22,11 +28,11 @@ an issue's status. It has the same access as the account and token you use, so *
 account or token that can only do what the agent needs**.
 
 1. [Create an API token](https://id.atlassian.com/manage-profile/security/api-tokens).
-2. In **Secrets and variables**, add the ones listed below. `JIRA_API_TOKEN` has to be a secret.
-3. Enable the integration. It's used from the next task or chat reply.
+2. In **Secrets and variables**, save the token as a secret, and the site URL and email as variables. You can choose their names.
+3. Add an instance, and choose which of them it uses. Add another for each site or account.
 
 **Tokens with scopes** need `read:jira-work`, and `write:jira-work` to make changes. Their \
-`JIRA_BASE_URL` is `https://api.atlassian.com/ex/jira/<cloud ID>`. Your cloud ID is at \
+site URL is `https://api.atlassian.com/ex/jira/<cloud ID>`. Your cloud ID is at \
 `https://<your site>.atlassian.net/_edge/tenant_info`. \
 [About API tokens](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/)
 
@@ -74,21 +80,25 @@ def _format_comment(comment: dict) -> dict:
 class JiraIntegration:
     id: str = "jira"
     name: str = "Jira"
+    category: IntegrationCategory = IntegrationCategory.PROJECTS
+    summary: str = "Search, read, create and comment on Jira Cloud issues, and change their status."
     description: str = DESCRIPTION
-    variables: Sequence[IntegrationVariable] = (
-        IntegrationVariable(
-            "JIRA_BASE_URL", "Your site, such as https://example.atlassian.net"
+    fields: Sequence[IntegrationField] = (
+        IntegrationField(
+            "base_url", "Site URL", "Such as https://example.atlassian.net"
         ),
-        IntegrationVariable("JIRA_EMAIL", "The Atlassian account's email address"),
-        IntegrationVariable("JIRA_API_TOKEN", "The account's API token", secret=True),
+        IntegrationField("email", "Email", "The Atlassian account's email address"),
+        IntegrationField(
+            "api_token", "API token", "The account's API token", secret=True
+        ),
     )
 
-    def create_tools(self, get_variable: GetVariable) -> list[BaseTool]:
+    def create_tools(self, get_value: GetValue) -> list[BaseTool]:
         def client() -> JiraClient:
             return JiraClient(
-                get_variable("JIRA_BASE_URL"),
-                get_variable("JIRA_EMAIL"),
-                get_variable("JIRA_API_TOKEN"),
+                get_value("base_url"),
+                get_value("email"),
+                get_value("api_token"),
             )
 
         @tool
@@ -128,6 +138,7 @@ class JiraIntegration:
                 "total_comments": comments.get("total"),
             }
 
+        @makes_changes
         @tool
         def jira_create_issue(
             project_key: str, issue_type: str, summary: str, description: str = ""
@@ -142,6 +153,7 @@ class JiraIntegration:
                 fields["description"] = to_adf(description)
             return {"key": client().post("/issue", {"fields": fields}).get("key")}
 
+        @makes_changes
         @tool
         def jira_add_comment(issue_key: str, comment: str) -> str:
             """Add a comment to a Jira issue. It's plain text, and can have ``` code blocks. Only use this if you were asked to."""
@@ -151,6 +163,7 @@ class JiraIntegration:
             client().post(f"{path}/comment", {"body": to_adf(comment)})
             return "Comment added"
 
+        @makes_changes
         @tool
         def jira_transition_issue(issue_key: str, transition: str) -> str:
             """Change a Jira issue's status. transition is the name of a transition or of the new status, e.g. Done. If it isn't available, this returns the ones that are. Only use this if you were asked to."""

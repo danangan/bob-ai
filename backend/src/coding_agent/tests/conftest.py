@@ -20,7 +20,7 @@ from coding_agent.core.git.github import GitHubUnavailableError
 from coding_agent.core.git.models import Repository
 from coding_agent.core.integrations.manager import IntegrationManager
 from coding_agent.core.integrations.registry import INTEGRATIONS
-from coding_agent.core.integrations.store import IntegrationStore
+from coding_agent.core.integrations.store import InstanceStore
 from coding_agent.core.llm import LLMUnavailableError
 from coding_agent.core.settings.store import open_cipher, open_user_config_store
 from coding_agent.core.skills.models import ExtractionResult, SkillImportError
@@ -158,7 +158,7 @@ def variable_store(tmp_path):
 @pytest.fixture
 def integration_manager(tmp_path, variable_store):
     return IntegrationManager(
-        INTEGRATIONS, IntegrationStore(tmp_path / "test.db"), variable_store
+        INTEGRATIONS, InstanceStore(tmp_path / "test.db"), variable_store
     )
 
 

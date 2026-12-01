@@ -2,12 +2,10 @@ from typing import Annotated, Protocol
 
 from fastapi import APIRouter, HTTPException, Path, status
 
-from .models import VariablePublic, VariableUpdate
+from .models import VariableName, VariablePublic, VariableUpdate
 from .store import Variable
 
-VariableName = Annotated[
-    str, Path(pattern=r"^[A-Z][A-Z0-9_]*$", max_length=100, examples=["JIRA_API_TOKEN"])
-]
+VariablePath = Annotated[VariableName, Path(examples=["JIRA_API_TOKEN"])]
 
 
 class VariableStoreProtocol(Protocol):
@@ -26,12 +24,12 @@ def create_variable_router(variable_store: VariableStoreProtocol) -> APIRouter:
         return variable_store.list_variables()
 
     @router.put("/{name}", status_code=status.HTTP_204_NO_CONTENT)
-    def save_variable(name: VariableName, update: VariableUpdate):
+    def save_variable(name: VariablePath, update: VariableUpdate):
         value = update.value.get_secret_value()
         variable_store.save(name, Variable(value, update.secret))
 
     @router.delete("/{name}", status_code=status.HTTP_204_NO_CONTENT)
-    def delete_variable(name: VariableName):
+    def delete_variable(name: VariablePath):
         if not variable_store.delete(name):
             raise HTTPException(status.HTTP_404_NOT_FOUND)
 

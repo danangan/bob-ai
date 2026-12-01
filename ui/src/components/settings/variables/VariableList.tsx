@@ -48,7 +48,7 @@ export function VariableList({ title, description, emptyText, variables, onDelet
                 <DeleteButton
                   accessibleLabel={`Delete ${variable.name}`}
                   title={`Delete ${variable.name}?`}
-                  description="This can't be undone. Integrations that need it stop working until you add it again."
+                  description="This can't be undone. Anything that uses it, such as an integration, stops working until you add it again."
                   onDelete={() => deleteVariable(variable.name)}
                   onDeleted={onDeleted}
                 />

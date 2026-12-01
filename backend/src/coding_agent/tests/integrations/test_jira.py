@@ -64,9 +64,9 @@ def jira():
 def call(jira):
     def call(name, base_url=jira.url, **args):
         values = {
-            "JIRA_BASE_URL": base_url,
-            "JIRA_EMAIL": EMAIL,
-            "JIRA_API_TOKEN": f"{TOKEN}\n",
+            "base_url": base_url,
+            "email": EMAIL,
+            "api_token": f"{TOKEN}\n",
         }
         tools = {t.name: t for t in JiraIntegration().create_tools(values.__getitem__)}
         return tools[f"jira_{name}"].invoke(args)
@@ -188,7 +188,7 @@ def test_errors(jira, call):
 
     body = {"errorMessages": ["Bad JQL"], "errors": {"summary": "is required"}}
     assert error(400, body).endswith("(400): Bad JQL; summary: is required")
-    assert "check JIRA_EMAIL and JIRA_API_TOKEN" in error(401, "<html>")
+    assert "check the email and API token" in error(401, "<html>")
     assert "isn't allowed" in error(403)
     assert "try again in 7 seconds" in error(429, Retry_After="7")
     assert error(503, ["unexpected"]) == "Jira returned an error (503)"
@@ -219,7 +219,7 @@ def test_redirects_are_not_followed(jira, call):
 )
 def test_unsafe_urls_are_rejected(call, monkeypatch, url):
     monkeypatch.setattr(requests, "request", lambda *a, **k: pytest.fail("Sent"))
-    with pytest.raises(IntegrationError, match="JIRA_BASE_URL"):
+    with pytest.raises(IntegrationError, match="site URL"):
         call("search_issues", base_url=url, jql="a")
 
 
