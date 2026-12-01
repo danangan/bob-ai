@@ -68,20 +68,21 @@ def run_worker(
 ):
     """The agent only replies to chats. execute_run waits for a run to end."""
     with worker_lock(lock_path):
-        # Not retried, since a task may already have pushed a branch or opened a PR
-        run_ids = run_store.end_interrupted_runs(
-            "The worker stopped before this run finished"
-        )
-        chat_ids = chat_store.fail_running_replies(
-            "The worker stopped before this reply finished"
-        )
-        for id in [*run_ids, *chat_ids]:
+        # Their sandboxes are deleted before they're marked as ended. Otherwise, if this
+        # worker stops in between, the next one wouldn't know about them.
+        for id in [
+            *run_store.list_unfinished_runs(),
+            *chat_store.list_chats_with_running_reply(),
+        ]:
             logger.warning("Run or reply in chat %s was interrupted", id)
             # Its VM may still be running, and would break the chat's next sandbox
             try:
                 discard_sandbox(id)
             except Exception:
                 logger.exception("Failed to delete the sandbox of %s", id)
+        # Not retried, since a task may already have pushed a branch or opened a PR
+        run_store.end_interrupted_runs("The worker stopped before this run finished")
+        chat_store.fail_running_replies("The worker stopped before this reply finished")
 
         stopping = False
 

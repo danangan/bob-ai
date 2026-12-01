@@ -120,9 +120,17 @@ class RunStore(TaskDatabase):
             self._add_log(conn, run_id, log)
         self._set_next_run(conn, run["task_id"])
 
-    def end_interrupted_runs(self, reason: str) -> list[str]:
-        """Marks running runs as failed and cancelling ones as cancelled. Returns
-        their IDs. Only for the worker, which does one run at a time."""
+    def list_unfinished_runs(self) -> list[str]:
+        """Returns their IDs."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT id FROM runs WHERE status IN (?, ?) ORDER BY rowid", UNFINISHED
+            ).fetchall()
+        return [row["id"] for row in rows]
+
+    def end_interrupted_runs(self, reason: str):
+        """Marks running runs as failed and cancelling ones as cancelled. Only for the
+        worker, which does one run at a time. Delete their sandboxes first."""
         with self._transaction() as conn:
             runs = conn.execute(
                 "SELECT id, status FROM runs WHERE status IN (?, ?)", UNFINISHED
@@ -132,7 +140,6 @@ class RunStore(TaskDatabase):
                     self._end(conn, run["id"], RunStatus.CANCELLED, None)
                 else:
                     self._end(conn, run["id"], RunStatus.FAILED, reason)
-        return [run["id"] for run in runs]
 
     def is_cancelling(self, run_id: str) -> bool:
         with self._connect() as conn:

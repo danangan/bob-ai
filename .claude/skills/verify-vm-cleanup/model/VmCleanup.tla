@@ -5,7 +5,6 @@ EXTENDS FiniteSets
 
 CONSTANTS
     Runs, Replies, Workers,
-    StopDuringCleanup, \* A worker can stop after marking interrupted work, before its VMs are deleted
     LateRunProcess,    \* A run's process can outlive its worker until after the next one takes the lock
     LateCommand,       \* `limactl clone` can outlive the process that started it
     Variant            \* "code", or a change to it (see check.py)
@@ -19,14 +18,14 @@ VARIABLES
     clone,  \* Jobs: whether `limactl clone` is running
     vm,     \* Jobs: whether the VM exists, even partly
     pc,     \* Workers: the main thread's next step
-    todo,   \* Workers: run_ids and chat_ids in run_worker that still need discard_sandbox
+    todo,   \* Workers: the runs and replies in run_worker's loop that still need discard_sandbox
     current \* Workers: the run in execute_run
 
 vars == <<status, agent, clone, vm, pc, todo, current>>
 
 Unfinished == {"running", "cancelling"} \* store/run.py UNFINISHED
 Alive == {"working", "creating", "using", "stopped", "saved"}
-Startup == {"end_runs", "fail_replies", "discard"}
+Startup == {"list_runs", "list_replies", "discard", "end_runs", "fail_replies"}
 Loop == {"idle", "spawn", "watch", "kill", "exited", "end_run"}
 
 TypeOK ==
@@ -76,19 +75,45 @@ TakeLock(w) ==
     \* Unless LateRunProcess, the processes of stopped workers have stopped too
     /\ LateRunProcess \/ \A r \in Runs :
          agent[r] \in Alive => \E other \in Workers : current[other] = r
-    /\ IF Variant = "discard_first"
-         THEN /\ todo' = [todo EXCEPT ![w] = UnfinishedIn(Jobs)]
-              /\ pc' = [pc EXCEPT ![w] = "discard"]
-         ELSE /\ pc' = [pc EXCEPT ![w] = "end_runs"]
-              /\ UNCHANGED todo
+    /\ pc' = [pc EXCEPT ![w] = IF Variant = "end_before_startup_discard"
+                                 THEN "end_runs" ELSE "list_runs"]
+    /\ UNCHANGED <<status, agent, clone, vm, todo, current>>
+
+\* RunStore.list_unfinished_runs
+ListUnfinishedRuns(w) ==
+    /\ pc[w] = "list_runs"
+    /\ todo' = [todo EXCEPT ![w] = UnfinishedIn(Runs)]
+    /\ pc' = [pc EXCEPT ![w] = "list_replies"]
     /\ UNCHANGED <<status, agent, clone, vm, current>>
+
+\* ChatStore.list_chats_with_running_reply
+ListRunningReplies(w) ==
+    /\ pc[w] = "list_replies"
+    /\ todo' = [todo EXCEPT ![w] = @ \cup UnfinishedIn(Replies)]
+    /\ pc' = [pc EXCEPT ![w] = "discard"]
+    /\ UNCHANGED <<status, agent, clone, vm, current>>
+
+\* discard_sandbox -> LimaSandboxProvider.discard -> `limactl delete --force`
+DiscardInterrupted(w, j) ==
+    /\ pc[w] = "discard"
+    /\ j \in todo[w]
+    /\ vm' = IF Variant = "no_startup_discard" THEN vm ELSE [vm EXCEPT ![j] = FALSE]
+    /\ todo' = [todo EXCEPT ![w] = @ \ {j}]
+    /\ UNCHANGED <<status, agent, clone, pc, current>>
+
+FinishDiscarding(w) ==
+    /\ pc[w] = "discard"
+    /\ todo[w] = {}
+    /\ pc' = [pc EXCEPT ![w] = IF Variant = "end_before_startup_discard"
+                                 THEN "idle" ELSE "end_runs"]
+    /\ UNCHANGED <<status, agent, clone, vm, todo, current>>
 
 \* RunStore.end_interrupted_runs
 EndInterruptedRuns(w) ==
     /\ pc[w] = "end_runs"
     /\ status' = End(UnfinishedIn(Runs))
-    /\ todo' = [todo EXCEPT ![w] = IF Variant \in {"discard_first", "no_startup_discard"}
-                                     THEN {} ELSE UnfinishedIn(Runs)]
+    /\ todo' = IF Variant = "end_before_startup_discard"
+                 THEN [todo EXCEPT ![w] = UnfinishedIn(Runs)] ELSE todo
     /\ pc' = [pc EXCEPT ![w] = "fail_replies"]
     /\ UNCHANGED <<agent, clone, vm, current>>
 
@@ -96,24 +121,11 @@ EndInterruptedRuns(w) ==
 FailRunningReplies(w) ==
     /\ pc[w] = "fail_replies"
     /\ status' = End(UnfinishedIn(Replies))
-    /\ todo' = [todo EXCEPT ![w] = IF Variant \in {"discard_first", "no_startup_discard"}
-                                     THEN {} ELSE @ \cup UnfinishedIn(Replies)]
-    /\ pc' = [pc EXCEPT ![w] = IF Variant = "discard_first" THEN "idle" ELSE "discard"]
+    /\ todo' = IF Variant = "end_before_startup_discard"
+                 THEN [todo EXCEPT ![w] = @ \cup UnfinishedIn(Replies)] ELSE todo
+    /\ pc' = [pc EXCEPT ![w] = IF Variant = "end_before_startup_discard"
+                                 THEN "discard" ELSE "idle"]
     /\ UNCHANGED <<agent, clone, vm, current>>
-
-\* discard_sandbox -> LimaSandboxProvider.discard -> `limactl delete --force`
-DiscardInterrupted(w, j) ==
-    /\ pc[w] = "discard"
-    /\ j \in todo[w]
-    /\ vm' = [vm EXCEPT ![j] = FALSE]
-    /\ todo' = [todo EXCEPT ![w] = @ \ {j}]
-    /\ UNCHANGED <<status, agent, clone, pc, current>>
-
-WorkerReady(w) ==
-    /\ pc[w] = "discard"
-    /\ todo[w] = {}
-    /\ pc' = [pc EXCEPT ![w] = IF Variant = "discard_first" THEN "end_runs" ELSE "idle"]
-    /\ UNCHANGED <<status, agent, clone, vm, todo, current>>
 
 ------------------------------------------------------------------------------
 \* The loop in run_worker, and core/run_process.py: execute_run
@@ -170,7 +182,7 @@ DiscardAfterExit(w) ==
     /\ pc' = [pc EXCEPT ![w] = "end_run"]
     /\ UNCHANGED <<agent, clone, todo, current>>
 
-\* RunStore.end_interrupted_runs. Its result isn't used here.
+\* RunStore.end_interrupted_runs
 EndRun(w) ==
     /\ pc[w] = "end_run"
     /\ IF Variant = "end_before_discard"
@@ -241,7 +253,6 @@ ExitRun(r) ==
 
 StopWorker(w) ==
     /\ pc[w] # "off"
-    /\ StopDuringCleanup \/ todo[w] = {}
     /\ pc' = [pc EXCEPT ![w] = "off"]
     /\ todo' = [todo EXCEPT ![w] = {}]
     /\ current' = [current EXCEPT ![w] = None]
@@ -284,10 +295,12 @@ Delete(j) ==
 Next ==
     \/ \E w \in Workers : StartWorker(w)
     \/ \E w \in Workers : TakeLock(w)
+    \/ \E w \in Workers : ListUnfinishedRuns(w)
+    \/ \E w \in Workers : ListRunningReplies(w)
     \/ \E w \in Workers : EndInterruptedRuns(w)
     \/ \E w \in Workers : FailRunningReplies(w)
     \/ \E w \in Workers, j \in Jobs : DiscardInterrupted(w, j)
-    \/ \E w \in Workers : WorkerReady(w)
+    \/ \E w \in Workers : FinishDiscarding(w)
     \/ \E w \in Workers, r \in Runs : StartNextRun(w, r)
     \/ \E w \in Workers : StartProcess(w)
     \/ \E w \in Workers : SeeCancel(w)

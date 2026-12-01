@@ -207,12 +207,19 @@ class ChatStore(SQLiteStore):
                 (ReplyStatus.FAILED, error, reply_id),
             )
 
-    def fail_running_replies(self, reason: str) -> list[str]:
-        """Returns the IDs of the chats whose reply was marked as failed."""
+    def list_chats_with_running_reply(self) -> list[str]:
+        """Returns their IDs."""
         with self._connect() as conn:
             rows = conn.execute(
-                "UPDATE chat_messages SET status = ?, content = ? WHERE status = ?"
-                " RETURNING chat_id",
-                (ReplyStatus.FAILED, reason, ReplyStatus.RUNNING),
+                "SELECT chat_id FROM chat_messages WHERE status = ? ORDER BY id",
+                (ReplyStatus.RUNNING,),
             ).fetchall()
         return [row["chat_id"] for row in rows]
+
+    def fail_running_replies(self, reason: str):
+        """Delete their chats' sandboxes first."""
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE chat_messages SET status = ?, content = ? WHERE status = ?",
+                (ReplyStatus.FAILED, reason, ReplyStatus.RUNNING),
+            )

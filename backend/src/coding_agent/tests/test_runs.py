@@ -105,7 +105,7 @@ def test_a_finished_run_cannot_change(tasks, runs):
     run = runs.start_next_run()
     runs.finish_run(run.id, RunStatus.SUCCESS, "done")
     runs.finish_run(run.id, RunStatus.FAILED, "late")
-    assert len(runs.end_interrupted_runs("late")) == 0
+    runs.end_interrupted_runs("late")
     assert runs.list_runs(task_id, 1)["items"][0]["result"] == "done"
     assert tasks.get_task(task_id)["status"] == TaskStatus.SUCCESS
 

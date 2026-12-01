@@ -17,6 +17,7 @@
       "RunStore.start_next_run",
       "RunStore.finish_run",
       "RunStore._end",
+      "RunStore.list_unfinished_runs",
       "RunStore.end_interrupted_runs",
       "RunStore.is_cancelling"
     ],
@@ -28,6 +29,7 @@
       "ChatStore.claim_reply",
       "ChatStore.finish_reply",
       "ChatStore.fail_reply",
+      "ChatStore.list_chats_with_running_reply",
       "ChatStore.fail_running_replies"
     ]
   }

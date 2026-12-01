@@ -78,7 +78,7 @@ done
 
 In development, quitting the app stops the API. The worker finishes its current run and chat reply first, so it can keep running in the background. If you reopen the app before then, new runs wait for it.
 
-A run or reply that's interrupted, such as by a crash, is marked as failed when the worker starts again, and its VM is deleted. It isn't retried, since it may already have opened a pull request.
+If a run or reply is interrupted, such as by a crash, the worker deletes its VM when it starts again, then marks it as failed, or as cancelled if it was being cancelled. It isn't retried, since it may already have opened a pull request.
 
 Runs can be cancelled. Each is in its own process, which is killed along with the commands it's running, and its VM is deleted. With the sandbox off, a command that starts its own session (e.g. with `setsid`) keeps running. Branches and pull requests stay on GitHub, and the run's files are kept.
 

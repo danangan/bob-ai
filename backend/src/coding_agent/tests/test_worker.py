@@ -8,7 +8,12 @@ import time
 import pytest
 
 from coding_agent.core import worker
-from coding_agent.core.models import TaskRequest, TaskStatus
+from coding_agent.core.models import (
+    ChatRequest,
+    ReplyStatus,
+    TaskRequest,
+    TaskStatus,
+)
 from coding_agent.core.store.run import RunStore
 from coding_agent.core.store.task import TaskStore
 from coding_agent.core.worker import do_run, run_worker, worker_lock
@@ -112,6 +117,47 @@ def test_worker_fails_interrupted_runs_and_finishes_its_run_before_stopping(
     assert discarded == [interrupted_run.id]
     statuses = [tasks.get_task(i)["status"] for i in (interrupted, current, queued)]
     assert statuses == [TaskStatus.FAILED, TaskStatus.SUCCESS, TaskStatus.PENDING]
+
+
+def test_next_worker_deletes_sandboxes_if_one_stops_during_cleanup(
+    tasks, runs, chat_store, tmp_path, restore_signals
+):
+    class Stopped(BaseException):
+        pass
+
+    def stop_during_cleanup(id):
+        raise Stopped
+
+    def start_worker(discard):
+        run_worker(
+            tmp_path / "worker.lock",
+            FakeAgent(),
+            runs,
+            chat_store,
+            lambda run: os.kill(os.getpid(), signal.SIGTERM),
+            discard,
+        )
+
+    def statuses():
+        reply = chat_store.get_chat(chat_id)["messages"][-1]
+        return tasks.get_task(task_id)["status"], reply["status"]
+
+    task_id = tasks.create_task(REQUEST)
+    run = runs.start_next_run()
+    chat_id = chat_store.create_chat(ChatRequest(message="Hi"), "model-a")
+    chat_store.claim_reply()
+    tasks.create_task(REQUEST)  # Stops the second worker
+
+    with pytest.raises(Stopped):
+        start_worker(stop_during_cleanup)
+    assert statuses() == (TaskStatus.RUNNING, ReplyStatus.RUNNING)
+
+    discarded = []
+    start_worker(lambda id: discarded.append((id, statuses())))
+    # They're only shown as failed once their sandboxes are deleted
+    running = (TaskStatus.RUNNING, ReplyStatus.RUNNING)
+    assert discarded == [(run.id, running), (chat_id, running)]
+    assert statuses() == (TaskStatus.FAILED, ReplyStatus.FAILED)
 
 
 def test_worker_scans_again_after_the_interval(

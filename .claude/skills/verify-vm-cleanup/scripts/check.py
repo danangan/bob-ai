@@ -35,7 +35,6 @@ VIOLATION_EXIT_CODE = 12
 # Changes to baseline.cfg, and whether the property should hold
 CODE = {"baseline": ({}, True)}
 FINDINGS = {
-    "stop-during-cleanup": ({"StopDuringCleanup": "TRUE"}, False),
     "late-run-process": ({"LateRunProcess": "TRUE"}, False),
     "late-command": ({"LateCommand": "TRUE"}, False),
 }
@@ -44,26 +43,16 @@ BROKEN = {
     for name in (
         "no_lock",
         "no_startup_discard",
+        "end_before_startup_discard",
         "end_before_discard",
         "no_discard_after_exit",
         "save_before_stop",
         "delete_running",
     )
 }
-FIXES = {
-    "discard-first": (
-        {"Variant": '"discard_first"', "StopDuringCleanup": "TRUE"},
-        True,
-    ),
-}
 
 # Where the real code leaves a VM
 KNOWN_CRASHES = {
-    "startup: worker after end_interrupted_runs #1": "stop-during-cleanup",
-    "startup: worker after fail_running_replies #1": "stop-during-cleanup",
-    "startup: worker before limactl delete #1": "stop-during-cleanup",
-    "startup: worker after limactl delete #1": "stop-during-cleanup",
-    "startup: worker before limactl delete #2": "stop-during-cleanup",
     "late run process": "late-run-process",
     "late command: run": "late-command",
     "late command: reply": "late-command",
@@ -169,7 +158,6 @@ def check_model() -> bool:
         ("Current code, without the known findings", CODE),
         ("Known findings (should fail)", FINDINGS),
         ("Broken versions (should fail)", BROKEN),
-        ("Possible fix for stop-during-cleanup (should pass)", FIXES),
     ):
         print(f"\n{title}")
         for name, (changes, expected) in checks.items():

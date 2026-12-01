@@ -87,7 +87,9 @@ def test_running_task_stays_locked_until_it_has_stopped(tasks, runs, run):
     assert not tasks.delete_task(run.task_id)
     assert not tasks.retry_task(run.task_id)
 
-    assert len(runs.end_interrupted_runs("interrupted")) == 1
+    assert runs.list_unfinished_runs() == [run.id]
+    runs.end_interrupted_runs("interrupted")
+    assert runs.list_unfinished_runs() == []
     cancelled = (TaskStatus.CANCELLED, TaskStatus.CANCELLED)
     assert statuses(tasks, runs, run) == cancelled
     assert [log["type"] for log in runs.get_logs(run.id)] == ["cancelled"]
