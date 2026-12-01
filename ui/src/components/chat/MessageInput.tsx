@@ -42,7 +42,7 @@ export function MessageInput({ onSend, disabled = false }: Props) {
       {error && (
         <ErrorAlert>{error}</ErrorAlert>
       )}
-      <div className="bg-card focus-within:border-ring flex items-end gap-2 rounded-2xl border p-2 transition-colors">
+      <div className="bg-card border-control focus-within:border-ring flex items-end gap-2 rounded-2xl border p-2 transition-colors">
         <Textarea
           aria-label="Message"
           value={message}

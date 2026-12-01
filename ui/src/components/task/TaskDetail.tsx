@@ -1,4 +1,4 @@
-import { useCallback, type ReactNode } from 'react'
+import { useCallback, useEffect, type ReactNode } from 'react'
 import { deleteTask, getTask, isActive } from '@/api'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { PageLayout } from '@/components/page/PageLayout'
@@ -33,6 +33,12 @@ export function TaskDetail({ id, onChanged, onDeleted }: Props) {
   const fetcher = useCallback(() => getTask(id), [id])
   const { data, error, refresh } = usePolling(fetcher, POLL_MS)
   const task = data?.id === id ? data : null
+  const status = task?.status
+
+  // Otherwise, the sidebar shows the old one until its next refresh
+  useEffect(() => {
+    if (status) onChanged()
+  }, [status, onChanged])
 
   if (!task) {
     return (

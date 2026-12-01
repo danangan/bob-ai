@@ -8,7 +8,7 @@ A user can start a chat or task, and open the history, skills and settings.
 - `menu-history` opens and closes the `History` submenu.
 - `menu-settings` opens each settings page from the `Settings` submenu, without tabs.
 - `menu-recent` shows the 5 latest chats and tasks, highlights the open one, and opens and closes each list.
-- `menu-small` keeps the menu usable in a small window.
+- `menu-small` puts the menu in a drawer in a small window.
 
 ## How to get to it (user POV)
 
@@ -23,7 +23,7 @@ Preconditions:
 Steps:
 
 - **Check the order.** Run `v snapshot` and `v capture menu/start`. The menu is in the order above, and both submenus are open.
-- **Open the chat history.** Choose `Chat`. Run `v click link "Chat"`, `v wait "No chats yet."` and `v capture menu/chat`. `Chat` is highlighted.
+- **Open the chat history.** Choose `Chat`. Run `v click link "Chat"`, `v wait "No chats yet."` and `v capture menu/chat`. `Chat` is highlighted, with a blue bar.
 - **Open the task history.** Choose `Task`. Run `v click link "Task"`, `v wait "No tasks yet."` and `v capture menu/task`. Only `Task` is highlighted.
 - **Close the submenu.** Choose `History`. Run `v click button "History"`, `v snapshot` and `v capture menu/closed`. `Chat` and `Task` are hidden, the page doesn't change, and `History` is highlighted.
 - **Open it from the keyboard.** `History` still has the focus, so press Enter. Run `v press Enter`, `v click link "Chat"` and `v wait "No chats yet."`. The submenu opens, and its links work.
@@ -32,7 +32,8 @@ Steps:
 - **Open an integration.** Run `v click link "Integrations"`, `v open "Search, read, create and comment on Jira"`, `v wait "All integrations"` and `v capture menu/integration`. Its details open, and `Integrations` is highlighted.
 - **Close the settings submenu.** Run `v click button "Settings"`, `v snapshot`, `v capture menu/settings-closed`, `v click button "Settings"`, `v click link "General"` and `v wait "LLM server"`. When it's closed, its links are hidden, the page doesn't change, and `Settings` is highlighted. `History` stays open. It can be opened again.
 - **Use the recent lists.** Run `v api POST /chats '{"message":"Talk about menus"}'`, `for i in 1 2 3 4 5 6; do v api POST /tasks "{\"instruction\":\"Recent job $i\",\"repo\":\"verify/example\",\"schedule\":\"0 9 15 * *\"}"; done`, `v click link "New task"`, `v wait "Recent job 6" 15`, `v wait "Recent job 2"`, `v gone "Recent job 1"`, `v click link "Talk about menus"`, `v wait "Stub reply: ok" 30`, `v click-text "Stub reply: ok"`, `v capture menu/recent`, `v click link "New task"`, `v click button "Recent chats"`, `v gone "Talk about menus"`, `v wait "Recent job 6"`, `v click button "Recent tasks"`, `v gone "Recent job 6"`, `v snapshot`, `v capture menu/recent-closed`, `v click button "Recent chats"`, `v wait "Talk about menus"`, `v click button "Recent tasks"`, `v wait "Recent job 6"`, `v click button "Recent chats"`, `v click button "Recent tasks"`, `v gone "Recent job 6"`, `v reload`, `v wait "Talk about menus"` and `v wait "Recent job 6"`. Only the latest 5 tasks are listed, and the open chat is highlighted. Each list closes and opens separately, and a reload opens both.
-- **Use a small window.** Make the window as small as the app allows. Run `v resize 480 600`, `v capture menu/small`, `v click link "Task"` and `v wait "verify/example"`. `Chat` and `Task` are next to each other, and nothing is wider than the window. `Settings` is visible without scrolling, and the menu scrolls to show its links. **Check that in the screenshot**, since the commands scroll by themselves.
+- **Use a small window.** Make the window as small as the app allows. Run `v resize 480 600`, `v gone "New chat"`, `v capture menu/small`, `v click button "Menu"`, `v wait "Secrets and variables"`, `v snapshot`, `v capture menu/drawer`, `v click link "Task"`, `v gone "New chat"`, `v wait "verify/example"` and `v capture menu/drawer-closed`. The page uses most of the window. The menu is a drawer with every link, and nothing is wider than the window. Choosing a page closes it.
+- **Close the drawer in other ways.** Run `v click button "Menu"`, `v wait "New chat"`, `v press Escape`, `v gone "New chat"`, `v capture menu/drawer-focus`, `v press Enter`, `v wait "New chat"`, `v click link "Task"`, `v gone "New chat"`, `v click button "Menu"`, `v wait "New chat"`, `v resize 1200 800`, `v click link "New chat"`, `v wait "What can I help with?"` and `v capture menu/wide`. Escape closes it and focuses the menu button, so Enter opens it again. Choosing the page that's already open also closes it. In a wide window, it's closed and the normal menu works.
 
 ## Gotchas
 

@@ -14,13 +14,13 @@ export function ThemeSwitcher() {
 
   return (
     <div role="group" aria-label="Theme" className="flex items-center gap-1">
-      <span className="mr-auto hidden text-sm md:block">Theme</span>
+      <span className="mr-auto text-sm">Theme</span>
       {THEMES.map(({ value, label, Icon }) => (
         <Button
           key={value}
           size="icon-sm"
           variant="ghost"
-          className="text-muted-foreground hover:bg-sidebar-accent dark:hover:bg-sidebar-accent aria-pressed:bg-sidebar-accent aria-pressed:text-sidebar-accent-foreground"
+          className="text-muted-foreground hover:bg-sidebar-accent dark:hover:bg-sidebar-accent aria-pressed:border-brand aria-pressed:bg-sidebar-accent aria-pressed:text-sidebar-accent-foreground"
           aria-label={label}
           title={label}
           aria-pressed={value === theme}

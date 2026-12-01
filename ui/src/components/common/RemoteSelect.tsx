@@ -56,7 +56,7 @@ export function RemoteSelect({
             aria-expanded={open}
             disabled={options.length === 0}
             className={cn(
-              'w-full min-w-0 justify-between font-normal',
+              'border-control w-full min-w-0 justify-between font-normal',
               !selected && 'text-muted-foreground',
             )}
           >

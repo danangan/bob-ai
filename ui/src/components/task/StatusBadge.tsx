@@ -3,12 +3,12 @@ import { Badge } from '@/components/ui/badge'
 import { STATUS_LABELS } from '@/lib/status'
 
 const STYLES: Record<TaskStatus, string> = {
-  scheduled: 'bg-sky-500/15 text-sky-700 dark:text-sky-400',
+  scheduled: 'bg-info/15 text-info',
   pending: 'bg-muted text-muted-foreground',
-  running: 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
-  success: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
+  running: 'bg-warning/15 text-warning',
+  success: 'bg-success/15 text-success',
   failed: 'bg-destructive/10 text-destructive',
-  cancelling: 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
+  cancelling: 'bg-warning/15 text-warning',
   cancelled: 'bg-muted text-muted-foreground',
 }
 

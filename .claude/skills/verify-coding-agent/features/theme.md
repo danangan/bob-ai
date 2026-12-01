@@ -12,7 +12,7 @@ A user can use the light or dark theme, or follow the system's theme. The choice
 
 ## How to get to it (user POV)
 
-- Choose `System theme`, `Light theme` or `Dark theme` at the bottom of the sidebar. In a small window, they're at the top.
+- Choose `System theme`, `Light theme` or `Dark theme` at the bottom of the sidebar. In a small window, choose `Menu` first.
 
 ## Driving it with verify.mjs
 
@@ -29,7 +29,7 @@ Steps:
 - **Choose light.** Choose `Light theme` while the system's theme is dark. Run `v system-theme dark`, `v click button "Light theme"` and `v capture theme/code-light`. The page is light, with a light code block. Nothing still has dark colors.
 - **Follow the system again.** Choose `System theme`. Run `v click button "System theme"` and `v capture theme/system-again`. The page is dark.
 - **Check the title bar's theme.** Run `v logs browser`. The `windowTheme` values are `null`, `dark`, `dark`, `light` and `null`, where `null` means the system's theme.
-- **Use a small window.** Make the window narrower, then as small as the app allows. Run `v resize 900 700`, `v click link "New chat"`, `v wait "Chat options"`, `v capture theme/medium`, `v resize 480 600`, `v capture theme/small-new-chat`, `v click link "Show a function [code]"`, `v wait "Stub reply: code"`, `v capture theme/small-chat`, `v click link "New task"`, `v wait "Task options"` and `v capture theme/small-task`. At 900 px, the options start below the message box without scrolling. Nothing is wider than the window, only the code scrolls sideways, and the chat's message box is visible. The rest can be reached by scrolling.
+- **Use a small window.** Make the window narrower, then as small as the app allows. Run `v resize 900 700`, `v click link "New chat"`, `v wait "Chat options"`, `v capture theme/medium`, `v resize 480 600`, `v capture theme/small-new-chat`, `v click button "Menu"`, `v click link "Show a function [code]"`, `v wait "Stub reply: code"`, `v capture theme/small-chat`, `v click button "Menu"`, `v click button "Light theme"`, `v capture theme/small-menu`, `v click link "New task"`, `v wait "Task options"` and `v capture theme/small-task`. At 900 px, the options start below the message box without scrolling. Nothing is wider than the window, only the code scrolls sideways, and the chat's message box is visible. The rest can be reached by scrolling.
 
 ## Gotchas
 

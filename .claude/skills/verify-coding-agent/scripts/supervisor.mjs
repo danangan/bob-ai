@@ -247,7 +247,8 @@ function createCommands(page, apiUrl, state) {
     },
     reload: async () => {
       await page.reload()
-      await page.getByRole('navigation', { name: 'Main' }).waitFor()
+      // In a small window, the navigation is in a drawer
+      await page.getByRole('main').waitFor()
       return page.url()
     },
     click: async (role, name) => {
