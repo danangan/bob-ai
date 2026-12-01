@@ -13,7 +13,7 @@ export function IntegrationSettings() {
         Integrations give the agent more tools. Changes apply from the next task or chat reply.
       </p>
       {error && <ErrorAlert>{error}</ErrorAlert>}
-      {!integrations && !error && <Skeleton className="h-96" />}
+      {!integrations && !error && <Skeleton className="h-40" />}
       {integrations?.map((integration) => (
         <IntegrationCard key={integration.id} integration={integration} onChanged={refresh} />
       ))}

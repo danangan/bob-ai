@@ -32,7 +32,7 @@ Steps:
 - **See interrupted work.** Open the task that was running. Run `v click link "Task"`, `v open "Old interrupted job"`, `v wait "The worker stopped before this run finished"` and `v capture upgrade/interrupted`. Its run has failed, and it can be retried.
 - **See queued work.** Open the task that was in the queue. Run `v click link "Task"`, `v open "Old queued job"`, `v wait "Stub reply: calculator returned 42" 90` and `v capture upgrade/queued`. It ran successfully.
 - **See an old chat.** Open the chat from the history. Run `v click link "Chat"`, `v open "Old chat"`, `v wait "Old answer"` and `v capture upgrade/chat`. Both messages are shown.
-- **See the integration.** Run `v click link "General"`, `v click link "Integrations"`, `v wait "Required secrets and variables"`, `v capture upgrade/integration` and `v db "SELECT integration_id, status FROM integrations"`. From `v2`, Jira is still enabled in the database, and the page says it isn't set up. From `v0` and `v1`, it's disabled, with nothing in the database.
+- **See the integration.** Run `v click link "General"`, `v click link "Integrations"`, `v wait "Setup instructions"`, `v capture upgrade/integration` and `v db "SELECT integration_id, status FROM integrations"`. From `v2`, Jira is still enabled, and the card says it isn't set up. From `v0` and `v1`, it's disabled, with nothing in the database.
 
 ## Gotchas
 
