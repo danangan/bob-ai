@@ -40,10 +40,10 @@ export function TaskHistory({ onDeleted }: { onDeleted: () => void }) {
       renderItem={(task) => (
         <>
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-sm font-medium">{task.title ?? task.repo}</span>
+            <span className="truncate text-sm font-medium">{task.title ?? task.repo ?? 'Task'}</span>
             <StatusBadge status={task.status} />
           </div>
-          {task.title && (
+          {task.title && task.repo && (
             <span className="text-muted-foreground truncate text-xs">{task.repo}</span>
           )}
           <p className="text-muted-foreground line-clamp-2 text-sm">{task.instruction}</p>

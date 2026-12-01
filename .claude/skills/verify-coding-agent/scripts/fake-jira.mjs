@@ -1,4 +1,4 @@
-// Stub of the parts of Jira Cloud's REST API that the plugin uses. It has one issue,
+// Stub of the parts of Jira Cloud's REST API that the integration uses. It has one issue,
 // WEB-1, and only accepts the credentials below.
 import http from 'node:http'
 

@@ -72,5 +72,5 @@ def test_empty_values_are_rejected(client):
 
 def test_api_needs_the_token(client):
     headers = {"Authorization": "Bearer wrong"}
-    for path in ("/variables", "/plugins"):
+    for path in ("/variables", "/integrations"):
         assert client.get(path, headers=headers).status_code == 401

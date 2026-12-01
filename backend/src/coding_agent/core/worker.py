@@ -49,6 +49,7 @@ def do_run(run: RunInput, agent: Agent, run_store: RunStore):
             run.repo,
             run.base_branch,
             run.model,
+            system_prompt=run.system_prompt,
             on_log=on_log,
         )
     except Exception as e:

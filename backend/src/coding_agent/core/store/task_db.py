@@ -2,7 +2,7 @@ from ..models import TaskStatus
 from .sqlite import SQLiteStore
 
 # Increase it when the tables change, and add the change to upgrade.py
-VERSION = 2
+VERSION = 3
 
 # A task's status isn't stored, so it can't differ from its latest run's
 STATUS = f"""CASE
@@ -32,8 +32,9 @@ class TaskDatabase(SQLiteStore):
         id TEXT PRIMARY KEY,
         title TEXT,
         instruction TEXT NOT NULL,
-        repo TEXT NOT NULL,
-        base_branch TEXT NOT NULL,
+        system_prompt TEXT, -- NULL for the default
+        repo TEXT,
+        base_branch TEXT, -- NULL without a repo
         model TEXT,
         queued INTEGER NOT NULL CHECK (queued IN (0, 1)),
         schedule TEXT, -- Cron, or NULL for a one-time task

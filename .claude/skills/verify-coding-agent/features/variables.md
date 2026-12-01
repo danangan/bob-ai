@@ -1,6 +1,6 @@
 # Secrets and variables
 
-A user can save values for other features, such as plugins, to use. Secrets are never shown again.
+A user can save values for other features, such as integrations, to use. Secrets are never shown again.
 
 ## Sub-features
 
@@ -12,7 +12,7 @@ A user can save values for other features, such as plugins, to use. Secrets are 
 ## How to get to it (user POV)
 
 - Choose `Settings`, then `Secrets and variables`.
-- Choose `Set up` or `Change` next to a plugin's variable (see [Plugins](./plugins.md)).
+- Choose `Set up` or `Change` next to an integration's variable (see [Integrations](./integrations.md)).
 
 ## Driving it with verify.mjs
 

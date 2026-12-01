@@ -228,6 +228,11 @@ function createCommands(page, apiUrl, state) {
       await page.getByRole(role, { name, exact: true }).click()
       return page.url()
     },
+    // Summaries don't have a role that can be used to find them
+    'click-text': async (text) => {
+      await page.getByText(text, { exact: true }).filter({ visible: true }).click()
+      return page.url()
+    },
     open: async (text) => {
       await page.getByRole('main').getByRole('link').filter({ hasText: text }).click()
       return page.url()

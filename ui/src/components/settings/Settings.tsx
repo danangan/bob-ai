@@ -2,13 +2,13 @@ import { PageLayout } from '@/components/page/PageLayout'
 import { Button } from '@/components/ui/button'
 import { settingsPageHref, type SettingsPage, type VariableTarget } from '@/hooks/useHashRoute'
 import { GeneralSettings } from './GeneralSettings'
-import { PluginSettings } from './plugins/PluginSettings'
+import { IntegrationSettings } from './integrations/IntegrationSettings'
 import { VariableSettings } from './variables/VariableSettings'
 
 const PAGES: { page: SettingsPage; label: string }[] = [
   { page: 'general', label: 'General' },
   { page: 'variables', label: 'Secrets and variables' },
-  { page: 'plugins', label: 'Plugins' },
+  { page: 'integrations', label: 'Integrations' },
 ]
 
 interface Props {
@@ -36,7 +36,7 @@ export function Settings({ page: current, target }: Props) {
       </nav>
       {current === 'general' && <GeneralSettings />}
       {current === 'variables' && <VariableSettings target={target} />}
-      {current === 'plugins' && <PluginSettings />}
+      {current === 'integrations' && <IntegrationSettings />}
     </PageLayout>
   )
 }

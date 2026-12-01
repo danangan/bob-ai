@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 export type Section = 'chat' | 'task'
 
-export type SettingsPage = 'general' | 'variables' | 'plugins'
+export type SettingsPage = 'general' | 'variables' | 'integrations'
 
 /** A variable or secret to add or replace. */
 export interface VariableTarget {
@@ -29,7 +29,7 @@ export const detailHref = (section: Section, id: string) =>
   `${PATHS[section]}/${encodeURIComponent(id)}`
 
 function parse(hash: string): Route {
-  const settings = hash.match(/^#\/settings(?:\/(variables|plugins))?(?:\?(.*))?$/)
+  const settings = hash.match(/^#\/settings(?:\/(variables|integrations))?(?:\?(.*))?$/)
   if (settings) {
     const page = (settings[1] ?? 'general') as SettingsPage
     const query = new URLSearchParams(settings[2])

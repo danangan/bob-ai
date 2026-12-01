@@ -5,7 +5,7 @@ from typing import Annotated, Any
 from langchain.tools import BaseTool, tool
 from pydantic import Field
 
-from ..base import GetVariable, PluginError, PluginVariable
+from ..base import GetVariable, IntegrationError, IntegrationVariable
 from .adf import from_adf, to_adf
 from .client import JiraClient
 
@@ -23,7 +23,7 @@ account or token that can only do what the agent needs**.
 
 1. [Create an API token](https://id.atlassian.com/manage-profile/security/api-tokens).
 2. In **Secrets and variables**, add the ones listed below. `JIRA_API_TOKEN` has to be a secret.
-3. Enable the plugin. It's used from the next task or chat reply.
+3. Enable the integration. It's used from the next task or chat reply.
 
 **Tokens with scopes** need `read:jira-work`, and `write:jira-work` to make changes. Their \
 `JIRA_BASE_URL` is `https://api.atlassian.com/ex/jira/<cloud ID>`. Your cloud ID is at \
@@ -39,7 +39,7 @@ Jira Data Center isn't supported."""
 def _issue_path(key: str) -> str:
     # It's part of the URL
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*-[0-9]+", key.strip(), re.ASCII):
-        raise PluginError(f"{key!r} isn't an issue key, such as PROJ-123")
+        raise IntegrationError(f"{key!r} isn't an issue key, such as PROJ-123")
     return f"/issue/{key.strip().upper()}"
 
 
@@ -71,16 +71,16 @@ def _format_comment(comment: dict) -> dict:
     }
 
 
-class JiraPlugin:
+class JiraIntegration:
     id: str = "jira"
     name: str = "Jira"
     description: str = DESCRIPTION
-    variables: Sequence[PluginVariable] = (
-        PluginVariable(
+    variables: Sequence[IntegrationVariable] = (
+        IntegrationVariable(
             "JIRA_BASE_URL", "Your site, such as https://example.atlassian.net"
         ),
-        PluginVariable("JIRA_EMAIL", "The Atlassian account's email address"),
-        PluginVariable("JIRA_API_TOKEN", "The account's API token", secret=True),
+        IntegrationVariable("JIRA_EMAIL", "The Atlassian account's email address"),
+        IntegrationVariable("JIRA_API_TOKEN", "The account's API token", secret=True),
     )
 
     def create_tools(self, get_variable: GetVariable) -> list[BaseTool]:
@@ -146,7 +146,7 @@ class JiraPlugin:
         def jira_add_comment(issue_key: str, comment: str) -> str:
             """Add a comment to a Jira issue. It's plain text, and can have ``` code blocks. Only use this if you were asked to."""
             if not comment.strip():
-                raise PluginError("The comment is empty")
+                raise IntegrationError("The comment is empty")
             path = _issue_path(issue_key)
             client().post(f"{path}/comment", {"body": to_adf(comment)})
             return "Comment added"
@@ -172,7 +172,7 @@ class JiraPlugin:
                 problem = (
                     "matches several transitions" if matches else "isn't available"
                 )
-                raise PluginError(
+                raise IntegrationError(
                     f"{transition!r} {problem}. Available: {options or 'none'}"
                 )
             jira.post(path, {"transition": {"id": matches[0]["id"]}})

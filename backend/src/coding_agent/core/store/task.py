@@ -6,7 +6,7 @@ from .sqlite import contains, now, to_text
 from .task_db import STATUS, TaskDatabase
 
 COLUMNS = (
-    f"id, title, instruction, repo, base_branch, model, {STATUS} AS status, schedule,"
+    f"id, title, instruction, system_prompt, repo, base_branch, model, {STATUS} AS status, schedule,"
     " timezone, next_run_at, created_at, updated_at"
 )
 
@@ -19,15 +19,16 @@ class TaskStore(TaskDatabase):
         created_at = now()
         with self._connect() as conn:
             conn.execute(
-                "INSERT INTO tasks (id, title, instruction, repo, base_branch, model, queued,"
+                "INSERT INTO tasks (id, title, instruction, system_prompt, repo, base_branch, model, queued,"
                 " schedule, timezone, next_run_at, created_at, updated_at)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     task_id,
                     task.title,
                     task.instruction,
+                    task.system_prompt,
                     task.repo,
-                    task.base_branch,
+                    task.base_branch if task.repo else None,
                     task.model,
                     task.schedule is None,
                     task.schedule,

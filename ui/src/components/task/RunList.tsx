@@ -31,13 +31,8 @@ export function RunList({ taskId, polling }: Props) {
       {runs?.length === 0 && <p className="text-muted-foreground text-sm">No runs yet</p>}
       {runs && runs.length > 0 && (
         <ol className="grid min-w-0 gap-3">
-          {runs.map((run, i) => (
-            <RunItem
-              key={run.id}
-              run={run}
-              active={isActive(run.status)}
-              showResult={page === 0 && i === 0}
-            />
+          {runs.map((run) => (
+            <RunItem key={run.id} run={run} active={isActive(run.status)} />
           ))}
         </ol>
       )}

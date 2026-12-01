@@ -1,13 +1,14 @@
 # Create a task
 
-A user can give the agent one-time or scheduled work on a GitHub repository. **In this setup, this journey fails when choosing a repository.**
+A user can give the agent one-time or scheduled work. By default, it works on a GitHub repository and opens a pull request. With their own system prompt, it can do anything else, and the repository is optional. **In this setup, tasks with a repository can't be created in the form, since they need GitHub.**
 
 ## Sub-features
 
-- `task-repository` chooses a GitHub repository.
+- `task-general` creates a task with a system prompt and no repository.
+- `task-advanced` hides the system prompt until `Advanced` is opened.
 - `task-title` gives the task an optional title.
-- `task-create-once` creates a one-time task.
 - `task-create-scheduled` creates a scheduled task.
+- `task-repository` chooses a GitHub repository.
 
 ## How to get to it (user POV)
 
@@ -18,19 +19,21 @@ A user can give the agent one-time or scheduled work on a GitHub repository. **I
 Preconditions:
 
 - A new run, as described in the [baseline](./README.md#baseline-preconditions).
-- A connected GitHub App with access to a repository. **This isn't available.**
+- For `task-repository`, a connected GitHub App with access to a repository. **This isn't available.**
 
 Steps:
 
-- **Open the form.** Choose `New task`. Run `v click link "New task"` and `v wait "verify-model (default)"`. The form has the default model.
-- **Enter the task.** Enter a title and an instruction. Run `v fill "Title (optional)" "Readme"` and `v fill "Instruction" "Update the readme"`. Both fields are filled in.
-- **Preview a schedule.** Choose `Scheduled`. Run `v click button "Scheduled"`, `v wait "Every day at 09:00"` and `v capture create-task/schedule`. The default daily schedule and its time zone are shown.
-- **Record what's missing.** Run `v wait "Set up the GitHub App in Settings"` and `v capture create-task/blocked`. The repository field explains the problem, and `Create task` is disabled.
-- **Choose a repository.** Open the list. Run `v click combobox "Repository"`. With GitHub connected, the list opens. **Here, the command fails after 10 seconds, because the field is disabled.** Stop, and report `task-repository`, `task-title`, `task-create-once` and `task-create-scheduled` as failed.
+- **Open the form.** Run `v click link "New task"`, `v wait "verify-model (default)"`, `v wait "Set up the GitHub App in Settings"` and `v capture create-task/start`. `Advanced` is closed, and `Create task` is disabled.
+- **Enter the task.** Run `v fill "Title (optional)" "Haiku"` and `v fill "Instruction" "Write one [calc]"`. `Create task` is still disabled, because there's no repository.
+- **Enter a system prompt.** Open `Advanced`. Run `v click-text "Advanced"`, `v fill "System prompt (optional)" "You write haikus. Keep {braces} as they are."`, `v wait "Repository (optional)"` and `v capture create-task/advanced`. The repository is now optional, and `Create task` is enabled.
+- **Create it.** Run `v click button "Create task"`, `v wait "Haiku"`, `v wait "Stub reply: calculator returned 42" 90`, `v click-text "System prompt"`, `v wait "Keep {braces} as they are."` and `v capture create-task/created`. Its page opens, with the title, system prompt and result, but no repository or base branch.
+- **Check what was saved and sent.** Run `v db "SELECT title, system_prompt, repo, base_branch FROM tasks"`, `v db "SELECT json_extract(log, '$.content') LIKE 'You write haikus. Keep {braces} as they are.%' AS starts_with_it, json_extract(log, '$.content') LIKE '%pull request%' AS mentions_prs FROM logs WHERE json_extract(log, '$.type') = 'system'"` and `v logs llm`. `repo` and `base_branch` are `null`. `starts_with_it` is 1 and `mentions_prs` is 0. The LLM wasn't given `run_github_command` or `call_github_api`.
+- **Create a scheduled one.** Run `v click link "New task"`, `v wait "verify-model (default)"`, `v fill "Instruction" "Scheduled haiku"`, `v click-text "Advanced"`, `v fill "System prompt (optional)" "Be brief"`, `v click button "Scheduled"`, `v wait "Every day at 09:00"`, `v click button "Create task"`, `v wait "Next run"`, `v capture create-task/scheduled` and `v db "SELECT schedule FROM tasks WHERE schedule IS NOT NULL"`. It has no runs yet, and its schedule is `0 9 * * *`.
+- **Choose a repository.** Open the list. Run `v click link "New task"`, `v wait "Set up the GitHub App in Settings"`, `v capture create-task/blocked` and `v click combobox "Repository"`. With GitHub connected, the list opens. **Here, the last command fails after 10 seconds, because the field is disabled.** Stop, and report `task-repository` as failed.
 
 ## Gotchas
 
-- The GitHub API address can't be changed, and verification must not use the user's GitHub App. To complete this journey, the backend needs a setting for that address and the skill needs a GitHub stub.
-- The schedule preview doesn't prove that a scheduled task can be created.
-- Creating a task with `v api` is setup for [managing tasks](./manage-tasks.md). It doesn't prove that this form works.
+- The GitHub API address can't be changed, and verification must not use the user's GitHub App. To cover `task-repository`, the backend needs a setting for that address and the skill needs a GitHub stub. `test_prompts.py` covers the prompts and tools with a repository.
+- Creating a task with `v api` doesn't prove that this form works.
+- The stub LLM doesn't follow system prompts. This only shows what it was sent.
 - The time zone is the browser's, so it depends on the computer.

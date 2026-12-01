@@ -3,7 +3,7 @@ from urllib.parse import urlsplit
 
 import requests
 
-from ..base import PluginError
+from ..base import IntegrationError
 
 TIMEOUT_SECONDS = 30
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
@@ -11,7 +11,7 @@ LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 _HINTS = {
     401: (
         "check JIRA_EMAIL and JIRA_API_TOKEN, and that the token hasn't expired. A"
-        " token with scopes needs a different JIRA_BASE_URL, see the plugin's guide"
+        " token with scopes needs a different JIRA_BASE_URL, see the integration's guide"
     ),
     403: "the account or token isn't allowed to do this",
     404: "it doesn't exist, or the account can't see it",
@@ -25,10 +25,10 @@ def _check_base_url(url: str) -> str:
     except ValueError:
         host = None
     if not host or parts.username or parts.password or parts.query or parts.fragment:
-        raise PluginError("JIRA_BASE_URL isn't a valid URL")
+        raise IntegrationError("JIRA_BASE_URL isn't a valid URL")
     # The token would be sent without encryption
     if parts.scheme != "https" and not (parts.scheme == "http" and host in LOCAL_HOSTS):
-        raise PluginError("JIRA_BASE_URL has to start with https://")
+        raise IntegrationError("JIRA_BASE_URL has to start with https://")
     return url.strip().rstrip("/")
 
 
@@ -75,15 +75,15 @@ class JiraClient:
                 message += (
                     ". It may still have made the change, so check before trying again"
                 )
-            raise PluginError(message) from e
+            raise IntegrationError(message) from e
 
         if response.ok and not response.is_redirect:
             return self._parse(response, method)
-        raise PluginError(self._describe_error(response))
+        raise IntegrationError(self._describe_error(response))
 
     def _parse(self, response: requests.Response, method: str) -> Any:
         if not 200 <= response.status_code < 300:
-            raise PluginError(
+            raise IntegrationError(
                 f"Unexpected response from Jira ({response.status_code}), check"
                 " JIRA_BASE_URL"
             )
@@ -95,7 +95,7 @@ class JiraClient:
             message = "Jira's response isn't JSON, check JIRA_BASE_URL"
             if method != "GET":
                 message += ". It may have made the change, so check before trying again"
-            raise PluginError(message) from e
+            raise IntegrationError(message) from e
 
     def _describe_error(self, response: requests.Response) -> str:
         status = response.status_code

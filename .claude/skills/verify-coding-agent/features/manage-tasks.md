@@ -5,7 +5,8 @@ A user can follow a task's progress, read its result and logs, see its schedule,
 ## Sub-features
 
 - `task-result` shows a successful run's result.
-- `task-logs` shows what the agent did.
+- `task-logs` shows what the agent did, and can expand or collapse all of it.
+- `task-results` shows every run's result or error without choosing it.
 - `task-fail` shows why a run failed.
 - `task-cancel` stops a run after confirmation.
 - `task-cancel-pending` takes a task out of the queue. It goes back to its latest run's status, or is cancelled if it never ran.
@@ -30,8 +31,9 @@ Steps:
 - **Set up a successful task.** Run `v api POST /tasks '{"instruction":"Sum job [calc]","repo":"verify/example"}'`. The status is 202.
 - **See the result.** Open the task from the history. Run `v click link "Task"`, `v open "Sum job [calc]"`, `v wait "Stub reply: calculator returned 42" 90` and `v capture manage-tasks/result`. The run was successful and its result is shown.
 - **Read the logs.** Choose `Logs`. Run `v click button "Logs"`, `v wait "Tool result"`, `v capture manage-tasks/logs` and `v db "SELECT r.status, COUNT(*) AS logs FROM runs r JOIN logs l ON l.run_id = r.id GROUP BY r.id"`. The calculator call and its result are listed. The database has one successful run with five logs.
+- **Expand and collapse the logs.** Run `v click button "Collapse all"`, `v gone "6*7"`, `v capture manage-tasks/logs-collapsed`, `v click button "Expand all"`, `v wait "You are a coding agent"`, `v wait "6*7"`, `v capture manage-tasks/logs-expanded`, `v click button "Collapse all"` and `v gone "You are a coding agent"`. Every entry closes, opens, including the system prompt, and closes again.
 - **Open it from recent tasks.** Open another page, then the recent task. Run `v click link "New task"`, `v click link "Success Sum job [calc]"` and `v wait "Stub reply: calculator returned 42"`. The same task opens.
-- **Delete it.** Choose `Delete`, then confirm. Run `v click button "Delete"`, `v wait "Delete this task?"`, `v capture manage-tasks/delete-confirm`, `v click button "Delete"` and `v wait "The agent works on the repo and opens a pull request."`. The new task page opens.
+- **Delete it.** Choose `Delete`, then confirm. Run `v click button "Delete"`, `v wait "Delete this task?"`, `v capture manage-tasks/delete-confirm`, `v click button "Delete"` and `v wait "By default, the agent works on the repo and opens a pull request."`. The new task page opens.
 - **Check it was deleted.** Open the history. Run `v click link "Task"`, `v wait "No tasks yet."`, `v capture manage-tasks/deleted` and `v db "SELECT (SELECT COUNT(*) FROM tasks) AS tasks, (SELECT COUNT(*) FROM runs) AS runs, (SELECT COUNT(*) FROM logs) AS logs"`. The history is empty and all counts are 0.
 - **See a schedule.** Create a scheduled task, then open it. Run `v api POST /tasks '{"instruction":"Monthly job","repo":"verify/example","schedule":"0 9 15 * *","timezone":"UTC"}'`, `v click link "Task"`, `v open "Monthly job"`, `v wait "Next run"` and `v capture manage-tasks/schedule`. The page shows the schedule, its time zone and the next run.
 - **See a failure.** Create a task that fails, then open it. Run `v api POST /tasks '{"instruction":"Broken job [fail]","repo":"verify/example"}'`, `v click link "Task"`, `v open "Broken job [fail]"`, `v wait "Stub LLM failure" 90`, `v wait "Retry"` and `v capture manage-tasks/failed`. The error and `Retry` are shown.

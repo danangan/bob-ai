@@ -76,7 +76,7 @@ export function TaskDetail({ id, onChanged, onDeleted }: Props) {
     <PageLayout
       title={
         <>
-          <span className="break-words">{task.title ?? task.repo}</span>
+          <span className="break-words">{task.title ?? task.repo ?? 'Task'}</span>
           <StatusBadge status={task.status} />
         </>
       }
@@ -93,6 +93,14 @@ export function TaskDetail({ id, onChanged, onDeleted }: Props) {
           {task.instruction}
         </pre>
       </Section>
+      {task.system_prompt && (
+        <details>
+          <summary className="text-muted-foreground cursor-pointer text-sm">System prompt</summary>
+          <pre className="bg-muted mt-2 rounded-2xl p-4 font-sans text-sm break-words whitespace-pre-wrap">
+            {task.system_prompt}
+          </pre>
+        </details>
+      )}
       {(task.status === 'failed' || task.status === 'cancelled') && (
         <RetryTaskButton key={`retry-${task.id}`} id={task.id} onRetried={handleChanged} />
       )}

@@ -6,9 +6,9 @@ from threading import Thread
 import pytest
 import requests
 
-from coding_agent.core.plugins.base import PluginError
-from coding_agent.core.plugins.jira.adf import from_adf, to_adf
-from coding_agent.core.plugins.jira.plugin import JiraPlugin
+from coding_agent.core.integrations.base import IntegrationError
+from coding_agent.core.integrations.jira.adf import from_adf, to_adf
+from coding_agent.core.integrations.jira.integration import JiraIntegration
 
 API = "/rest/api/3"
 EMAIL, TOKEN = "me@example.com", "my-hidden-token"
@@ -68,7 +68,7 @@ def call(jira):
             "JIRA_EMAIL": EMAIL,
             "JIRA_API_TOKEN": f"{TOKEN}\n",
         }
-        tools = {t.name: t for t in JiraPlugin().create_tools(values.__getitem__)}
+        tools = {t.name: t for t in JiraIntegration().create_tools(values.__getitem__)}
         return tools[f"jira_{name}"].invoke(args)
 
     return call
@@ -141,7 +141,7 @@ def test_create_issue_and_comment(jira, call):
     jira.add("POST", "/issue/WEB-2/comment", {"id": "1"}, 201)
     assert call("add_comment", issue_key="WEB-2", comment="Hi") == "Comment added"
     assert jira.requests[1][2] == {"body": to_adf("Hi")}
-    with pytest.raises(PluginError, match="empty"):
+    with pytest.raises(IntegrationError, match="empty"):
         call("add_comment", issue_key="WEB-2", comment=" ")
     assert len(jira.requests) == 2
 
@@ -164,16 +164,16 @@ def test_transition(jira, call):
     posts = [body for method, _, body in jira.requests if method == "POST"]
     assert posts == [{"transition": {"id": "1"}}, {"transition": {"id": "3"}}]
 
-    with pytest.raises(PluginError, match="several.*Finish .to Done., Reject"):
+    with pytest.raises(IntegrationError, match="several.*Finish .to Done., Reject"):
         move("Done")
-    with pytest.raises(PluginError, match="isn't available. Available: Start"):
+    with pytest.raises(IntegrationError, match="isn't available. Available: Start"):
         move("Blocked")
     assert len([r for r in jira.requests if r[0] == "POST"]) == 2
 
 
 @pytest.mark.parametrize("key", ["", "WEB", "WEB-1/comment", "../WEB-1", "WEB-1?a=b"])
 def test_invalid_issue_keys_are_never_sent(jira, call, key):
-    with pytest.raises(PluginError, match="isn't an issue key"):
+    with pytest.raises(IntegrationError, match="isn't an issue key"):
         call("get_issue", issue_key=key)
     assert jira.requests == []
 
@@ -181,7 +181,7 @@ def test_invalid_issue_keys_are_never_sent(jira, call, key):
 def test_errors(jira, call):
     def error(status, body=None, **headers):
         jira.add("GET", "/search/jql", body or {}, status, **headers)
-        with pytest.raises(PluginError) as e:
+        with pytest.raises(IntegrationError) as e:
             call("search_issues", jql="a")
         assert TOKEN not in str(e.value)
         return str(e.value)
@@ -199,7 +199,7 @@ def test_redirects_are_not_followed(jira, call):
     for status in (301, 302, 307, 308):
         target = f"{jira.url}/elsewhere"
         jira.add("GET", "/search/jql", {}, status, Location=target)
-        with pytest.raises(PluginError, match="redirected"):
+        with pytest.raises(IntegrationError, match="redirected"):
             call("search_issues", jql="a")
     assert not any("elsewhere" in path for _, path, _ in jira.requests)
 
@@ -219,7 +219,7 @@ def test_redirects_are_not_followed(jira, call):
 )
 def test_unsafe_urls_are_rejected(call, monkeypatch, url):
     monkeypatch.setattr(requests, "request", lambda *a, **k: pytest.fail("Sent"))
-    with pytest.raises(PluginError, match="JIRA_BASE_URL"):
+    with pytest.raises(IntegrationError, match="JIRA_BASE_URL"):
         call("search_issues", base_url=url, jql="a")
 
 
@@ -241,17 +241,17 @@ def test_base_url_for_tokens_with_scopes(call, monkeypatch):
 def test_agent_is_warned_that_a_failed_change_may_have_worked(jira, call, monkeypatch):
     comment = {"issue_key": "WEB-1", "comment": "Hi"}
     jira.add("POST", "/issue/WEB-1/comment", {}, 502)
-    with pytest.raises(PluginError, match="may still have made the change"):
+    with pytest.raises(IntegrationError, match="may still have made the change"):
         call("add_comment", **comment)
 
     def time_out(*args, **kwargs):
         raise requests.ReadTimeout(f"secret {TOKEN}")
 
     monkeypatch.setattr(requests, "request", time_out)
-    with pytest.raises(PluginError, match="ReadTimeout.*check before") as e:
+    with pytest.raises(IntegrationError, match="ReadTimeout.*check before") as e:
         call("add_comment", **comment)
     assert TOKEN not in str(e.value)
-    with pytest.raises(PluginError) as e:
+    with pytest.raises(IntegrationError) as e:
         call("search_issues", jql="a")
     assert "made the change" not in str(e.value)
 

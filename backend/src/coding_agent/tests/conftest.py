@@ -15,12 +15,12 @@ from fastapi.testclient import TestClient
 from coding_agent.core.api import create_app
 from coding_agent.core.config import Config
 from coding_agent.core.git.github import GitHubUnavailableError
+from coding_agent.core.integrations.manager import IntegrationManager
+from coding_agent.core.integrations.registry import INTEGRATIONS
 from coding_agent.core.llm import LLMUnavailableError
 from coding_agent.core.models import Repository, TaskStatus
-from coding_agent.core.plugins.manager import PluginManager
-from coding_agent.core.plugins.registry import PLUGINS
 from coding_agent.core.store.chat import ChatStore
-from coding_agent.core.store.plugin import PluginStore
+from coding_agent.core.store.integration import IntegrationStore
 from coding_agent.core.store.sqlite import SQLiteStore
 from coding_agent.core.store.user_config import open_cipher, open_user_config_store
 from coding_agent.core.store.variable import VariableStore
@@ -153,8 +153,10 @@ def variable_store(tmp_path):
 
 
 @pytest.fixture
-def plugin_manager(tmp_path, variable_store):
-    return PluginManager(PLUGINS, PluginStore(tmp_path / "test.db"), variable_store)
+def integration_manager(tmp_path, variable_store):
+    return IntegrationManager(
+        INTEGRATIONS, IntegrationStore(tmp_path / "test.db"), variable_store
+    )
 
 
 @pytest.fixture(scope="session")
@@ -185,7 +187,7 @@ def client(
     chat_store,
     user_config_store,
     variable_store,
-    plugin_manager,
+    integration_manager,
     llm_client,
     repository_lister,
 ):
@@ -196,7 +198,7 @@ def client(
             chat_store,
             user_config_store,
             variable_store,
-            plugin_manager,
+            integration_manager,
             llm_client,
             repository_lister,
             DEFAULT_MODEL,

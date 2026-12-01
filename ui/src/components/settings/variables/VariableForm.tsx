@@ -44,7 +44,7 @@ export function VariableForm({ target, variables, onSaved }: Props) {
   return (
     <SettingsCard
       title="Add or replace"
-      description="Plugins can use these. Changes apply right away."
+      description="Integrations can use these. Changes apply right away."
       onSave={save}
     >
       <SegmentedControl label="Type" options={TYPES} value={type} onChange={setType} />

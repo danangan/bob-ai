@@ -19,9 +19,10 @@ class RunInput:
     id: str
     task_id: str
     instruction: str
-    repo: str
-    base_branch: str
+    repo: str | None
+    base_branch: str | None
     model: str | None
+    system_prompt: str | None
 
 
 def _next_run_at(task: sqlite3.Row) -> str | None:
@@ -61,6 +62,7 @@ class RunStore(TaskDatabase):
             repo=task["repo"],
             base_branch=task["base_branch"],
             model=task["model"],
+            system_prompt=task["system_prompt"],
         )
 
     def _set_next_run(self, conn: sqlite3.Connection, task_id: str):
@@ -77,7 +79,8 @@ class RunStore(TaskDatabase):
     def get_run_input(self, run_id: str) -> RunInput | None:
         with self._connect() as conn:
             row = conn.execute(
-                "SELECT runs.id, task_id, instruction, repo, base_branch, model"
+                "SELECT runs.id, task_id, instruction, repo, base_branch, model,"
+                " system_prompt"
                 " FROM runs JOIN tasks ON tasks.id = task_id WHERE runs.id = ?",
                 (run_id,),
             ).fetchone()

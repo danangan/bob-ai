@@ -11,14 +11,14 @@ from .core.api import create_app
 from .core.api_token import load_or_create_token
 from .core.config import Config
 from .core.git.github import GitHubHelper
+from .core.integrations.manager import IntegrationManager
+from .core.integrations.registry import INTEGRATIONS
 from .core.llm import LLMClient
-from .core.plugins.manager import PluginManager
-from .core.plugins.registry import PLUGINS
 from .core.run_process import execute_run
 from .core.sandbox.lima import LimaSandboxProvider
 from .core.sandbox.workspace import WorkspaceSandboxProvider
 from .core.store.chat import ChatStore
-from .core.store.plugin import PluginStore
+from .core.store.integration import IntegrationStore
 from .core.store.run import RunStore
 from .core.store.task import TaskStore
 from .core.store.upgrade import needs_upgrade, upgrade
@@ -63,10 +63,12 @@ def _open_variable_store(config: Config) -> VariableStore:
     return VariableStore(config.database_path, open_cipher(config.database_path))
 
 
-def _create_plugin_manager(
+def _create_integration_manager(
     config: Config, variable_store: VariableStore
-) -> PluginManager:
-    return PluginManager(PLUGINS, PluginStore(config.database_path), variable_store)
+) -> IntegrationManager:
+    return IntegrationManager(
+        INTEGRATIONS, IntegrationStore(config.database_path), variable_store
+    )
 
 
 def _create_sandbox_provider(
@@ -88,7 +90,7 @@ def api():
         chat_store=ChatStore(config.database_path),
         user_config_store=user_config_store,
         variable_store=variable_store,
-        plugin_manager=_create_plugin_manager(config, variable_store),
+        integration_manager=_create_integration_manager(config, variable_store),
         llm_client=LLMClient(user_config_store.get_llm),
         repository_lister=_create_github_helper(config, user_config_store),
         default_model=config.llm_model,
@@ -101,7 +103,9 @@ def api():
 
 def _create_agent(config: Config) -> Agent:
     user_config_store = open_user_config_store(config.database_path)
-    plugin_manager = _create_plugin_manager(config, _open_variable_store(config))
+    integration_manager = _create_integration_manager(
+        config, _open_variable_store(config)
+    )
     return Agent(
         get_llm_config=user_config_store.get_llm,
         model_name=config.llm_model,
@@ -109,7 +113,7 @@ def _create_agent(config: Config) -> Agent:
         context_window=config.llm_context_window,
         get_sandbox_provider=lambda: _create_sandbox_provider(user_config_store),
         debug_mode=config.debug,
-        get_plugin_tools=plugin_manager.create_tools,
+        get_integration_tools=integration_manager.create_tools,
     )
 
 

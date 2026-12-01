@@ -7,7 +7,9 @@ from contextlib import closing
 
 import pytest
 
+from coding_agent.core.integrations.base import IntegrationStatus
 from coding_agent.core.models import TaskRequest, TaskStatus
+from coding_agent.core.store.integration import IntegrationStore
 from coding_agent.core.store.run import RunStore
 from coding_agent.core.store.task import TaskStore
 from coding_agent.core.store.task_db import VERSION, OutdatedDatabaseError
@@ -93,6 +95,11 @@ CREATE TABLE logs (
 CREATE INDEX logs_run_id ON logs (run_id);
 PRAGMA user_version = 1;
 """
+
+# Before system prompts, when tasks needed a repo
+VERSION_2_SCHEMA = VERSION_1_SCHEMA.replace(
+    "    instruction TEXT", "    title TEXT,\n    instruction TEXT", 1
+).replace("user_version = 1", "user_version = 2")
 
 
 @pytest.fixture
@@ -216,7 +223,7 @@ def test_upgrade_keeps_everything(latest, backup):
     assert sorted(queued) == ["queued", "retried", "scheduled-retry"]
 
 
-@pytest.mark.parametrize("schema", [RUNS_SCHEMA, VERSION_1_SCHEMA])
+@pytest.mark.parametrize("schema", [RUNS_SCHEMA, VERSION_1_SCHEMA, VERSION_2_SCHEMA])
 def test_upgraded_and_new_databases_have_the_same_tables(path, tmp_path, schema):
     create(path, schema)
     upgrade(path)
@@ -248,7 +255,7 @@ def test_upgraded_and_new_databases_have_the_same_tables(path, tmp_path, schema)
         assert execute(db, "PRAGMA user_version") == [(VERSION,)]
 
 
-def test_upgrade_from_version_1_only_adds_titles(path, backup):
+def test_upgrade_from_version_1_keeps_everything(path, backup):
     create(path, VERSION_1_SCHEMA)
     for id, queued in (("queued", 1), ("done", 0)):
         execute(
@@ -265,12 +272,81 @@ def test_upgrade_from_version_1_only_adds_titles(path, backup):
     upgrade(path)
 
     assert dump(backup) == before
-    assert execute(path, "SELECT * FROM tasks") == [(*t, None) for t in tasks_before]
+    old_columns = (
+        "id, instruction, repo, base_branch, model, queued, schedule, timezone,"
+        " next_run_at, created_at, updated_at"
+    )
+    assert execute(path, f"SELECT {old_columns} FROM tasks") == tasks_before
+    added = execute(path, "SELECT DISTINCT title, system_prompt FROM tasks")
+    assert added == [(None, None)]
     tasks, runs = TaskStore(path), RunStore(path)
     statuses = [tasks.get_task(id)["status"] for id in ("queued", "done")]
     assert statuses == [TaskStatus.PENDING, TaskStatus.SUCCESS]
     assert runs.list_runs("done", 1)["items"][0]["result"] == "result"
     assert contents(runs, "run") == ["log"]
+
+
+def test_upgrade_from_version_2_keeps_everything(path, backup):
+    create(path, VERSION_2_SCHEMA)
+    columns = (
+        "rowid, id, title, instruction, repo, base_branch, model, queued, schedule,"
+        " timezone, next_run_at, created_at, updated_at"
+    )
+    for rowid, id in ((9, "a"), (3, "b"), (7, "c")):
+        execute(
+            path,
+            f"INSERT INTO tasks ({columns}) VALUES (?, ?, 'Title', 'Fix', 'o/r', 'dev',"
+            " 'model', 0, '0 * * * *', 'UTC', '9999', '1', '2')",
+            rowid,
+            id,
+        )
+    before = dump(path)
+    select = f"SELECT {columns} FROM tasks ORDER BY rowid"
+    tasks_before = execute(path, select)
+    upgrade(path)
+
+    assert dump(backup) == before
+    assert execute(path, select) == tasks_before
+    tasks = TaskStore(path)
+    # They were created at the same time, so this depends on rowid
+    assert [task["id"] for task in tasks.list_tasks(10)["items"]] == ["a", "c", "b"]
+    assert execute(path, "PRAGMA integrity_check") == [("ok",)]
+
+    request = TaskRequest(instruction="Hi", system_prompt="Be brief")
+    general = tasks.get_task(tasks.create_task(request))
+    assert general
+    assert (general["repo"], general["base_branch"]) == (None, None)
+
+
+def test_enabled_plugins_become_enabled_integrations(path):
+    create(path, VERSION_2_SCHEMA)
+    execute(
+        path,
+        "CREATE TABLE plugins (plugin_id TEXT PRIMARY KEY, status TEXT NOT NULL"
+        " CHECK (status IN ('enabled', 'disabled')), updated_at TEXT NOT NULL)",
+    )
+    execute(path, "INSERT INTO plugins VALUES ('jira', 'enabled', '1')")
+    upgrade(path)
+    store = IntegrationStore(path)
+    assert store.get_status("jira") == IntegrationStatus.ENABLED
+    store.save_status("jira", IntegrationStatus.DISABLED)
+    assert store.get_status("jira") == IntegrationStatus.DISABLED
+    assert execute(path, "SELECT COUNT(*) FROM integrations") == [(1,)]
+
+
+def test_failed_upgrade_from_version_2_changes_nothing(path, monkeypatch):
+    create(path, VERSION_2_SCHEMA)
+    before = dump(path)
+
+    def fail(conn):
+        conn.execute("DROP TABLE tasks")
+        raise RuntimeError("Out of disk space")
+
+    monkeypatch.setattr("coding_agent.core.store.upgrade._make_tasks_general", fail)
+    with pytest.raises(RuntimeError):
+        upgrade(path)
+    assert dump(path) == before
+    assert needs_upgrade(path)
 
 
 def test_backup_is_private_and_complete(latest, backup):

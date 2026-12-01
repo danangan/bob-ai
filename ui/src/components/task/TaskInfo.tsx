@@ -6,8 +6,12 @@ export function TaskInfo({ task }: { task: Task }) {
     <dl className="grid gap-1 text-sm [&>dd]:mb-3 [&>dd]:break-all">
       <dt className="text-muted-foreground">ID</dt>
       <dd className="font-mono">{task.id}</dd>
-      <dt className="text-muted-foreground">Base branch</dt>
-      <dd className="font-mono">{task.base_branch}</dd>
+      {task.base_branch && (
+        <>
+          <dt className="text-muted-foreground">Base branch</dt>
+          <dd className="font-mono">{task.base_branch}</dd>
+        </>
+      )}
       {task.model && (
         <>
           <dt className="text-muted-foreground">Model</dt>

@@ -9,7 +9,7 @@ from langchain.messages import AIMessage, ToolMessage
 from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.types import Command
 
-from ..plugins.base import PluginError
+from ..integrations.base import IntegrationError
 from ..redaction import PLACEHOLDER, redact
 
 logger = logging.getLogger(__name__)
@@ -96,8 +96,8 @@ class ToolOutputLimitMiddleware(AgentMiddleware[Any, Any]):
         return result.model_copy(update={"content": _truncate(content, max_chars)})
 
 
-class PluginErrorMiddleware(AgentMiddleware[Any, Any]):
-    """Returns errors from plugins' tools to the agent. Otherwise, they'd end the task."""
+class IntegrationErrorMiddleware(AgentMiddleware[Any, Any]):
+    """Returns errors from integrations' tools to the agent. Otherwise, they'd end the task."""
 
     def __init__(self, tool_names: Collection[str]):
         super().__init__()
@@ -113,11 +113,11 @@ class PluginErrorMiddleware(AgentMiddleware[Any, Any]):
             return handler(request)
         try:
             return handler(request)
-        except PluginError as e:
+        except IntegrationError as e:
             error = str(e)
         except Exception as e:  # noqa: BLE001
             # Not logger.exception, since its message could have secrets
-            logger.error("Plugin tool %s failed (%s)", name, type(e).__name__)
+            logger.error("Integration tool %s failed (%s)", name, type(e).__name__)
             error = (
                 f"The tool failed unexpectedly ({type(e).__name__}). If it was making"
                 " a change, check whether it did before trying again"

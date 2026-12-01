@@ -9,6 +9,7 @@ After an app update, a user keeps the chats, tasks, runs, logs and schedules fro
 - `upgrade-interrupted` marks an unfinished run as failed.
 - `upgrade-queue` runs a task that was already in the queue.
 - `upgrade-chat` keeps chats.
+- `upgrade-integrations` keeps integrations (previously called plugins) enabled. Only `v2` has one.
 - `upgrade-backup` saves the database from before the upgrade.
 
 ## How to get to it (user POV)
@@ -19,18 +20,19 @@ After an app update, a user keeps the chats, tasks, runs, logs and schedules fro
 
 Preconditions:
 
-- A new run started with `up --old-database v0` instead of `up`. It uses [made-up data](../fixtures/) from that version. **Then repeat every step in another run with `v1`.** Otherwise, follow the [baseline](./README.md#baseline-preconditions).
+- A new run started with `up --old-database v0` instead of `up`. It uses [made-up data](../fixtures/) from that version. **Then repeat every step in other runs with `v1` and `v2`.** Otherwise, follow the [baseline](./README.md#baseline-preconditions).
 
 Steps:
 
 - **Check the upgrade and backup.** Run `v db "PRAGMA user_version"`, `v db "PRAGMA user_version" backup`, `v db "SELECT id FROM tasks ORDER BY id" backup` and `v db "SELECT COUNT(*) AS without_title FROM tasks WHERE title IS NULL"`. The database has the `VERSION` in `task_db.py`, and the backup has the old version. Both have all five tasks, none with a title.
-- **See old results.** Open the finished task from the history. Run `v click link "Task"`, `v open "Old finished job"`, `v wait "Second attempt worked"`, `v wait "old-run-1"` and `v capture upgrade/history`. Both runs are listed, newest first.
+- **See old results.** Open the finished task from the history. Run `v click link "Task"`, `v open "Old finished job"`, `v wait "Second attempt worked"`, `v wait "First attempt broke"` and `v capture upgrade/history`. Both runs are listed, newest first, with the result and the error already shown.
 - **See old logs.** Check which run has the log. Run `v db "SELECT run_id, json_extract(log, '$.content') AS content FROM logs WHERE run_id IN ('old-run-1', 'old-run-2') ORDER BY run_id"` and `v api GET /runs/old-run-2/logs`. Each run still has its own log.
 - **See a task that never ran.** Open it. Run `v click link "Task"`, `v open "Old unstarted job"`, `v wait "Cancelled"`, `v wait "No runs yet"` and `v capture upgrade/never-ran`. It's still cancelled, with no runs.
 - **See a schedule.** Open the scheduled task. Run `v click link "Task"`, `v open "Old monthly job"`, `v wait "Next run"`, `v wait "No runs yet"`, `v capture upgrade/schedule` and `v db "SELECT next_run_at FROM tasks WHERE id = 'old-scheduled'"`. The next run is still in January 2099, in UTC.
 - **See interrupted work.** Open the task that was running. Run `v click link "Task"`, `v open "Old interrupted job"`, `v wait "The worker stopped before this run finished"` and `v capture upgrade/interrupted`. Its run has failed, and it can be retried.
 - **See queued work.** Open the task that was in the queue. Run `v click link "Task"`, `v open "Old queued job"`, `v wait "Stub reply: calculator returned 42" 90` and `v capture upgrade/queued`. It ran successfully.
 - **See an old chat.** Open the chat from the history. Run `v click link "Chat"`, `v open "Old chat"`, `v wait "Old answer"` and `v capture upgrade/chat`. Both messages are shown.
+- **See the integration.** Run `v click link "Settings"`, `v click link "Integrations"`, `v wait "Required secrets and variables"`, `v capture upgrade/integration` and `v db "SELECT integration_id, status FROM integrations"`. From `v2`, Jira is still enabled in the database, and the page says it isn't set up. From `v0` and `v1`, it's disabled, with nothing in the database.
 
 ## Gotchas
 

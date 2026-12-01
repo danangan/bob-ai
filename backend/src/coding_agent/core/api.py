@@ -9,9 +9,9 @@ from .api_token import create_token_check
 from .chat_api import ChatStoreProtocol, create_chat_router
 from .config_api import UserConfigStoreProtocol, create_config_router
 from .git.github import GitHubUnavailableError
+from .integration_api import IntegrationManagerProtocol, create_integration_router
 from .llm import LLMUnavailableError, resolve_default_model
 from .models import ModelList, Repository
-from .plugin_api import PluginManagerProtocol, create_plugin_router
 from .task_api import RunStoreProtocol, TaskStoreProtocol, create_task_router
 from .variable_api import VariableStoreProtocol, create_variable_router
 
@@ -30,7 +30,7 @@ def create_app(
     chat_store: ChatStoreProtocol,
     user_config_store: UserConfigStoreProtocol,
     variable_store: VariableStoreProtocol,
-    plugin_manager: PluginManagerProtocol,
+    integration_manager: IntegrationManagerProtocol,
     llm_client: LLMClientProtocol,
     repository_lister: RepositoryListerProtocol,
     default_model: str,
@@ -64,7 +64,7 @@ def create_app(
     router.include_router(create_chat_router(chat_store, get_default_model))
     router.include_router(create_config_router(user_config_store))
     router.include_router(create_variable_router(variable_store))
-    router.include_router(create_plugin_router(plugin_manager))
+    router.include_router(create_integration_router(integration_manager))
     router.include_router(create_task_router(task_store, run_store, get_default_model))
 
     @router.get("/models")

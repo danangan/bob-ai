@@ -8,9 +8,10 @@ from pydantic import (
     Field,
     SecretStr,
     StringConstraints,
+    model_validator,
 )
 
-from .plugins.base import PluginStatus
+from .integrations.base import IntegrationStatus
 from .schedule import check_cron, check_timezone
 
 CronSchedule = Annotated[str, AfterValidator(check_cron)]
@@ -30,8 +31,20 @@ class TaskRequest(BaseModel):
         | None
     ) = Field(default=None, description="Only for the user. The agent doesn't get it.")
     instruction: str
-    repo: RepoName
+    repo: RepoName | None = Field(
+        default=None, description="Only optional with a system prompt"
+    )
     base_branch: str = "main"
+    system_prompt: (
+        Annotated[
+            str,
+            StringConstraints(strip_whitespace=True, min_length=1, max_length=20_000),
+        ]
+        | None
+    ) = Field(
+        default=None,
+        description="Replaces the default, which is to open a pull request",
+    )
     model: str | None = Field(
         default=None,
         min_length=1,
@@ -44,6 +57,12 @@ class TaskRequest(BaseModel):
     timezone: Timezone = Field(
         default="UTC", description="IANA time zone of the schedule"
     )
+
+    @model_validator(mode="after")
+    def _check_repo(self):
+        if self.repo is None and self.system_prompt is None:
+            raise ValueError("Choose a repository, or enter a system prompt")
+        return self
 
 
 class ChatMessageRequest(BaseModel):
@@ -178,26 +197,28 @@ class VariablePublic(BaseModel):
     updated_at: str
 
 
-class PluginVariablePublic(BaseModel):
+class IntegrationVariablePublic(BaseModel):
     name: str
     description: str
     secret: bool
-    problem: str | None = Field(description="Why the plugin can't use it, if it can't")
+    problem: str | None = Field(
+        description="Why the integration can't use it, if it can't"
+    )
 
 
-class PluginToolPublic(BaseModel):
+class IntegrationToolPublic(BaseModel):
     name: str
     description: str
 
 
-class PluginPublic(BaseModel):
+class IntegrationPublic(BaseModel):
     id: str
     name: str
     description: str = Field(description="Markdown")
-    status: PluginStatus
-    variables: list[PluginVariablePublic]
-    tools: list[PluginToolPublic]
+    status: IntegrationStatus
+    variables: list[IntegrationVariablePublic]
+    tools: list[IntegrationToolPublic]
 
 
-class PluginUpdate(BaseModel):
-    status: PluginStatus
+class IntegrationUpdate(BaseModel):
+    status: IntegrationStatus

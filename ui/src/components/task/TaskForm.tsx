@@ -32,12 +32,14 @@ const DEFAULT_SCHEDULE: Schedule = {
 
 /** The most the API accepts. */
 const MAX_TITLE_CHARS = 80
+const MAX_PROMPT_CHARS = 20_000
 
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
 export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
   const [title, setTitle] = useState('')
   const [instruction, setInstruction] = useState('')
+  const [systemPrompt, setSystemPrompt] = useState('')
   const [repo, setRepo] = useState<Repository | null>(null)
   const [baseBranch, setBaseBranch] = useState('main')
   const { data: models, error: modelsError, refresh: refreshModels } = usePolling(listModels, null)
@@ -47,6 +49,9 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
   const [schedule, setSchedule] = useState(DEFAULT_SCHEDULE)
   const { pending: submitting, error, run } = useAction()
 
+  const hasPrompt = systemPrompt.trim() !== ''
+  const canSubmit = repo !== null || hasPrompt
+
   function selectRepo(repo: Repository) {
     setRepo(repo)
     setBaseBranch(repo.default_branch)
@@ -54,13 +59,16 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (!repo) return
+    if (!canSubmit) return
     await run(async () => {
       const { id } = await createTask({
         title: title.trim() || undefined,
         instruction: instruction.trim(),
-        repo: repo.full_name,
-        base_branch: baseBranch.trim() || repo.default_branch,
+        system_prompt: systemPrompt.trim() || undefined,
+        ...(repo && {
+          repo: repo.full_name,
+          base_branch: baseBranch.trim() || repo.default_branch,
+        }),
         model,
         ...(type === 'scheduled' && { schedule: toCron(schedule), timezone }),
       })
@@ -83,13 +91,30 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
       footer={
         <div className="grid gap-3">
           {error && <ErrorAlert>{error}</ErrorAlert>}
-          <Button type="submit" size="lg" disabled={submitting || !repo}>
+          <Button type="submit" size="lg" disabled={submitting || !canSubmit}>
             {submitting ? 'Submitting…' : 'Create task'}
           </Button>
         </div>
       }
     >
-      <RepoSelect value={repo} onChange={selectRepo} />
+      <div className="grid min-w-0 gap-2">
+        <RepoSelect
+          label={hasPrompt ? 'Repository (optional)' : 'Repository'}
+          value={repo}
+          onChange={selectRepo}
+        />
+        {repo && hasPrompt && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="justify-self-start"
+            onClick={() => setRepo(null)}
+          >
+            Clear repository
+          </Button>
+        )}
+      </div>
       <div className="grid gap-2">
         <Label htmlFor="base-branch">Base branch</Label>
         <Input
@@ -97,6 +122,7 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
           value={baseBranch}
           onChange={(e) => setBaseBranch(e.target.value)}
           placeholder={repo?.default_branch}
+          disabled={!repo && hasPrompt}
         />
       </div>
       <div className="grid gap-2">
@@ -115,7 +141,7 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
     <form className="h-full" onSubmit={submit}>
       <PageLayout
         title="New task"
-        subtitle="The agent works on the repo and opens a pull request."
+        subtitle="By default, the agent works on the repo and opens a pull request."
         panel={panel}
       >
         <div className="grid gap-2">
@@ -139,6 +165,26 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
             required
           />
         </div>
+        <details>
+          <summary className="cursor-pointer text-sm font-medium">Advanced</summary>
+          <div className="mt-4 grid gap-2">
+            <Label htmlFor="system-prompt">System prompt (optional)</Label>
+            <Textarea
+              id="system-prompt"
+              value={systemPrompt}
+              onChange={(e) => setSystemPrompt(e.target.value)}
+              placeholder="You are a technical writer. Answer with a short summary…"
+              maxLength={MAX_PROMPT_CHARS}
+              aria-describedby="system-prompt-help"
+              className="bg-card max-h-96 min-h-32 rounded-2xl p-4"
+            />
+            <p id="system-prompt-help" className="text-muted-foreground text-sm">
+              Use your own to do something else. It replaces the steps for working on the repo and
+              opening a pull request, so a repository is optional. The agent still gets its
+              instructions for the sandbox and integrations.
+            </p>
+          </div>
+        </details>
       </PageLayout>
     </form>
   )

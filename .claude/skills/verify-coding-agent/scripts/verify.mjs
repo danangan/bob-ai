@@ -7,7 +7,7 @@ import { control, fingerprint, PYTHON, REPO, runPaths, SKILL } from './common.mj
 
 const USAGE = `usage: verify [--run <name>] <command>
 
-  up [--old-database <v0|v1>]     Start an isolated app and open its UI. With the option,
+  up [--old-database <v0|v1|v2>]  Start an isolated app and open its UI. With the option,
                                   its made-up data is from that database version.
   doctor                          Check the run without changing anything
   down                            Stop the run and keep its evidence
@@ -15,6 +15,7 @@ const USAGE = `usage: verify [--run <name>] <command>
   goto <#/route>                  Open a route
   reload                          Reload the page
   click <role> <name>             Click by ARIA role and exact name
+  click-text <text>               Click the visible text, such as a section to open
   open <text>                     Click the link in the main area that contains text
   fill <label> <value>            Fill in a field by its exact label
   select <label> <option>         Choose an option by the field's and option's exact labels
@@ -31,7 +32,7 @@ const USAGE = `usage: verify [--run <name>] <command>
   url <api|llm|jira>              Print a server's URL
   logs <api|worker|llm|jira|browser|supervisor>`
 
-const PAGE_COMMANDS = ['goto', 'reload', 'click', 'open', 'fill', 'select', 'press', 'wait', 'gone', 'system-theme', 'resize', 'snapshot', 'capture', 'api']
+const PAGE_COMMANDS = ['goto', 'reload', 'click', 'click-text', 'open', 'fill', 'select', 'press', 'wait', 'gone', 'system-theme', 'resize', 'snapshot', 'capture', 'api']
 const LOGS = ['api', 'worker', 'llm', 'jira', 'browser', 'supervisor']
 const UP_MS = 240_000
 const DOWN_MS = 30_000
@@ -78,8 +79,8 @@ function ownProcesses() {
 
 async function up() {
   const [option, version] = args
-  if (option && (option !== '--old-database' || !['v0', 'v1'].includes(version) || args.length > 2)) {
-    throw new Error('up only accepts --old-database v0 or --old-database v1')
+  if (option && (option !== '--old-database' || !['v0', 'v1', 'v2'].includes(version) || args.length > 2)) {
+    throw new Error('up only accepts --old-database v0, v1 or v2')
   }
   for (const [file, fix] of [
     [PYTHON, 'cd backend && uv sync'],

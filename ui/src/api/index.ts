@@ -9,8 +9,8 @@ import type {
   LLMConfig,
   ModelList,
   Page,
-  Plugin,
-  PluginStatus,
+  Integration,
+  IntegrationStatus,
   Repository,
   Run,
   RunLog,
@@ -92,10 +92,10 @@ export const saveVariable = (name: string, variable: { value: string; secret: bo
 export const deleteVariable = (name: string) =>
   request<void>(`/variables/${encodeURIComponent(name)}`, { method: 'DELETE' })
 
-export const listPlugins = () => request<Plugin[]>('/plugins')
+export const listIntegrations = () => request<Integration[]>('/integrations')
 
-export const updatePlugin = (id: string, status: PluginStatus) =>
-  request<void>(`/plugins/${encodeURIComponent(id)}`, {
+export const updateIntegration = (id: string, status: IntegrationStatus) =>
+  request<void>(`/integrations/${encodeURIComponent(id)}`, {
     method: 'PUT',
     body: JSON.stringify({ status }),
   })

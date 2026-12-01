@@ -31,7 +31,10 @@ def upgrade(path: Path):
                 if _version(conn) < 1:
                     _add_runs(conn)
                     _remove_task_status(conn)
-                _add_title(conn)
+                if _version(conn) < 2:
+                    _add_title(conn)
+                _make_tasks_general(conn)
+                _rename_plugins(conn)
                 conn.execute(f"PRAGMA user_version = {VERSION}")
             conn.execute("COMMIT")
         except BaseException:
@@ -131,3 +134,33 @@ def _remove_task_status(conn: sqlite3.Connection):
 
 def _add_title(conn: sqlite3.Connection):
     conn.execute("ALTER TABLE tasks ADD COLUMN title TEXT")
+
+
+def _make_tasks_general(conn: sqlite3.Connection):
+    """Adds system prompts, and makes the repo optional. SQLite can't remove NOT NULL
+    from a column, so this replaces the table."""
+    conn.execute(
+        "CREATE TABLE new_tasks (id TEXT PRIMARY KEY, title TEXT,"
+        " instruction TEXT NOT NULL, system_prompt TEXT, repo TEXT, base_branch TEXT,"
+        " model TEXT, queued INTEGER NOT NULL CHECK (queued IN (0, 1)), schedule TEXT,"
+        " timezone TEXT, next_run_at TEXT, created_at TEXT NOT NULL,"
+        " updated_at TEXT NOT NULL)"
+    )
+    columns = (
+        # Also the order of tasks created at the same time
+        "rowid, id, title, instruction, repo, base_branch, model, queued, schedule,"
+        " timezone, next_run_at, created_at, updated_at"
+    )
+    conn.execute(f"INSERT INTO new_tasks ({columns}) SELECT {columns} FROM tasks")
+    conn.execute("DROP TABLE tasks")
+    conn.execute("ALTER TABLE new_tasks RENAME TO tasks")
+
+
+def _rename_plugins(conn: sqlite3.Connection):
+    """Integrations used to be called plugins. The table may not exist, since it was
+    added without a new version."""
+    if _columns(conn, "plugins"):
+        conn.execute("ALTER TABLE plugins RENAME TO integrations")
+        conn.execute(
+            "ALTER TABLE integrations RENAME COLUMN plugin_id TO integration_id"
+        )

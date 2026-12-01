@@ -10,8 +10,10 @@ export interface Task {
   id: string
   title: string | null
   instruction: string
-  repo: string
-  base_branch: string
+  /** null for the default, which is to open a pull request. */
+  system_prompt: string | null
+  repo: string | null
+  base_branch: string | null
   model: string | null
   status: TaskStatus
   /** Cron, or null for a one-time task. */
@@ -46,8 +48,10 @@ export type Filters = Record<string, string>
 export interface TaskRequest {
   title?: string
   instruction: string
-  repo: string
-  base_branch: string
+  /** Replaces the default. The repo is only optional with one. */
+  system_prompt?: string
+  repo?: string
+  base_branch?: string
   model?: string
   schedule?: string
   timezone?: string
@@ -137,19 +141,19 @@ export interface Variable {
   updated_at: string
 }
 
-export type PluginStatus = 'enabled' | 'disabled'
+export type IntegrationStatus = 'enabled' | 'disabled'
 
-export interface Plugin {
+export interface Integration {
   id: string
   name: string
   /** Markdown. */
   description: string
-  status: PluginStatus
+  status: IntegrationStatus
   variables: {
     name: string
     description: string
     secret: boolean
-    /** Why the plugin can't use it, if it can't. */
+    /** Why the integration can't use it, if it can't. */
     problem: string | null
   }[]
   tools: { name: string; description: string }[]

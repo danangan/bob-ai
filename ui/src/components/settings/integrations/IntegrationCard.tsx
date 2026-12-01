@@ -1,5 +1,5 @@
 import { CircleAlert, CircleCheck } from 'lucide-react'
-import { updatePlugin, type Plugin } from '@/api'
+import { updateIntegration, type Integration } from '@/api'
 import { ErrorAlert } from '@/components/ErrorAlert'
 import { Markdown } from '@/components/Markdown'
 import { Badge } from '@/components/ui/badge'
@@ -9,26 +9,26 @@ import { useAction } from '@/hooks/useAction'
 import { variableHref } from '@/hooks/useHashRoute'
 
 interface Props {
-  plugin: Plugin
+  integration: Integration
   onChanged: () => Promise<void>
 }
 
-export function PluginCard({ plugin, onChanged }: Props) {
+export function IntegrationCard({ integration, onChanged }: Props) {
   const { pending, error, run } = useAction()
-  const enabled = plugin.status === 'enabled'
-  const ready = plugin.variables.every((variable) => !variable.problem)
+  const enabled = integration.status === 'enabled'
+  const ready = integration.variables.every((variable) => !variable.problem)
 
   const toggle = () =>
     run(async () => {
-      await updatePlugin(plugin.id, enabled ? 'disabled' : 'enabled')
+      await updateIntegration(integration.id, enabled ? 'disabled' : 'enabled')
       await onChanged()
     })
 
   return (
-    <Card role="region" aria-label={plugin.name}>
+    <Card role="region" aria-label={integration.name}>
       <CardHeader>
         <div className="flex items-center gap-3">
-          <CardTitle>{plugin.name}</CardTitle>
+          <CardTitle>{integration.name}</CardTitle>
           <Badge variant={enabled && ready ? 'default' : 'secondary'}>
             {!enabled ? 'Disabled' : ready ? 'Enabled' : 'Not set up'}
           </Badge>
@@ -47,13 +47,13 @@ export function PluginCard({ plugin, onChanged }: Props) {
       <CardContent className="grid gap-6">
         {error && <ErrorAlert>{error}</ErrorAlert>}
         {enabled && !ready && (
-          <ErrorAlert>The agent can't use this plugin until everything below is set up.</ErrorAlert>
+          <ErrorAlert>The agent can't use this integration until everything below is set up.</ErrorAlert>
         )}
-        <Markdown text={plugin.description} />
+        <Markdown text={integration.description} />
         <section className="grid gap-3">
           <h2 className="text-sm font-medium">Required secrets and variables</h2>
           <ul className="grid gap-3">
-            {plugin.variables.map((variable) => (
+            {integration.variables.map((variable) => (
               <li key={variable.name} className="flex flex-wrap items-center gap-3">
                 {variable.problem ? (
                   <CircleAlert className="text-destructive size-4 shrink-0" aria-hidden />
@@ -84,10 +84,10 @@ export function PluginCard({ plugin, onChanged }: Props) {
         </section>
         <details>
           <summary className="cursor-pointer text-sm font-medium">
-            Tools ({plugin.tools.length})
+            Tools ({integration.tools.length})
           </summary>
           <dl className="mt-3 grid gap-3 text-sm">
-            {plugin.tools.map((tool) => (
+            {integration.tools.map((tool) => (
               <div key={tool.name}>
                 <dt className="font-mono">{tool.name}</dt>
                 <dd className="text-muted-foreground break-words">{tool.description}</dd>

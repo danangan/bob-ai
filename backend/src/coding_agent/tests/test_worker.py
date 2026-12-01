@@ -26,7 +26,7 @@ class FakeAgent:
         self.calls = []
         self._run = run
 
-    def start_task(self, *args, on_log):
+    def start_task(self, *args, system_prompt, on_log):
         self.calls.append(args)
         on_log({"type": "ai", "content": "Working"})
         return self._run()

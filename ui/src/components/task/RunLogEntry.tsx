@@ -20,14 +20,20 @@ function Text({ children, className }: { children: string; className?: string })
   )
 }
 
+interface Props {
+  log: RunLog
+  /** Until the user opens or closes it. The default depends on its type. */
+  expanded?: boolean
+}
+
 /** Memoized, since polling re-renders the list. */
-export const RunLogEntry = memo(function RunLogEntry({ log }: { log: RunLog }) {
+export const RunLogEntry = memo(function RunLogEntry({ log, expanded }: Props) {
   const failed = log.type === 'error' || log.failed
   const calls = log.tool_calls ?? []
   const names = log.name ?? calls.map((call) => call.name ?? 'unknown tool').join(', ')
   return (
     <li className="py-3">
-      <details open={log.type === 'ai' || log.type === 'error'}>
+      <details open={expanded ?? (log.type === 'ai' || log.type === 'error')}>
         <summary className={cn('cursor-pointer text-sm break-words', failed && 'text-destructive')}>
           <span className="font-medium">{LABELS[log.type]}</span>
           {names && <span className="font-mono text-xs"> · {names}</span>}

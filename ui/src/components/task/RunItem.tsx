@@ -12,14 +12,12 @@ type Tab = 'result' | 'logs'
 interface Props {
   run: Run
   active: boolean
-  /** Until the user opens or closes a tab. */
-  showResult: boolean
 }
 
-export function RunItem({ run, active, showResult }: Props) {
+export function RunItem({ run, active }: Props) {
   // undefined until the user opens or closes a tab
   const [selected, setSelected] = useState<Tab | null>()
-  const defaultTab = showResult && run.result ? 'result' : null
+  const defaultTab = run.result ? 'result' : null
   const tab = selected === undefined ? defaultTab : selected
   const failed = run.status === 'failed'
 
