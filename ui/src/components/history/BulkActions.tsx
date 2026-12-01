@@ -3,7 +3,6 @@ import { DeleteButton } from '@/components/common/DeleteButton'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { useAction } from '@/hooks/useAction'
 import type { Section } from '@/hooks/useHashRoute'
 
 interface Props {
@@ -14,7 +13,8 @@ interface Props {
   total: number
   description: string
   onSelect: (ids: string[], checked: boolean) => void
-  onSelectAll: () => Promise<void>
+  /** The selection can't be changed until it's done, since it replaces it. */
+  selectAll: { pending: boolean; error: string | null; run: () => void }
   onClear: () => void
   /** Returns how many were kept, because they're running. */
   onDelete: () => Promise<number>
@@ -27,11 +27,11 @@ export function BulkActions({
   total,
   description,
   onSelect,
-  onSelectAll,
+  selectAll,
   onClear,
   onDelete,
 }: Props) {
-  const { pending, error, run } = useAction()
+  const { pending, error } = selectAll
   const [kept, setKept] = useState(0)
   const count = selected.size
   const name = (n: number) => `${n} ${section}${n === 1 ? '' : 's'}`
@@ -45,13 +45,13 @@ export function BulkActions({
           <Checkbox
             checked={pageSelected}
             indeterminate={onPage > 0 && !pageSelected}
-            disabled={pageIds.length === 0}
+            disabled={pending || pageIds.length === 0}
             onChange={(e) => onSelect(pageIds, e.target.checked)}
           />
           Select all on this page
         </label>
         {pageSelected && count < total && (
-          <Button variant="outline" size="sm" disabled={pending} onClick={() => run(onSelectAll)}>
+          <Button variant="outline" size="sm" disabled={pending} onClick={selectAll.run}>
             {pending ? 'Selecting…' : `Select all ${total}`}
           </Button>
         )}
@@ -60,7 +60,15 @@ export function BulkActions({
             <span className="text-muted-foreground text-sm" role="status">
               {count} selected
             </span>
-            <Button variant="ghost" size="sm" onClick={onClear}>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={pending}
+              onClick={() => {
+                setKept(0)
+                onClear()
+              }}
+            >
               Clear
             </Button>
             <DeleteButton

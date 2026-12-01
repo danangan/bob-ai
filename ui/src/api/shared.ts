@@ -24,19 +24,14 @@ export function pageQuery(limit: number, offset: number, filters: Filters) {
 }
 
 /** The most IDs the API accepts at once, and the largest page it returns. */
-const MAX_BATCH = 100
+export const MAX_BATCH = 100
 
-export async function bulkDelete(path: string, ids: string[]): Promise<BulkDeleteResult> {
-  const kept: string[] = []
-  for (let i = 0; i < ids.length; i += MAX_BATCH) {
-    const result = await request<BulkDeleteResult>(`${path}/bulk-delete`, {
-      method: 'POST',
-      body: JSON.stringify({ ids: ids.slice(i, i + MAX_BATCH) }),
-    })
-    kept.push(...result.kept)
-  }
-  return { kept }
-}
+/** For up to MAX_BATCH IDs. */
+export const bulkDelete = (path: string, ids: string[]) =>
+  request<BulkDeleteResult>(`${path}/bulk-delete`, {
+    method: 'POST',
+    body: JSON.stringify({ ids }),
+  })
 
 /** Gets the IDs from every page. */
 export async function listAllIds(

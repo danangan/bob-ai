@@ -26,7 +26,7 @@ class TaskRequest(BaseModel):
         ]
         | None
     ) = Field(default=None, description="Only for the user. The agent doesn't get it.")
-    instruction: str
+    instruction: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
     repo: RepoName | None = Field(
         default=None, description="Only optional with a system prompt"
     )

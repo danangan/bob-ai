@@ -11,10 +11,11 @@ interface Props {
   description: string
   emptyText: string
   variables: Variable[]
+  onEdit: () => void
   onDeleted: () => void
 }
 
-export function VariableList({ title, description, emptyText, variables, onDeleted }: Props) {
+export function VariableList({ title, description, emptyText, variables, onEdit, onDeleted }: Props) {
   return (
     <Card>
       <CardHeader>
@@ -40,6 +41,7 @@ export function VariableList({ title, description, emptyText, variables, onDelet
                 <Button asChild variant="outline" size="sm">
                   <a
                     href={variableHref(variable)}
+                    onClick={onEdit}
                     aria-label={`${variable.secret ? 'Replace' : 'Edit'} ${variable.name}`}
                   >
                     <Pencil /> {variable.secret ? 'Replace' : 'Edit'}

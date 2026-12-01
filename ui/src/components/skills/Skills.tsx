@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { listSkills, type ExtractionResult } from '@/api'
-import { ErrorAlert } from '@/components/common/ErrorAlert'
+import { LoadError } from '@/components/common/LoadError'
 import { PageLayout } from '@/components/page/PageLayout'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePolling } from '@/hooks/usePolling'
@@ -12,11 +12,6 @@ export function Skills() {
   const { data: skills, error, refresh } = usePolling(listSkills, null)
   const [extracted, setExtracted] = useState<ExtractionResult | null>(null)
 
-  async function finishReview() {
-    await refresh()
-    setExtracted(null)
-  }
-
   return (
     <PageLayout
       title="Skills"
@@ -26,13 +21,14 @@ export function Skills() {
         <SkillReview
           result={extracted}
           savedNames={skills?.map((skill) => skill.name) ?? []}
-          onSaved={finishReview}
-          onDiscard={() => setExtracted(null)}
+          onChanged={refresh}
+          onClose={() => setExtracted(null)}
         />
       ) : (
-        <SkillImport onExtracted={setExtracted} />
+        // It has to know which names would replace a saved skill
+        skills && !error && <SkillImport onExtracted={setExtracted} />
       )}
-      {error && <ErrorAlert>{error}</ErrorAlert>}
+      {error && <LoadError onRetry={refresh}>{error}</LoadError>}
       {!skills && !error && <Skeleton className="h-48" />}
       {skills && (
         <section className="grid gap-3">

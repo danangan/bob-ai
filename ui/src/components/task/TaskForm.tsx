@@ -50,7 +50,7 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
   const { pending: submitting, error, run } = useAction()
 
   const hasPrompt = systemPrompt.trim() !== ''
-  const canSubmit = repo !== null || hasPrompt
+  const canSubmit = instruction.trim() !== '' && (repo !== null || hasPrompt)
 
   function selectRepo(repo: Repository) {
     setRepo(repo)

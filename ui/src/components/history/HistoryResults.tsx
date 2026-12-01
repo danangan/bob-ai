@@ -1,9 +1,10 @@
 import { useCallback, useState, type ReactNode } from 'react'
-import { listAllIds, type BulkDeleteResult, type Filters, type Page } from '@/api'
+import { listAllIds, MAX_BATCH, type BulkDeleteResult, type Filters, type Page } from '@/api'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { Pagination } from '@/components/common/Pagination'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useAction } from '@/hooks/useAction'
 import { detailHref, type Section } from '@/hooks/useHashRoute'
 import { usePages } from '@/hooks/usePages'
 import { BulkActions } from './BulkActions'
@@ -18,6 +19,7 @@ export interface ResultsProps<T> {
   fetchPage: (limit: number, offset: number, filters: Filters) => Promise<Page<T>>
   renderItem: (item: T) => ReactNode
   getName: (item: T) => string
+  /** For up to MAX_BATCH IDs. */
   deleteItems: (ids: string[]) => Promise<BulkDeleteResult>
   /** What else deleting them does. */
   deleteDescription: string
@@ -45,6 +47,8 @@ export function HistoryResults<T extends { id: string }>({
   )
   const { items, total, error, page, pages, setPage, refresh } = usePages(fetchMatches, POLL_MS)
 
+  const selectAll = useAction()
+
   function select(ids: string[], checked: boolean) {
     setSelected((current) => {
       const next = new Set(current)
@@ -55,9 +59,19 @@ export function HistoryResults<T extends { id: string }>({
 
   async function deleteSelected() {
     try {
-      const { kept } = await deleteItems([...selected])
-      setSelected(new Set(kept))
-      return kept.length
+      const ids = [...selected]
+      let keptCount = 0
+      for (let i = 0; i < ids.length; i += MAX_BATCH) {
+        const batch = ids.slice(i, i + MAX_BATCH)
+        const { kept } = await deleteItems(batch)
+        // Right away, since the next batch could fail
+        select(
+          batch.filter((id) => !kept.includes(id)),
+          false,
+        )
+        keptCount += kept.length
+      }
+      return keptCount
     } finally {
       // Some may have been deleted even if it failed
       await refresh()
@@ -82,7 +96,11 @@ export function HistoryResults<T extends { id: string }>({
           total={total}
           description={deleteDescription}
           onSelect={select}
-          onSelectAll={async () => setSelected(new Set(await listAllIds(fetchMatches)))}
+          selectAll={{
+            ...selectAll,
+            run: () =>
+              selectAll.run(async () => setSelected(new Set(await listAllIds(fetchMatches)))),
+          }}
           onClear={() => setSelected(new Set())}
           onDelete={deleteSelected}
         />
@@ -96,6 +114,7 @@ export function HistoryResults<T extends { id: string }>({
                 <Checkbox
                   aria-label={`Select ${getName(item)}`}
                   checked={selected.has(item.id)}
+                  disabled={selectAll.pending}
                   onChange={(e) => select([item.id], e.target.checked)}
                 />
               </label>

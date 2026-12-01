@@ -8,11 +8,14 @@ interface Props {
   title: string
   description: string
   onSave: () => Promise<void>
+  /** Something that buttons change. When it changes, it's no longer shown as saved. */
+  unsavedKey?: string
   children: ReactNode
 }
 
-export function SettingsCard({ title, description, onSave, children }: Props) {
+export function SettingsCard({ title, description, onSave, unsavedKey, children }: Props) {
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const [savedKey, setSavedKey] = useState(unsavedKey)
   const [error, setError] = useState<string | null>(null)
 
   async function submit(e: FormEvent) {
@@ -22,6 +25,7 @@ export function SettingsCard({ title, description, onSave, children }: Props) {
     try {
       await onSave()
       setStatus('saved')
+      setSavedKey(unsavedKey)
     } catch (e) {
       setStatus('idle')
       setError(errorMessage(e))
@@ -45,7 +49,7 @@ export function SettingsCard({ title, description, onSave, children }: Props) {
               {status === 'saving' ? 'Saving…' : 'Save'}
             </Button>
             <span className="text-muted-foreground text-sm" role="status">
-              {status === 'saved' && 'Saved'}
+              {status === 'saved' && savedKey === unsavedKey && 'Saved'}
             </span>
           </div>
         </form>

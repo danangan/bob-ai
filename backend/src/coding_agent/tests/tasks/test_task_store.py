@@ -47,10 +47,10 @@ def test_title_is_optional(store):
     titled = store.create_task(request().model_copy(update={"title": "My title"}))
     assert store.get_task(titled)["title"] == "My title"
     assert store.get_task(store.create_task(request()))["title"] is None
-    assert TaskRequest(title=" Fix ", instruction="", repo="o/r").title == "Fix"
+    assert TaskRequest(title=" Fix ", instruction="Fix", repo="o/r").title == "Fix"
     for title in (" ", "a" * 81):
         with pytest.raises(ValueError):
-            TaskRequest(title=title, instruction="", repo="o/r")
+            TaskRequest(title=title, instruction="Fix", repo="o/r")
 
 
 def test_tasks_can_be_searched_and_filtered(store, path):

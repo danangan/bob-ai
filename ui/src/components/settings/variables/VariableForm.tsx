@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { saveVariable, type Variable } from '@/api'
 import { SegmentedControl } from '@/components/common/SegmentedControl'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -46,6 +47,7 @@ export function VariableForm({ target, variables, onSaved }: Props) {
       title="Add or replace"
       description="Integrations can use these. Changes apply right away."
       onSave={save}
+      unsavedKey={type}
     >
       <SegmentedControl label="Type" options={TYPES} value={type} onChange={setType} />
       <div className="grid gap-2">
@@ -85,6 +87,17 @@ export function VariableForm({ target, variables, onSaved }: Props) {
           required
         />
       </div>
+      {existing?.secret && !secret && (
+        <div key={name} className="grid gap-2">
+          <p className="text-destructive text-sm" role="status">
+            {name} is saved as a secret. Save it as plain text? Anyone who can read the app's
+            database could then see its value.
+          </p>
+          <Label className="cursor-pointer">
+            <Checkbox required /> Yes, save it as plain text
+          </Label>
+        </div>
+      )}
     </SettingsCard>
   )
 }

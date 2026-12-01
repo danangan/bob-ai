@@ -48,6 +48,8 @@ export function ConfirmButton({
   const { pending, error, run, clearError } = useAction()
 
   function changeOpen(open: boolean) {
+    // Otherwise, Escape would hide whether it failed
+    if (pending) return
     setOpen(open)
     clearError()
   }

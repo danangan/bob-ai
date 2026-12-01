@@ -4,20 +4,22 @@ import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAction } from '@/hooks/useAction'
+import { errorMessage } from '@/lib/errors'
 import { SkillDraftFields } from './SkillDraftFields'
 
 interface Props {
   result: ExtractionResult
   savedNames: string[]
-  onSaved: () => Promise<void>
-  onDiscard: () => void
+  /** Some may have been saved, even if others weren't. */
+  onChanged: () => Promise<void>
+  onClose: () => void
 }
 
 export interface ReviewedSkill extends SkillDraft {
   selected: boolean
 }
 
-export function SkillReview({ result, savedNames, onSaved, onDiscard }: Props) {
+export function SkillReview({ result, savedNames, onChanged, onClose }: Props) {
   const [skills, setSkills] = useState<ReviewedSkill[]>(() =>
     // Replacing a saved one has to be chosen
     result.skills.map((skill) => ({ ...skill, selected: !savedNames.includes(skill.name) })),
@@ -35,10 +37,21 @@ export function SkillReview({ result, savedNames, onSaved, onDiscard }: Props) {
   function submit(e: FormEvent) {
     e.preventDefault()
     run(async () => {
-      for (const { name, description, content, source } of selected) {
-        await saveSkill({ name, description, content, source })
+      const saved = new Set<number>()
+      for (const [index, skill] of skills.entries()) {
+        if (!skill.selected) continue
+        const { name, description, content, source } = skill
+        try {
+          await saveSkill({ name, description, content, source })
+          saved.add(index)
+        } catch (e) {
+          setSkills((current) => current.filter((_, i) => !saved.has(i)))
+          await onChanged()
+          throw new Error(`Could not save ${name}: ${errorMessage(e)}`)
+        }
       }
-      await onSaved()
+      await onChanged()
+      onClose()
     })
   }
 
@@ -85,7 +98,7 @@ export function SkillReview({ result, savedNames, onSaved, onDiscard }: Props) {
                   : `Save ${selected.length} ${selected.length === 1 ? 'skill' : 'skills'}`}
               </Button>
             )}
-            <Button type="button" variant="outline" disabled={pending} onClick={onDiscard}>
+            <Button type="button" variant="outline" disabled={pending} onClick={onClose}>
               {skills.length > 0 ? 'Discard' : 'Back'}
             </Button>
           </div>
