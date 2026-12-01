@@ -7,8 +7,13 @@ from pathlib import Path
 
 import pytest
 
+from coding_agent.core.chats.models import ChatRequest
+from coding_agent.core.chats.store import ChatStore
 from coding_agent.core.sandbox import cleanup
 from coding_agent.core.sandbox.lima import VM_PREFIX, WORKSPACE_DIR
+from coding_agent.core.tasks.models import RunStatus, TaskRequest
+from coding_agent.core.tasks.run_store import RunStore
+from coding_agent.core.tasks.store import TaskStore
 
 OLD = 48
 RECENT = 2
@@ -17,12 +22,22 @@ RECENT = 2
 class Host:
     def __init__(self, home: Path):
         self.workspaces = home / WORKSPACE_DIR
-        self.workspaces.mkdir()
+        self.workspaces.mkdir(parents=True)
         self.lima = home / ".lima"
         self.lima.mkdir()
         self.vms: list[dict] = []
         self.deleted: list[str] = []
         self.undeletable: set[str] = set()
+        self.database = home / "app.db"
+        self.chats = ChatStore(self.database)
+        self.tasks = TaskStore(self.database)
+        self.runs = RunStore(self.database)
+
+    def start_run(self) -> str:
+        self.tasks.create_task(TaskRequest(instruction="Fix", repo="owner/repo"))
+        run = self.runs.start_next_run()
+        assert run
+        return run.id
 
     def _make(self, path: Path, hours: float) -> Path:
         path.mkdir()
@@ -54,6 +69,15 @@ class Host:
 def host(tmp_path, monkeypatch):
     host = Host(tmp_path)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    env = {
+        "DATABASE_PATH": str(host.database),
+        "LLM_MODEL": "model",
+        "GH_AUTHOR_NAME": "name",
+        "GH_AUTHOR_EMAIL": "email",
+        "DEBUG": "false",
+    }
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
     monkeypatch.setattr(cleanup.shutil, "which", lambda name: name)
     monkeypatch.setattr(cleanup.subprocess, "run", host.run)
     return host
@@ -113,6 +137,48 @@ def test_keeps_active_or_recent(host, monkeypatch, status, vm_hours, workspace_h
     run(monkeypatch, "--delete")
     assert host.deleted == []
     assert workspace.exists()
+
+
+@pytest.mark.parametrize("has_vm", [False, True])
+def test_keeps_chats_and_unfinished_runs(host, monkeypatch, has_vm):
+    chat, deleted_chat = [
+        host.chats.create_chat(ChatRequest(message="Hi"), "model") for _ in range(2)
+    ]
+    host.chats.delete_chat(deleted_chat)
+    finished = host.start_run()
+    host.runs.finish_run(finished, RunStatus.SUCCESS, "done")
+    running = host.start_run()
+    cancelling = host.start_run()
+    task_id = host.runs.get_run_input(cancelling).task_id
+    assert host.tasks.cancel_task(task_id)
+
+    folders = {}
+    for id in (chat, deleted_chat, finished, running, cancelling):
+        folders[id] = host.add_workspace(id)
+        if has_vm:
+            host.add_vm(vm_name(id))
+    run(monkeypatch, "--delete")
+    kept = {id for id, folder in folders.items() if folder.exists()}
+    assert kept == {chat, running, cancelling}
+    removed = {vm_name(deleted_chat), vm_name(finished)}
+    assert set(host.deleted) == (removed if has_vm else set())
+
+
+@pytest.mark.parametrize("content", [None, b"", b"not a database" * 100])
+def test_deletes_nothing_if_the_database_cannot_be_read(host, monkeypatch, content):
+    workspace = host.add_workspace(API_ID)
+    host.add_vm(vm_name(API_ID))
+    host.database.unlink()
+    if content is not None:
+        host.database.write_bytes(content)
+    with pytest.raises(SystemExit) as e:
+        run(monkeypatch, "--delete")
+    assert e.value.code not in (None, 0)
+    assert workspace.exists()
+    assert host.deleted == []
+    # It doesn't create or change it
+    actual = host.database.read_bytes() if host.database.exists() else None
+    assert actual == content
 
 
 def test_ignores_anything_not_named_like_a_sandbox(host, monkeypatch, tmp_path):
