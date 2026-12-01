@@ -28,8 +28,10 @@ def upgrade(path: Path):
             # Another process may have just upgraded it
             if _is_outdated(conn):
                 _back_up(path)
-                _add_runs(conn)
-                _remove_task_status(conn)
+                if _version(conn) < 1:
+                    _add_runs(conn)
+                    _remove_task_status(conn)
+                _add_title(conn)
                 conn.execute(f"PRAGMA user_version = {VERSION}")
             conn.execute("COMMIT")
         except BaseException:
@@ -44,9 +46,12 @@ def _connect(path: Path) -> sqlite3.Connection:
     return conn
 
 
+def _version(conn: sqlite3.Connection) -> int:
+    return conn.execute("PRAGMA user_version").fetchone()[0]
+
+
 def _is_outdated(conn: sqlite3.Connection) -> bool:
-    version = conn.execute("PRAGMA user_version").fetchone()[0]
-    return version < VERSION and bool(_columns(conn, "tasks"))
+    return _version(conn) < VERSION and bool(_columns(conn, "tasks"))
 
 
 def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
@@ -122,3 +127,7 @@ def _remove_task_status(conn: sqlite3.Connection):
     conn.execute("ALTER TABLE tasks DROP COLUMN result")
     conn.execute("DROP INDEX IF EXISTS logs_id")
     conn.execute("ALTER TABLE logs RENAME COLUMN id TO run_id")
+
+
+def _add_title(conn: sqlite3.Connection):
+    conn.execute("ALTER TABLE tasks ADD COLUMN title TEXT")

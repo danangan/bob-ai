@@ -4,7 +4,7 @@ import uuid
 from dataclasses import dataclass
 
 from ..models import ChatRequest, ReplyStatus
-from .sqlite import SQLiteStore, now
+from .sqlite import SQLiteStore, contains, now
 
 MAX_TITLE_CHARS = 80
 
@@ -103,15 +103,23 @@ class ChatStore(SQLiteStore):
             ],
         )
 
-    def list_chats(self, limit: int, offset: int = 0) -> dict:
-        """Returns a page of chats, latest activity first, and the total number of
-        chats."""
+    def list_chats(
+        self,
+        limit: int,
+        offset: int = 0,
+        search: str = "",
+        has_repo: bool | None = None,
+    ) -> dict:
+        """Returns a page of matching chats, latest activity first, and the total number
+        of them. Searches the title and repo."""
         return self._get_page(
             "id, title, repo, updated_at",
-            "chats",
+            f"chats WHERE {contains('title', 'repo')}"
+            " AND (? IS NULL OR (repo IS NOT NULL) = ?)",
             "updated_at DESC, rowid DESC",
             limit,
             offset,
+            (search, search, has_repo, has_repo),
         )
 
     def get_chat(self, chat_id: str) -> dict | None:

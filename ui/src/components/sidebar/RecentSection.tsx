@@ -46,7 +46,7 @@ export function RecentSection({ section, label, route, items = [], error }: Prop
           </p>
         )}
         {items.length > 0 && (
-          <ul className="grid gap-1" aria-label={`Recent ${label.toLowerCase()}`}>
+          <ul className="grid gap-1" aria-label={label}>
             {items.map((item) => (
               <li key={item.id} className="min-w-0">
                 <SidebarLink

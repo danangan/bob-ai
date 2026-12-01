@@ -21,6 +21,13 @@ RepoName = Annotated[
 
 
 class TaskRequest(BaseModel):
+    title: (
+        Annotated[
+            str,
+            StringConstraints(strip_whitespace=True, min_length=1, max_length=80),
+        ]
+        | None
+    ) = Field(default=None, description="Only for the user. The agent doesn't get it.")
     instruction: str
     repo: RepoName
     base_branch: str = "main"

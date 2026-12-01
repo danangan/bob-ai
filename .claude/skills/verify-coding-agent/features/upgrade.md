@@ -19,11 +19,11 @@ After an app update, a user keeps the chats, tasks, runs, logs and schedules fro
 
 Preconditions:
 
-- A new run started with `up --old-database` instead of `up`. It uses [made-up data](../fixtures/v0.sql) from before versions were numbered. Otherwise, follow the [baseline](./README.md#baseline-preconditions).
+- A new run started with `up --old-database v0` instead of `up`. It uses [made-up data](../fixtures/) from that version. **Then repeat every step in another run with `v1`.** Otherwise, follow the [baseline](./README.md#baseline-preconditions).
 
 Steps:
 
-- **Check the upgrade and backup.** Run `v db "PRAGMA user_version"`, `v db "PRAGMA user_version" backup` and `v db "SELECT id, status FROM tasks ORDER BY id" backup`. The database has the `VERSION` in `task_db.py`, and the backup has 0. The backup still has all five tasks and their old statuses.
+- **Check the upgrade and backup.** Run `v db "PRAGMA user_version"`, `v db "PRAGMA user_version" backup`, `v db "SELECT id FROM tasks ORDER BY id" backup` and `v db "SELECT COUNT(*) AS without_title FROM tasks WHERE title IS NULL"`. The database has the `VERSION` in `task_db.py`, and the backup has the old version. Both have all five tasks, none with a title.
 - **See old results.** Open the finished task from the history. Run `v click link "Task"`, `v open "Old finished job"`, `v wait "Second attempt worked"`, `v wait "old-run-1"` and `v capture upgrade/history`. Both runs are listed, newest first.
 - **See old logs.** Check which run has the log. Run `v db "SELECT run_id, json_extract(log, '$.content') AS content FROM logs WHERE run_id IN ('old-run-1', 'old-run-2') ORDER BY run_id"` and `v api GET /runs/old-run-2/logs`. Each run still has its own log.
 - **See a task that never ran.** Open it. Run `v click link "Task"`, `v open "Old unstarted job"`, `v wait "Cancelled"`, `v wait "No runs yet"` and `v capture upgrade/never-ran`. It's still cancelled, with no runs.
@@ -34,8 +34,8 @@ Steps:
 
 ## Gotchas
 
-- Don't replace the made-up data with a copy of the user's database, or update its schema. If the current version changes, keep this fixture and add one for the version being replaced.
+- Don't replace the made-up data with a copy of the user's database, or update the schemas. If the current version changes, keep these fixtures and add one for the version being replaced.
 - `v up` saves the stub LLM server's settings after the upgrade, so this doesn't prove that saved settings and secrets are kept.
-- This only starts from the last database before versions were numbered. `test_upgrade.py` covers older ones, failed upgrades, simultaneous upgrades and waiting for an older worker.
+- `v0` is the last database before versions were numbered. `test_upgrade.py` covers older ones, failed upgrades, simultaneous upgrades and waiting for an older worker.
 - Going back to an older version with the backup isn't covered.
 - Deleting the VM of `old-run-3` isn't covered, since it never had one.

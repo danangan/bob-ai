@@ -84,8 +84,8 @@ class FakeTaskStore:
         del self.statuses[task_id]
         return True
 
-    def list_tasks(self, limit, offset):
-        self.task_pages.append((limit, offset))
+    def list_tasks(self, limit, offset, search, status, scheduled):
+        self.task_pages.append((limit, offset, search, status, scheduled))
         return {"items": [], "total": 0}
 
     def get_run_input(self, run_id):

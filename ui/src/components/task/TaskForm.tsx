@@ -30,9 +30,13 @@ const DEFAULT_SCHEDULE: Schedule = {
   monthDay: '1',
 }
 
+/** The most the API accepts. */
+const MAX_TITLE_CHARS = 80
+
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
 export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
+  const [title, setTitle] = useState('')
   const [instruction, setInstruction] = useState('')
   const [repo, setRepo] = useState<Repository | null>(null)
   const [baseBranch, setBaseBranch] = useState('main')
@@ -53,6 +57,7 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
     if (!repo) return
     await run(async () => {
       const { id } = await createTask({
+        title: title.trim() || undefined,
         instruction: instruction.trim(),
         repo: repo.full_name,
         base_branch: baseBranch.trim() || repo.default_branch,
@@ -113,6 +118,16 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
         subtitle="The agent works on the repo and opens a pull request."
         panel={panel}
       >
+        <div className="grid gap-2">
+          <Label htmlFor="title">Title (optional)</Label>
+          <Input
+            id="title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="A short name to find it by"
+            maxLength={MAX_TITLE_CHARS}
+          />
+        </div>
         <div className="flex flex-1 flex-col gap-2">
           <Label htmlFor="instruction">Instruction</Label>
           <Textarea

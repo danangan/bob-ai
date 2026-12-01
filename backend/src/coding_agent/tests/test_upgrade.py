@@ -60,6 +60,40 @@ CREATE UNIQUE INDEX runs_unfinished
     + LOGS_SCHEMA
 )
 
+# Before titles
+VERSION_1_SCHEMA = """
+CREATE TABLE tasks (
+    id TEXT PRIMARY KEY,
+    instruction TEXT NOT NULL,
+    repo TEXT NOT NULL,
+    base_branch TEXT NOT NULL,
+    model TEXT,
+    queued INTEGER NOT NULL CHECK (queued IN (0, 1)),
+    schedule TEXT, -- Cron, or NULL for a one-time task
+    timezone TEXT,
+    next_run_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE runs (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    status TEXT NOT NULL,
+    result TEXT,
+    started_at TEXT NOT NULL,
+    finished_at TEXT
+);
+CREATE INDEX runs_task_id ON runs (task_id, started_at);
+CREATE UNIQUE INDEX runs_unfinished
+    ON runs (task_id) WHERE status IN ('running', 'cancelling');
+CREATE TABLE logs (
+    run_id TEXT NOT NULL,
+    log TEXT NOT NULL CHECK (json_valid(log))
+);
+CREATE INDEX logs_run_id ON logs (run_id);
+PRAGMA user_version = 1;
+"""
+
 
 @pytest.fixture
 def path(tmp_path):
@@ -182,11 +216,13 @@ def test_upgrade_keeps_everything(latest, backup):
     assert sorted(queued) == ["queued", "retried", "scheduled-retry"]
 
 
-def test_upgraded_and_new_databases_have_the_same_tables(latest, tmp_path):
-    upgrade(latest)
+@pytest.mark.parametrize("schema", [RUNS_SCHEMA, VERSION_1_SCHEMA])
+def test_upgraded_and_new_databases_have_the_same_tables(path, tmp_path, schema):
+    create(path, schema)
+    upgrade(path)
     new = tmp_path / "new.db"
-    for path in (latest, new):
-        TaskStore(path)
+    for db in (path, new):
+        TaskStore(db)
 
     def tables(path):
         return {
@@ -206,10 +242,35 @@ def test_upgraded_and_new_databases_have_the_same_tables(latest, tmp_path):
             " ORDER BY name",
         )
 
-    assert tables(latest) == tables(new)
-    assert indexes(latest) == indexes(new)
-    for path in (latest, new):
-        assert execute(path, "PRAGMA user_version") == [(VERSION,)]
+    assert tables(path) == tables(new)
+    assert indexes(path) == indexes(new)
+    for db in (path, new):
+        assert execute(db, "PRAGMA user_version") == [(VERSION,)]
+
+
+def test_upgrade_from_version_1_only_adds_titles(path, backup):
+    create(path, VERSION_1_SCHEMA)
+    for id, queued in (("queued", 1), ("done", 0)):
+        execute(
+            path,
+            "INSERT INTO tasks (id, instruction, repo, base_branch, queued,"
+            " created_at, updated_at) VALUES (?, 'Fix', 'o/r', 'main', ?, '1', '2')",
+            id,
+            queued,
+        )
+    add_run(path, "run", "done", "success", "1", "result")
+    add_log(path, "run", "log")
+    before = dump(path)
+    tasks_before = execute(path, "SELECT * FROM tasks")
+    upgrade(path)
+
+    assert dump(backup) == before
+    assert execute(path, "SELECT * FROM tasks") == [(*t, None) for t in tasks_before]
+    tasks, runs = TaskStore(path), RunStore(path)
+    statuses = [tasks.get_task(id)["status"] for id in ("queued", "done")]
+    assert statuses == [TaskStatus.PENDING, TaskStatus.SUCCESS]
+    assert runs.list_runs("done", 1)["items"][0]["result"] == "result"
+    assert contents(runs, "run") == ["log"]
 
 
 def test_backup_is_private_and_complete(latest, backup):

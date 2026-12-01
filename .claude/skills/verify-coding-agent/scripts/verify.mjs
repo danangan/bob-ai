@@ -7,8 +7,8 @@ import { control, fingerprint, PYTHON, REPO, runPaths, SKILL } from './common.mj
 
 const USAGE = `usage: verify [--run <name>] <command>
 
-  up [--old-database]             Start an isolated app and open its UI. With the option,
-                                  its made-up data is from before database versions.
+  up [--old-database <v0|v1>]     Start an isolated app and open its UI. With the option,
+                                  its made-up data is from that database version.
   doctor                          Check the run without changing anything
   down                            Stop the run and keep its evidence
 
@@ -17,6 +17,7 @@ const USAGE = `usage: verify [--run <name>] <command>
   click <role> <name>             Click by ARIA role and exact name
   open <text>                     Click the link in the main area that contains text
   fill <label> <value>            Fill in a field by its exact label
+  select <label> <option>         Choose an option by the field's and option's exact labels
   press <key>                     Press a key, such as Enter
   wait <text> [seconds]           Wait until text is visible (default: 10)
   gone <text> [seconds]           Wait until text isn't visible (default: 10)
@@ -29,7 +30,7 @@ const USAGE = `usage: verify [--run <name>] <command>
   db <sql> [backup]               Query this run's database, or its backup (read-only)
   logs <api|worker|llm|browser|supervisor>`
 
-const PAGE_COMMANDS = ['goto', 'reload', 'click', 'open', 'fill', 'press', 'wait', 'gone', 'system-theme', 'resize', 'snapshot', 'capture', 'api']
+const PAGE_COMMANDS = ['goto', 'reload', 'click', 'open', 'fill', 'select', 'press', 'wait', 'gone', 'system-theme', 'resize', 'snapshot', 'capture', 'api']
 const LOGS = ['api', 'worker', 'llm', 'browser', 'supervisor']
 const UP_MS = 240_000
 const DOWN_MS = 30_000
@@ -75,7 +76,10 @@ function ownProcesses() {
 }
 
 async function up() {
-  if (args.length > 1 || (args[0] && args[0] !== '--old-database')) throw new Error('up only accepts --old-database')
+  const [option, version] = args
+  if (option && (option !== '--old-database' || !['v0', 'v1'].includes(version) || args.length > 2)) {
+    throw new Error('up only accepts --old-database v0 or --old-database v1')
+  }
   for (const [file, fix] of [
     [PYTHON, 'cd backend && uv sync'],
     [path.join(REPO, 'ui/node_modules/vite'), 'cd ui && npm ci'],
@@ -91,7 +95,7 @@ async function up() {
   }
   for (const dir of [paths.home, paths.logs, path.join(paths.dir, 'tmp')]) mkdirSync(dir)
   writeFileSync(path.join(paths.dir, 'empty.env'), '')
-  if (args[0]) createOldDatabase()
+  if (version) createOldDatabase(version)
   const artifacts = path.join(SKILL, 'artifacts', `${run}-${new Date().toISOString().replace(/[:.]/g, '-')}`)
   mkdirSync(artifacts, { recursive: true })
 
@@ -115,14 +119,14 @@ async function up() {
   return JSON.parse(readFileSync(paths.state, 'utf8'))
 }
 
-function createOldDatabase() {
+function createOldDatabase(version) {
   mkdirSync(path.dirname(paths.db), { recursive: true })
   const script = `
 import pathlib, sqlite3, sys
 conn = sqlite3.connect(sys.argv[1])
 conn.executescript(pathlib.Path(sys.argv[2]).read_text())
 conn.close()`
-  execFileSync(PYTHON, ['-I', '-c', script, paths.db, path.join(SKILL, 'fixtures/v0.sql')])
+  execFileSync(PYTHON, ['-I', '-c', script, paths.db, path.join(SKILL, `fixtures/${version}.sql`)])
 }
 
 async function doctor() {

@@ -1,5 +1,17 @@
 import { listChats } from '@/api'
-import { HistoryList } from '@/components/HistoryList'
+import { HistoryList, type FilterSelect } from '@/components/HistoryList'
+
+const SELECTS: FilterSelect[] = [
+  {
+    name: 'has_repo',
+    label: 'Repository',
+    options: [
+      { value: '', label: 'All chats' },
+      { value: 'true', label: 'With a repository' },
+      { value: 'false', label: 'Without a repository' },
+    ],
+  },
+]
 
 export function ChatHistory() {
   return (
@@ -7,6 +19,8 @@ export function ChatHistory() {
       section="chat"
       title="Chat history"
       emptyText="No chats yet."
+      searchLabel="Search chats"
+      selects={SELECTS}
       fetchPage={listChats}
       renderItem={(chat) => (
         <>

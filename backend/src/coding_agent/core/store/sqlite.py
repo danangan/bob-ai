@@ -18,6 +18,14 @@ def now() -> str:
     return to_text(datetime.now(UTC))
 
 
+def contains(*columns: str) -> str:
+    """SQL for whether any of the columns contains some text, which is a parameter for
+    each column. Empty text matches any column that isn't NULL. Only ignores the case of
+    ASCII letters."""
+    matches = " OR ".join(f"instr(lower({column}), lower(?))" for column in columns)
+    return f"({matches})"
+
+
 class SQLiteStore:
     schema: str
 

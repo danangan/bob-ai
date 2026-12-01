@@ -13,7 +13,9 @@ class ChatStoreProtocol(Protocol):
 
     def send_message(self, chat_id: str, message: str) -> bool: ...
 
-    def list_chats(self, limit: int, offset: int) -> dict: ...
+    def list_chats(
+        self, limit: int, offset: int, search: str, has_repo: bool | None
+    ) -> dict: ...
 
     def get_chat(self, chat_id: str) -> dict | None: ...
 
@@ -32,8 +34,13 @@ def create_chat_router(
         return {"id": chat_store.create_chat(request, model)}
 
     @router.get("")
-    def list_chats(limit: int = Query(10, ge=1, le=100), offset: int = Query(0, ge=0)):
-        return chat_store.list_chats(limit, offset)
+    def list_chats(
+        limit: int = Query(10, ge=1, le=100),
+        offset: int = Query(0, ge=0),
+        search: str = Query("", max_length=200),
+        has_repo: bool | None = None,
+    ):
+        return chat_store.list_chats(limit, offset, search.strip(), has_repo)
 
     @router.get("/{chat_id}")
     def get_chat(chat_id: str):

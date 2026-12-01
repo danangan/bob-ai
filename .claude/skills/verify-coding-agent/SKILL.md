@@ -37,7 +37,7 @@ v() { .claude/skills/verify-coding-agent/scripts/verify.mjs --run my-run "$@"; }
 v up
 ```
 
-To test a database upgrade, use `v up --old-database`. Its [made-up data](fixtures/v0.sql) is from before database versions. Never copy the user's database.
+To test a database upgrade, use `v up --old-database v0` or `v1`. Each has the same [made-up data](fixtures/), in that version's format. Never copy the user's database.
 
 It's ready when `v up` prints JSON, usually in under a minute. By then, the database has the stub LLM server's settings, the worker has logged `Worker ready`, and the UI's main navigation is visible. If it fails, it cleans up and prints where the logs are.
 
@@ -61,6 +61,7 @@ Choose a journey from the [feature map](features/README.md). Run `v` without a c
 v click link "New chat"        # ARIA role and exact name
 v open "Sum job"               # Link in the main area that contains this text
 v fill "Message" "Hello"       # Exact label
+v select "Status" "Failed"     # Exact labels of the list and option
 v press Enter
 v wait "Stub reply: ok" 30     # Not case-sensitive, and matches part of the text
 v snapshot                     # Shows roles and names

@@ -23,7 +23,7 @@ export function Sidebar({ route, chats, tasks }: Props) {
   const newSection = route.section !== 'settings' && route.view === 'new' ? route.section : null
 
   return (
-    <div className="text-sidebar-foreground grid max-h-[40vh] min-h-0 grid-cols-[1fr_auto] grid-rows-[auto_minmax(0,1fr)] md:max-h-none md:grid-cols-1 md:grid-rows-[auto_minmax(0,1fr)_auto]">
+    <div className="text-sidebar-foreground grid max-h-[44vh] min-h-0 grid-cols-[1fr_auto] grid-rows-[auto_minmax(0,1fr)] md:max-h-none md:grid-cols-1 md:grid-rows-[auto_minmax(0,1fr)_auto]">
       <div className="flex items-center gap-3 px-5 py-4 font-semibold">
         <Logo />
         Coding Agent
@@ -46,18 +46,18 @@ export function Sidebar({ route, chats, tasks }: Props) {
         </div>
         <RecentSection
           section="chat"
-          label="Chats"
+          label="Recent chats"
           route={route}
           items={chats.data?.map((chat) => ({ id: chat.id, label: chat.title }))}
           error={chats.error}
         />
         <RecentSection
           section="task"
-          label="Tasks"
+          label="Recent tasks"
           route={route}
           items={tasks.data?.map((task) => ({
             id: task.id,
-            label: task.instruction,
+            label: task.title ?? task.instruction,
             icon: <StatusDot status={task.status} />,
           }))}
           error={tasks.error}

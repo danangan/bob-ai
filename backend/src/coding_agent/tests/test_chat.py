@@ -144,6 +144,24 @@ def test_chats_are_separate_and_listed_by_latest_activity(chat_store):
         assert page["total"] == 2
 
 
+def test_chats_can_be_searched_and_filtered(chat_store):
+    def search(text="", has_repo=None):
+        page = chat_store.list_chats(10, 0, text, has_repo)
+        assert page["total"] == len(page["items"])
+        return [chat["id"] for chat in page["items"]]
+
+    plain = chat_store.create_chat(ChatRequest(message="Explain Docker"), "model-a")
+    repo = chat_store.create_chat(
+        ChatRequest(message="Fix the build", repo="acme/docker-app"), "model-a"
+    )
+    assert search() == [repo, plain]
+    assert search("DOCKER") == [repo, plain]
+    assert search("build") == [repo]
+    assert search("%") == []
+    assert search(has_repo=True) == [repo]
+    assert search("docker", has_repo=False) == [plain]
+
+
 def test_delete(chat_store):
     pending, running = create(chat_store, "One"), create(chat_store, "Two")
     assert chat_store.delete_chat(pending)

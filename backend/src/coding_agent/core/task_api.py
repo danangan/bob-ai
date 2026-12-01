@@ -1,10 +1,10 @@
 from collections.abc import Callable
-from typing import Protocol
+from typing import Annotated, Protocol
 
 from fastapi import APIRouter, HTTPException, Query, status
 
 from .api_errors import check_changed
-from .models import TaskRequest
+from .models import TaskRequest, TaskStatus
 from .store.run import RunInput
 
 
@@ -13,7 +13,14 @@ class TaskStoreProtocol(Protocol):
 
     def get_task(self, task_id: str) -> dict | None: ...
 
-    def list_tasks(self, limit: int, offset: int) -> dict: ...
+    def list_tasks(
+        self,
+        limit: int,
+        offset: int,
+        search: str,
+        status: TaskStatus | None,
+        scheduled: bool | None,
+    ) -> dict: ...
 
     def retry_task(self, task_id: str) -> bool: ...
 
@@ -46,8 +53,16 @@ def create_task_router(
         return {"id": task_store.create_task(task)}
 
     @router.get("/tasks")
-    def list_tasks(limit: int = Query(10, ge=1, le=100), offset: int = Query(0, ge=0)):
-        return task_store.list_tasks(limit, offset)
+    def list_tasks(
+        limit: int = Query(10, ge=1, le=100),
+        offset: int = Query(0, ge=0),
+        search: str = Query("", max_length=200),
+        task_status: Annotated[TaskStatus | None, Query(alias="status")] = None,
+        scheduled: bool | None = None,
+    ):
+        return task_store.list_tasks(
+            limit, offset, search.strip(), task_status, scheduled
+        )
 
     @router.get("/tasks/{task_id}")
     def get_task(task_id: str):

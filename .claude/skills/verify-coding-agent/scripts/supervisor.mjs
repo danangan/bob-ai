@@ -235,6 +235,10 @@ function createCommands(page, apiUrl, state) {
       await page.getByLabel(label, { exact: true }).fill(value)
       return 'filled'
     },
+    select: async (label, option) => {
+      await page.getByLabel(label, { exact: true }).selectOption({ label: option })
+      return 'selected'
+    },
     press: async (key) => {
       await page.keyboard.press(key)
       return page.url()

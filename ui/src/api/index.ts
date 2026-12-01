@@ -3,6 +3,7 @@ import type {
   Chat,
   ChatRequest,
   ChatSummary,
+  Filters,
   GitHubConfig,
   LLMConfig,
   ModelList,
@@ -18,6 +19,14 @@ import type {
 
 export { checkHealth } from './client'
 export * from './types'
+
+function pageQuery(limit: number, offset: number, filters: Filters) {
+  const query = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+  for (const [name, value] of Object.entries(filters)) {
+    if (value) query.set(name, value)
+  }
+  return query
+}
 
 export const createTask = (task: TaskRequest) =>
   request<{ id: string }>('/tasks', { method: 'POST', body: JSON.stringify(task) })
@@ -37,8 +46,9 @@ export const listModels = () => request<ModelList>('/models')
 
 export const listRepos = () => request<Repository[]>('/repos')
 
-export const listTasks = (limit: number, offset: number) =>
-  request<Page<Task>>(`/tasks?limit=${limit}&offset=${offset}`)
+/** Filters: search, status and scheduled. */
+export const listTasks = (limit: number, offset: number, filters: Filters = {}) =>
+  request<Page<Task>>(`/tasks?${pageQuery(limit, offset, filters)}`)
 
 export const getTask = (id: string) => request<Task>(`/tasks/${encodeURIComponent(id)}`)
 
@@ -62,8 +72,9 @@ const chatPath = (id: string) => `/chats/${encodeURIComponent(id)}`
 export const createChat = (chat: ChatRequest) =>
   request<{ id: string }>('/chats', { method: 'POST', body: JSON.stringify(chat) })
 
-export const listChats = (limit: number, offset: number) =>
-  request<Page<ChatSummary>>(`/chats?limit=${limit}&offset=${offset}`)
+/** Filters: search and has_repo. */
+export const listChats = (limit: number, offset: number, filters: Filters = {}) =>
+  request<Page<ChatSummary>>(`/chats?${pageQuery(limit, offset, filters)}`)
 
 export const getChat = (id: string) => request<Chat>(chatPath(id))
 

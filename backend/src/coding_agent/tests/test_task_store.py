@@ -43,10 +43,67 @@ def test_tasks_are_paged_newest_first(store):
         assert page["total"] == 3
 
 
+def test_title_is_optional(store):
+    titled = store.create_task(request().model_copy(update={"title": "My title"}))
+    assert store.get_task(titled)["title"] == "My title"
+    assert store.get_task(store.create_task(request()))["title"] is None
+    assert TaskRequest(title=" Fix ", instruction="", repo="o/r").title == "Fix"
+    for title in (" ", "a" * 81):
+        with pytest.raises(ValueError):
+            TaskRequest(title=title, instruction="", repo="o/r")
+
+
+def test_tasks_can_be_searched_and_filtered(store, path):
+    def create(title, instruction, repo="owner/repo", schedule=None):
+        return store.create_task(
+            TaskRequest(
+                title=title, instruction=instruction, repo=repo, schedule=schedule
+            )
+        )
+
+    def search(text="", status=None, scheduled=None):
+        page = store.list_tasks(10, 0, text, status, scheduled)
+        assert page["total"] == len(page["items"])
+        return [task["id"] for task in page["items"]]
+
+    failed = create("Login page", "Fix the 100% CPU bug")
+    runs = RunStore(path)
+    runs.finish_run(runs.start_next_run().id, RunStatus.FAILED, "broken")
+    cancelled = create(None, "Update the LOGIN docs")
+    store.cancel_task(cancelled)
+    pending = create(None, "Add tests", "acme/shop")
+
+    assert search() == [pending, cancelled, failed]
+    assert search("login") == [cancelled, failed]
+    assert search("ACME/") == [pending]
+    # Not wildcards
+    assert search("%") == search("100%") == [failed]
+    assert search("_") == search("missing") == []
+    assert search(status=TaskStatus.PENDING) == [pending]
+    assert search(status=TaskStatus.SUCCESS) == []
+    assert search("login", TaskStatus.CANCELLED) == [cancelled]
+
+    page = store.list_tasks(1, 1, "login")
+    assert ([task["id"] for task in page["items"]], page["total"]) == ([failed], 2)
+
+    scheduled = create(None, "Check the login logs", schedule="0 9 * * *")
+    assert search(scheduled=True) == [scheduled]
+    assert search(scheduled=False) == [pending, cancelled, failed]
+    assert search("login", scheduled=False) == [cancelled, failed]
+    assert search("login", TaskStatus.SCHEDULED, True) == [scheduled]
+    assert search("login", TaskStatus.FAILED, True) == []
+
+
 def test_tasks_api_pages(client, task_store):
     assert client.get("/tasks").json() == {"items": [], "total": 0}
     client.get("/tasks?limit=5&offset=10")
-    assert task_store.task_pages == [(10, 0), (5, 10)]
+    client.get("/tasks?search=%20fix%20&status=failed&scheduled=false")
+    assert task_store.task_pages == [
+        (10, 0, "", None, None),
+        (5, 10, "", None, None),
+        (10, 0, "fix", TaskStatus.FAILED, False),
+    ]
+    assert client.get("/tasks?status=unknown").status_code == 422
     assert client.get("/tasks?limit=0").status_code == 422
     assert client.get("/tasks?offset=-1").status_code == 422
 

@@ -30,6 +30,6 @@ Steps:
 
 ## Gotchas
 
-- Use exact names. `Chat` and `Task` are links in the submenu, while `Chats` and `Tasks` are buttons that open and close the recent lists.
+- Use exact names. `Chat` and `Task` are links in the submenu, while `Recent chats` and `Recent tasks` are buttons that open and close those lists.
 - Reloading the page opens the submenu again.
 - Open the screenshots to check which item is highlighted.

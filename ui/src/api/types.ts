@@ -8,6 +8,7 @@ export type ReplyStatus = 'pending' | 'running' | 'success' | 'failed'
 
 export interface Task {
   id: string
+  title: string | null
   instruction: string
   repo: string
   base_branch: string
@@ -34,7 +35,11 @@ export interface Page<T> {
   total: number
 }
 
+/** Query parameters. Empty ones are left out. */
+export type Filters = Record<string, string>
+
 export interface TaskRequest {
+  title?: string
   instruction: string
   repo: string
   base_branch: string

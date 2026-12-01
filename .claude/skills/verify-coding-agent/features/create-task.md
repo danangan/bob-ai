@@ -5,6 +5,7 @@ A user can give the agent one-time or scheduled work on a GitHub repository. **I
 ## Sub-features
 
 - `task-repository` chooses a GitHub repository.
+- `task-title` gives the task an optional title.
 - `task-create-once` creates a one-time task.
 - `task-create-scheduled` creates a scheduled task.
 
@@ -22,10 +23,10 @@ Preconditions:
 Steps:
 
 - **Open the form.** Choose `New task`. Run `v click link "New task"` and `v wait "verify-model (default)"`. The form has the default model.
-- **Enter the task.** Enter an instruction. Run `v fill "Instruction" "Update the readme"`. The field has the instruction.
+- **Enter the task.** Enter a title and an instruction. Run `v fill "Title (optional)" "Readme"` and `v fill "Instruction" "Update the readme"`. Both fields are filled in.
 - **Preview a schedule.** Choose `Scheduled`. Run `v click button "Scheduled"`, `v wait "Every day at 09:00"` and `v capture create-task/schedule`. The default daily schedule and its time zone are shown.
 - **Record what's missing.** Run `v wait "Set up the GitHub App in Settings"` and `v capture create-task/blocked`. The repository field explains the problem, and `Create task` is disabled.
-- **Choose a repository.** Open the list. Run `v click combobox "Repository"`. With GitHub connected, the list opens. **Here, the command fails after 10 seconds, because the field is disabled.** Stop, and report `task-repository`, `task-create-once` and `task-create-scheduled` as failed.
+- **Choose a repository.** Open the list. Run `v click combobox "Repository"`. With GitHub connected, the list opens. **Here, the command fails after 10 seconds, because the field is disabled.** Stop, and report `task-repository`, `task-title`, `task-create-once` and `task-create-scheduled` as failed.
 
 ## Gotchas
 

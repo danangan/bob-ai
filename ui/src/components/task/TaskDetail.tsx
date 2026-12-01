@@ -76,10 +76,11 @@ export function TaskDetail({ id, onChanged, onDeleted }: Props) {
     <PageLayout
       title={
         <>
-          <span className="break-all">{task.repo}</span>
+          <span className="break-words">{task.title ?? task.repo}</span>
           <StatusBadge status={task.status} />
         </>
       }
+      subtitle={task.title && task.repo}
       actions={actions}
       panel={
         <SidePanel title="Details">

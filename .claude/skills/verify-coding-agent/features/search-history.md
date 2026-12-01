@@ -1,0 +1,48 @@
+# Search the history
+
+A user can find any chat or task by searching and filtering its history, not only the ones on the current page. Tasks can have a title, which is shown instead of the repository or instruction.
+
+## Sub-features
+
+- `search-task-title` shows a task's title in the history, sidebar and task page.
+- `search-tasks` searches titles, instructions and repositories.
+- `search-task-filters` filters tasks by type and status, along with the search.
+- `search-chats` searches chats' titles and repositories.
+- `search-chat-filter` filters chats by whether they have a repository.
+- `search-pages` finds results from other pages, and starts from their first page.
+- `search-empty` says when nothing matches.
+
+## How to get to it (user POV)
+
+- Choose `Chat` or `Task` in the `History` submenu.
+
+## Driving it with verify.mjs
+
+Preconditions:
+
+- A new run, as described in the [baseline](./README.md#baseline-preconditions).
+- Tasks and chats with a repository are created with the app's API, because the [forms need GitHub](./create-task.md). Each `POST` must return status 202.
+
+Steps:
+
+- **Set up a finished task with a title.** Run `v api POST /tasks '{"title":"Login page","instruction":"Add things up [calc]","repo":"verify/web"}'`, `v click link "Task"`, `v open "Login page"`, `v wait "Stub reply: calculator returned 42" 90` and `v capture search-history/title`. The page's heading is the title, with the repository below it.
+- **Set up scheduled tasks.** They fill more than one page. Run `for i in 1 2 3 4 5 6 7 8 9 10 11; do v api POST /tasks '{"instruction":"Monthly report","repo":"verify/reports","schedule":"0 9 15 * *","timezone":"UTC"}'; done`, `v click link "Task"`, `v wait "Page 1 of 2"`, `v gone "verify/web"` and `v capture search-history/first-page`. `Login page` is on the second page.
+- **Search the titles.** Search for the title in capitals, from the second page. Run `v click button "Next"`, `v wait "Page 2 of 2"`, `v fill "Search tasks" "LOGIN"`, `v gone "verify/reports"`, `v wait "verify/web"` and `v capture search-history/by-title`. It's the only result.
+- **Search the instructions and repositories.** Run `v fill "Search tasks" "verify/rep"`, `v wait "Page 1 of 2"`, `v gone "verify/web"`, `v capture search-history/by-repository`, `v fill "Search tasks" "add things"`, `v gone "verify/reports"`, `v wait "verify/web"` and `v capture search-history/by-instruction`. The first search finds the 11 reports, and starts from their first page. The second finds `Login page`.
+- **Filter by type.** Clear the search, then choose a type. Run `v fill "Search tasks" ""`, `v wait "Page 1 of 2"`, `v select "Type" "One-time"`, `v gone "verify/reports"`, `v wait "verify/web"`, `v capture search-history/one-time`, `v select "Type" "Scheduled"`, `v wait "Page 1 of 2"`, `v gone "verify/web"` and `v capture search-history/scheduled`. `One-time` only shows `Login page`, and `Scheduled` only shows the reports.
+- **Combine everything.** Run `v select "Type" "One-time"`, `v select "Status" "Success"`, `v fill "Search tasks" "login"`, `v wait "verify/web"`, `v gone "verify/reports"`, `v capture search-history/combined`, `v select "Status" "Failed"`, `v wait "No matches."` and `v capture search-history/no-matches`. The task has to match all three, so `Failed` has no matches.
+- **Check that symbols aren't wildcards.** Run `v select "Type" "All types"`, `v select "Status" "All statuses"`, `v fill "Search tasks" ""`, `v wait "Page 1 of 2"`, `v fill "Search tasks" "%"` and `v wait "No matches."`. Nothing matches.
+- **Check the API.** Run `v api GET "/tasks?search=login&status=success&scheduled=false"` and `v logs browser`. The API returns one task. The log has the same search with the same filters.
+- **Set up chats.** Run `v api POST /chats '{"message":"Explain Docker"}'` and `v api POST /chats '{"message":"Fix the build","repo":"verify/docker"}'`. Both statuses are 202.
+- **Search the chats.** Run `v click link "Chat"`, `v wait "verify/docker"`, `v fill "Search chats" "docker"`, `v wait "verify/docker"`, `v api GET "/chats?search=docker"` and `v capture search-history/chats`. Both chats are shown, one for its title and the other for its repository.
+- **Filter the chats.** Run `v select "Repository" "Without a repository"`, `v gone "verify/docker"`, `v wait "Explain Docker"`, `v capture search-history/chats-without`, `v select "Repository" "With a repository"`, `v wait "verify/docker"`, `v capture search-history/chats-with`, `v open "Fix the build"` and `v wait "Stub reply: ok" 30`. Each filter only shows its own chat, which can be opened.
+- **Use a small window.** Run `v resize 480 600`, `v click link "Task"`, `v wait "Page 1 of 2"` and `v capture search-history/small`. The search and both filters are visible, and nothing is wider than the window.
+
+## Gotchas
+
+- The search starts a moment after the last key. Wait for a result that's only there after the search. `v gone` can pass too early, while the results are loading.
+- The sidebar's recent lists also have titles and instructions, so `v wait` and `v gone` can match those. Here, only the results have repository names. Check the screenshots too.
+- Only the case of English letters (A to Z) is ignored.
+- Messages inside chats aren't searched.
+- The search and filters are cleared when another page opens.
+- `Scheduled` is both a type and a status. As a status, it means that the task hasn't had its first run.

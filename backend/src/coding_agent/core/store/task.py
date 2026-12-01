@@ -2,11 +2,11 @@ import uuid
 
 from ..models import RunStatus, TaskRequest, TaskStatus
 from ..schedule import next_run
-from .sqlite import now, to_text
+from .sqlite import contains, now, to_text
 from .task_db import STATUS, TaskDatabase
 
 COLUMNS = (
-    f"id, instruction, repo, base_branch, model, {STATUS} AS status, schedule,"
+    f"id, title, instruction, repo, base_branch, model, {STATUS} AS status, schedule,"
     " timezone, next_run_at, created_at, updated_at"
 )
 
@@ -19,11 +19,12 @@ class TaskStore(TaskDatabase):
         created_at = now()
         with self._connect() as conn:
             conn.execute(
-                "INSERT INTO tasks (id, instruction, repo, base_branch, model, queued,"
+                "INSERT INTO tasks (id, title, instruction, repo, base_branch, model, queued,"
                 " schedule, timezone, next_run_at, created_at, updated_at)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     task_id,
+                    task.title,
                     task.instruction,
                     task.repo,
                     task.base_branch,
@@ -47,10 +48,25 @@ class TaskStore(TaskDatabase):
             ).fetchone()
         return dict(row) if row else None
 
-    def list_tasks(self, limit: int, offset: int = 0) -> dict:
-        """Returns a page of tasks, newest first, and the total number of tasks."""
+    def list_tasks(
+        self,
+        limit: int,
+        offset: int = 0,
+        search: str = "",
+        status: TaskStatus | None = None,
+        scheduled: bool | None = None,
+    ) -> dict:
+        """Returns a page of matching tasks, newest first, and the total number of them.
+        Searches the title, instruction and repo."""
         return self._get_page(
-            COLUMNS, "tasks", "created_at DESC, rowid DESC", limit, offset
+            COLUMNS,
+            f"tasks WHERE {contains('title', 'instruction', 'repo')}"
+            f" AND (? IS NULL OR {STATUS} = ?)"
+            " AND (? IS NULL OR (schedule IS NOT NULL) = ?)",
+            "created_at DESC, rowid DESC",
+            limit,
+            offset,
+            (search, search, search, status, status, scheduled, scheduled),
         )
 
     def cancel_task(self, task_id: str) -> bool:
