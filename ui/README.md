@@ -94,7 +94,7 @@ curl -H "Authorization: Bearer $(cat ~/.coding-agent/api-token)" http://127.0.0.
 
 By default, the API only listens on your computer (`HOST`) and only accepts requests for `127.0.0.1` or `localhost` (`ALLOWED_HOSTS`, a JSON list). The desktop app always listens on `127.0.0.1`. It doesn't use HTTPS, so don't make it available on a network.
 
-Requests go through Tauri's [HTTP plugin](https://v2.tauri.app/plugin/http-client/), so the UI doesn't work in a regular browser. To change the API address, update [api.ts](src/api.ts), [background.rs](src-tauri/src/background.rs), [backend.rs](src-tauri/src/backend.rs), and [capabilities/default.json](src-tauri/capabilities/default.json).
+Requests go through Tauri's [HTTP plugin](https://v2.tauri.app/plugin/http-client/), so the UI doesn't work in a regular browser. To change the API address, update [client.ts](src/api/client.ts), [background.rs](src-tauri/src/background.rs), [backend.rs](src-tauri/src/backend.rs), and [capabilities/default.json](src-tauri/capabilities/default.json).
 
 ## Icons
 

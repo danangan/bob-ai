@@ -1,9 +1,9 @@
 import { useCallback } from 'react'
 import { isActive, listRuns } from '@/api'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { ErrorAlert } from '@/components/ErrorAlert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePages } from '@/hooks/usePages'
-import { Pagination } from './Pagination'
+import { Pagination } from '@/components/Pagination'
 import { RunItem } from './RunItem'
 
 const POLL_MS = 3000
@@ -25,9 +25,7 @@ export function RunList({ taskId, polling }: Props) {
   return (
     <>
       {error && (
-        <Alert variant="destructive">
-          <AlertDescription>Could not load runs: {error}</AlertDescription>
-        </Alert>
+        <ErrorAlert>Could not load runs: {error}</ErrorAlert>
       )}
       {!runs && !error && <Skeleton className="h-24" />}
       {runs?.length === 0 && <p className="text-muted-foreground text-sm">No runs yet</p>}

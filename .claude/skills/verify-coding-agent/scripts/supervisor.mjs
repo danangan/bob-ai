@@ -14,7 +14,7 @@ import { startFakeLLM } from './fake-llm.mjs'
 const [run, artifacts] = process.argv.slice(2)
 const paths = runPaths(run)
 const UI = path.join(REPO, 'ui')
-const APP_API = 'http://127.0.0.1:8000' // Hard-coded in ui/src/api.ts
+const APP_API = 'http://127.0.0.1:8000' // Hard-coded in ui/src/api/client.ts
 const READY_MS = 90_000
 const STOP_MS = 10_000
 

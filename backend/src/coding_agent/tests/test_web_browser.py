@@ -5,8 +5,9 @@ from types import SimpleNamespace
 import pytest
 
 from coding_agent.core.agent import web_browser as module
+from coding_agent.core.agent.page_text import select_text
 from coding_agent.core.agent.tools import create_tools
-from coding_agent.core.agent.web_browser import _select, create_web_browser
+from coding_agent.core.agent.web_browser import create_web_browser
 from coding_agent.core.sandbox.workspace import WorkspaceSandboxProvider
 
 HTML = b"""<html><head><style>hidden-style</style></head><body>
@@ -157,12 +158,12 @@ def test_output_from_login_scripts_is_ignored(
 
 def test_long_pages_keep_the_most_relevant_parts():
     text = "intro " * 2000 + "The timeout option is 30 seconds. " + "outro " * 2000
-    selected = _select(text, "What is the timeout option?", 4000)
+    selected = select_text(text, "What is the timeout option?", 4000)
     assert "timeout option is 30" in selected
     assert len(selected) <= 4000
-    assert _select(text, "", 4000).startswith("intro")
-    assert _select("short", "question", 4000) == "short"
-    assert len(_select(text, "timeout", 500)) == 500
+    assert select_text(text, "", 4000).startswith("intro")
+    assert select_text("short", "question", 4000) == "short"
+    assert len(select_text(text, "timeout", 500)) == 500
 
 
 def test_agent_has_the_tools(model):

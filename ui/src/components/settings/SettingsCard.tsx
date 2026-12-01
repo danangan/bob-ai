@@ -1,7 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { ErrorAlert } from '@/components/ErrorAlert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { errorMessage } from '@/lib/errors'
 
 interface Props {
   title: string
@@ -23,7 +24,7 @@ export function SettingsCard({ title, description, onSave, children }: Props) {
       setStatus('saved')
     } catch (e) {
       setStatus('idle')
-      setError(e instanceof Error ? e.message : String(e))
+      setError(errorMessage(e))
     }
   }
 
@@ -37,9 +38,7 @@ export function SettingsCard({ title, description, onSave, children }: Props) {
         <form className="flex flex-col gap-5" onSubmit={submit} onChange={() => setStatus('idle')}>
           {children}
           {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
+            <ErrorAlert>{error}</ErrorAlert>
           )}
           <div className="flex items-center gap-3">
             <Button type="submit" disabled={status === 'saving'}>

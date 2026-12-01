@@ -1,16 +1,16 @@
 import { useCallback, type ReactNode } from 'react'
 import { deleteTask, getTask, isActive } from '@/api'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { ErrorAlert } from '@/components/ErrorAlert'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePolling } from '@/hooks/usePolling'
-import { describeCron } from '@/lib/schedule'
 import { CancelTaskButton } from './CancelTaskButton'
-import { DeleteButton } from './DeleteButton'
+import { DeleteButton } from '@/components/DeleteButton'
 import { RetryTaskButton } from './RetryTaskButton'
 import { RunList } from './RunList'
-import { StatusBadge } from './StatusBadge'
+import { TaskInfo } from './TaskInfo'
+import { StatusBadge } from '@/components/StatusBadge'
 
 const POLL_MS = 3000
 
@@ -36,9 +36,7 @@ export function TaskDetail({ id, onChanged, onDeleted }: Props) {
 
   if (!task) {
     return error ? (
-      <Alert variant="destructive" className="max-w-3xl">
-        <AlertDescription>{error}</AlertDescription>
-      </Alert>
+      <ErrorAlert className="max-w-3xl">{error}</ErrorAlert>
     ) : (
       <Skeleton className="h-96 max-w-3xl" />
     )
@@ -78,36 +76,7 @@ export function TaskDetail({ id, onChanged, onDeleted }: Props) {
             />
           </div>
         </div>
-        <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt className="text-muted-foreground">ID</dt>
-          <dd className="font-mono">{task.id}</dd>
-          <dt className="text-muted-foreground">Base branch</dt>
-          <dd className="font-mono">{task.base_branch}</dd>
-          {task.model && (
-            <>
-              <dt className="text-muted-foreground">Model</dt>
-              <dd className="font-mono break-all">{task.model}</dd>
-            </>
-          )}
-          {task.schedule && (
-            <>
-              <dt className="text-muted-foreground">Schedule</dt>
-              <dd>
-                {describeCron(task.schedule)} ({task.timezone})
-              </dd>
-            </>
-          )}
-          {task.next_run_at && (
-            <>
-              <dt className="text-muted-foreground">Next run</dt>
-              <dd>{new Date(task.next_run_at).toLocaleString()}</dd>
-            </>
-          )}
-          <dt className="text-muted-foreground">Created</dt>
-          <dd>{new Date(task.created_at).toLocaleString()}</dd>
-          <dt className="text-muted-foreground">Updated</dt>
-          <dd>{new Date(task.updated_at).toLocaleString()}</dd>
-        </dl>
+        <TaskInfo task={task} />
       </CardHeader>
       <Separator />
       <CardContent className="grid gap-6">
@@ -123,9 +92,7 @@ export function TaskDetail({ id, onChanged, onDeleted }: Props) {
           <RunList key={task.id} taskId={task.id} polling={isActive(task.status) || task.schedule !== null} />
         </Section>
         {error && (
-          <Alert variant="destructive">
-            <AlertDescription>Refresh failed: {error}</AlertDescription>
-          </Alert>
+          <ErrorAlert>Refresh failed: {error}</ErrorAlert>
         )}
       </CardContent>
     </Card>

@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import { useState, type MouseEvent } from 'react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { ErrorAlert } from '@/components/ErrorAlert'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,6 +13,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { useAction } from '@/hooks/useAction'
 
 interface Props {
   Icon: LucideIcon
@@ -41,27 +42,20 @@ export function ConfirmButton({
   onConfirm,
 }: Props) {
   const [open, setOpen] = useState(false)
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { pending, error, run, clearError } = useAction()
 
   function changeOpen(open: boolean) {
     setOpen(open)
-    setError(null)
+    clearError()
   }
 
   async function confirm(e: MouseEvent) {
     // Keep the dialog open until the request finishes
     e.preventDefault()
-    setPending(true)
-    setError(null)
-    try {
+    await run(async () => {
       await onConfirm()
       setOpen(false)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setPending(false)
-    }
+    })
   }
 
   return (
@@ -79,9 +73,7 @@ export function ConfirmButton({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
+          <ErrorAlert>{error}</ErrorAlert>
         )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>{dismissLabel}</AlertDialogCancel>

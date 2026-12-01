@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import type { Run } from '@/api'
 import { formatDuration } from '@/lib/duration'
-import { Linkify } from './Linkify'
-import { Markdown } from './Markdown'
+import { Linkify } from '@/components/Linkify'
+import { Markdown } from '@/components/Markdown'
 import { RunLogs } from './RunLogs'
-import { SegmentedControl } from './SegmentedControl'
-import { StatusBadge } from './StatusBadge'
+import { SegmentedControl } from '@/components/SegmentedControl'
+import { StatusBadge } from '@/components/StatusBadge'
 
 type Tab = 'result' | 'logs'
 

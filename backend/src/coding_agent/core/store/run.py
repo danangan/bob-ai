@@ -64,7 +64,8 @@ class RunStore(TaskDatabase):
         )
 
     def _set_next_run(self, conn: sqlite3.Connection, task_id: str):
-        """Called when a run starts and ends. Both set it to a future time, so missed ones run once, and ones due during a run of the same task are skipped."""
+        """Called when a run starts and ends. Both set it to a future time, so missed
+        ones run once, and ones due during a run of the same task are skipped."""
         task = conn.execute(
             "SELECT schedule, timezone FROM tasks WHERE id = ?", (task_id,)
         ).fetchone()

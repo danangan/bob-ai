@@ -1,5 +1,5 @@
 import { getConfig } from '@/api'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { ErrorAlert } from '@/components/ErrorAlert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePolling } from '@/hooks/usePolling'
 import { GitHubSettings } from './GitHubSettings'
@@ -13,9 +13,7 @@ export function Settings() {
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
+        <ErrorAlert>{error}</ErrorAlert>
       )}
       {!config && !error && [0, 1, 2].map((i) => <Skeleton key={i} className="h-64" />)}
       {config && (

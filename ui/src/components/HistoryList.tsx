@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { ErrorAlert } from '@/components/ErrorAlert'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { Page } from '@/api'
@@ -34,9 +34,7 @@ export function HistoryList<T extends { id: string }>({
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
+          <ErrorAlert>{error}</ErrorAlert>
         )}
         {!items && !error && [0, 1, 2].map((i) => <Skeleton key={i} className="h-20" />)}
         {items?.length === 0 && <p className="text-muted-foreground text-sm">{emptyText}</p>}

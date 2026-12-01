@@ -3,6 +3,7 @@ from typing import Protocol
 
 from fastapi import APIRouter, HTTPException, Query, status
 
+from .api_errors import check_changed
 from .models import ChatMessageRequest, ChatRequest
 from .store.chat import ChatBusyError
 
@@ -54,12 +55,10 @@ def create_chat_router(
 
     @router.delete("/{chat_id}", status_code=status.HTTP_204_NO_CONTENT)
     def delete_chat(chat_id: str):
-        if chat_store.delete_chat(chat_id):
-            return
-        if chat_store.get_chat(chat_id) is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND)
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "A chat can't be deleted during a reply"
+        check_changed(
+            chat_store.delete_chat(chat_id),
+            lambda: chat_store.get_chat(chat_id) is not None,
+            "A chat can't be deleted during a reply",
         )
 
     return router

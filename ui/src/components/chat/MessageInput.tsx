@@ -1,8 +1,9 @@
 import { SendHorizontal } from 'lucide-react'
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { ErrorAlert } from '@/components/ErrorAlert'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { useAction } from '@/hooks/useAction'
 
 interface Props {
   onSend: (message: string) => Promise<void>
@@ -11,22 +12,15 @@ interface Props {
 
 export function MessageInput({ onSend, disabled = false }: Props) {
   const [message, setMessage] = useState('')
-  const [sending, setSending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { pending: sending, error, run } = useAction()
   const canSend = !disabled && !sending && message.trim() !== ''
 
   async function send() {
     if (!canSend) return
-    setSending(true)
-    setError(null)
-    try {
+    await run(async () => {
       await onSend(message.trim())
       setMessage('')
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setSending(false)
-    }
+    })
   }
 
   function submit(e: FormEvent) {
@@ -46,9 +40,7 @@ export function MessageInput({ onSend, disabled = false }: Props) {
   return (
     <form className="flex flex-col gap-2" onSubmit={submit}>
       {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
+        <ErrorAlert>{error}</ErrorAlert>
       )}
       <div className="flex items-end gap-2">
         <Textarea

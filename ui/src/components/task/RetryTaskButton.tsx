@@ -1,7 +1,7 @@
 import { RotateCcw } from 'lucide-react'
-import { useState } from 'react'
 import { retryTask } from '@/api'
 import { Button } from '@/components/ui/button'
+import { useAction } from '@/hooks/useAction'
 
 interface Props {
   id: string
@@ -9,21 +9,13 @@ interface Props {
 }
 
 export function RetryTaskButton({ id, onRetried }: Props) {
-  const [retrying, setRetrying] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { pending: retrying, error, run } = useAction()
 
-  async function retry() {
-    setRetrying(true)
-    setError(null)
-    try {
+  const retry = () =>
+    run(async () => {
       await retryTask(id)
       await onRetried()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setRetrying(false)
-    }
-  }
+    })
 
   return (
     <div className="flex items-center gap-3">

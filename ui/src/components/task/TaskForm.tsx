@@ -1,17 +1,18 @@
 import { useState, type FormEvent } from 'react'
 import { createTask, listModels, type Repository } from '@/api'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { ErrorAlert } from '@/components/ErrorAlert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { useAction } from '@/hooks/useAction'
 import { usePolling } from '@/hooks/usePolling'
 import { toCron, type Schedule } from '@/lib/schedule'
-import { ModelSelect } from './ModelSelect'
-import { RepoSelect } from './RepoSelect'
+import { ModelSelect } from '@/components/ModelSelect'
+import { RepoSelect } from '@/components/RepoSelect'
 import { SchedulePicker } from './SchedulePicker'
-import { SegmentedControl } from './SegmentedControl'
+import { SegmentedControl } from '@/components/SegmentedControl'
 
 type TaskType = 'one-time' | 'scheduled'
 
@@ -39,8 +40,7 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
   const model = selectedModel ?? models?.default
   const [type, setType] = useState<TaskType>('one-time')
   const [schedule, setSchedule] = useState(DEFAULT_SCHEDULE)
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { pending: submitting, error, run } = useAction()
 
   function selectRepo(repo: Repository) {
     setRepo(repo)
@@ -50,9 +50,7 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!repo) return
-    setSubmitting(true)
-    setError(null)
-    try {
+    await run(async () => {
       const { id } = await createTask({
         instruction: instruction.trim(),
         repo: repo.full_name,
@@ -61,11 +59,7 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
         ...(type === 'scheduled' && { schedule: toCron(schedule), timezone }),
       })
       onCreated(id)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setSubmitting(false)
-    }
+    })
   }
 
   return (
@@ -116,9 +110,7 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
             )}
           </div>
           {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
+            <ErrorAlert>{error}</ErrorAlert>
           )}
           <Button type="submit" disabled={submitting || !repo} className="self-start">
             {submitting ? 'Submitting…' : 'Create task'}

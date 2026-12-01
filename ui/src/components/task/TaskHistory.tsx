@@ -1,7 +1,7 @@
 import { listTasks } from '@/api'
 import { describeCron } from '@/lib/schedule'
-import { HistoryList } from './HistoryList'
-import { StatusBadge } from './StatusBadge'
+import { HistoryList } from '@/components/HistoryList'
+import { StatusBadge } from '@/components/StatusBadge'
 
 export function TaskHistory() {
   return (

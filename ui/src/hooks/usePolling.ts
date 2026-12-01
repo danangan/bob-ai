@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { errorMessage } from '@/lib/errors'
 
 /** `fetcher` must not change on each render. Responses from a previous one are ignored. */
 export function usePolling<T>(fetcher: () => Promise<T>, intervalMs: number | null) {
@@ -16,7 +17,7 @@ export function usePolling<T>(fetcher: () => Promise<T>, intervalMs: number | nu
       setError(null)
     } catch (e) {
       if (fetcher !== fetcherRef.current) return
-      setError(e instanceof Error ? e.message : String(e))
+      setError(errorMessage(e))
     }
   }, [])
 
@@ -27,5 +28,5 @@ export function usePolling<T>(fetcher: () => Promise<T>, intervalMs: number | nu
     return () => clearInterval(id)
   }, [refresh, intervalMs])
 
-  return { data, error, refresh, setData }
+  return { data, error, refresh }
 }

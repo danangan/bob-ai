@@ -1,34 +1,32 @@
 import { CircleStop, RotateCcw } from 'lucide-react'
-import { useState } from 'react'
 import { ConfirmButton } from '@/components/ConfirmButton'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { ErrorAlert } from '@/components/ErrorAlert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useAction } from '@/hooks/useAction'
 import { usePolling } from '@/hooks/usePolling'
-import { getServiceStatus, restartService, stopService } from '@/service'
+import { getServiceStatus, restartService, stopService, type ServiceStatus } from '@/service'
 
 const POLL_MS = 3000
+
+function describe(status: ServiceStatus | null) {
+  if (!status) return 'Unknown'
+  if (!status.on) return 'Off'
+  return status.running ? 'Running' : 'Starting…'
+}
 
 /** Shows nothing if the backend runs with the app. */
 export function ServiceSettings() {
   const { data: status, error: statusError, refresh } = usePolling(getServiceStatus, POLL_MS)
-  const [restarting, setRestarting] = useState(false)
-  const [restartError, setRestartError] = useState<string | null>(null)
+  const { pending: restarting, error: restartError, run } = useAction()
 
   if (!status && !statusError) return null
 
-  async function restart() {
-    setRestarting(true)
-    setRestartError(null)
-    try {
+  const restart = () =>
+    run(async () => {
       await restartService()
       await refresh()
-    } catch (e) {
-      setRestartError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setRestarting(false)
-    }
-  }
+    })
 
   async function stop() {
     await stopService()
@@ -37,7 +35,6 @@ export function ServiceSettings() {
   }
 
   const error = restartError ?? statusError
-  const state = !status ? 'Unknown' : !status.on ? 'Off' : status.running ? 'Running' : 'Starting…'
 
   return (
     <Card>
@@ -51,7 +48,7 @@ export function ServiceSettings() {
       <CardContent className="grid gap-4">
         <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
           <dt className="text-muted-foreground">Status</dt>
-          <dd>{state}</dd>
+          <dd>{describe(status)}</dd>
           {status && (
             <>
               <dt className="text-muted-foreground">Version</dt>
@@ -60,9 +57,7 @@ export function ServiceSettings() {
           )}
         </dl>
         {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
+          <ErrorAlert>{error}</ErrorAlert>
         )}
         <div className="flex gap-2">
           <Button variant="outline" size="sm" disabled={restarting || !status?.on} onClick={restart}>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { deleteChat, getChat, isActive, sendMessage } from '@/api'
 import { DeleteButton } from '@/components/DeleteButton'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { ErrorAlert } from '@/components/ErrorAlert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePolling } from '@/hooks/usePolling'
 import { ChatMessage } from './ChatMessage'
@@ -28,9 +28,7 @@ export function Chat({ id, onSent, onDeleted }: Props) {
 
   if (!chat || !last) {
     return error ? (
-      <Alert variant="destructive" className="max-w-3xl">
-        <AlertDescription>{error}</AlertDescription>
-      </Alert>
+      <ErrorAlert className="max-w-3xl">{error}</ErrorAlert>
     ) : (
       <Skeleton className="h-96 max-w-3xl" />
     )
@@ -69,9 +67,7 @@ export function Chat({ id, onSent, onDeleted }: Props) {
         <div ref={bottomRef} />
       </div>
       {error && (
-        <Alert variant="destructive">
-          <AlertDescription>Refresh failed: {error}</AlertDescription>
-        </Alert>
+        <ErrorAlert>Refresh failed: {error}</ErrorAlert>
       )}
       <MessageInput onSend={send} disabled={isActive(last.status)} />
     </div>

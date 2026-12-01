@@ -3,7 +3,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
 import { describeCron, LAST_DAY, toCron, WEEKDAYS, type Frequency, type Schedule } from '@/lib/schedule'
-import { SegmentedControl } from './SegmentedControl'
+import { SegmentedControl } from '@/components/SegmentedControl'
 
 const FREQUENCIES: { value: Frequency; label: string }[] = [
   { value: 'hourly', label: 'Hourly' },
