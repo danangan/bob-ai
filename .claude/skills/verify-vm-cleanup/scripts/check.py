@@ -37,6 +37,7 @@ CODE = {"baseline": ({}, True)}
 FINDINGS = {
     "late-run-process": ({"LateRunProcess": "TRUE"}, False),
     "late-command": ({"LateCommand": "TRUE"}, False),
+    "stop-fails": ({"StopFails": "TRUE"}, False),
 }
 BROKEN = {
     name.replace("_", "-"): ({"Variant": f'"{name}"'}, False)
@@ -56,6 +57,8 @@ KNOWN_CRASHES = {
     "late run process": "late-run-process",
     "late command: run": "late-command",
     "late command: reply": "late-command",
+    "stop fails: run": "stop-fails",
+    "stop fails: reply": "stop-fails",
 }
 
 
