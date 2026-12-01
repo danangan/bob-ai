@@ -15,7 +15,7 @@ A user can chat with the agent, see the tools it used and any failures, and reop
 
 - Choose `New chat` in the sidebar, then choose `Send` or press Enter.
 - Choose a chat under `Recent chats` in the sidebar.
-- Choose `Chat history`, then a chat.
+- Choose `History`, `Chat`, then a chat.
 
 ## Driving it with verify.mjs
 
@@ -31,10 +31,10 @@ Steps:
 - **Send with Enter.** Enter a follow-up message and press Enter. Run `v fill "Message" "And a plain one"`, `v press Enter`, `v wait "Stub reply: ok" 30` and `v capture chat/follow-up`. Both replies are in the chat.
 - **Show a failure.** Send a message that fails. Run `v fill "Message" "Now break [fail]"`, `v press Enter`, `v wait "Stub LLM failure" 30` and `v capture chat/failed`. The error replaces the third reply.
 - **Check the saved data.** Run `v db "SELECT role, content, status, steps FROM chat_messages ORDER BY id"` and `v logs llm`. The database has six messages. The assistant's statuses are `success`, `success` and `failed`, and only the first reply has a step. The log has two `calc` requests, one `plain` and one `fail`.
-- **Reopen from history.** Choose `Chat history`, then the chat. Run `v click link "Chat history"`, `v open "Work this out [calc]"`, `v wait "Stub reply: calculator returned 42"` and `v capture chat/history`. The saved messages are shown.
+- **Reopen from history.** Choose `History`, `Chat`, then the chat. Run `v click link "Chat"`, `v open "Work this out [calc]"`, `v wait "Stub reply: calculator returned 42"` and `v capture chat/history`. The saved messages are shown.
 - **Reopen from recent chats.** Open a new chat, then the recent one. Run `v click link "New chat"`, `v click link "Work this out [calc]"` and `v wait "Stub reply: calculator returned 42"`. The same chat opens.
 - **Delete it.** Choose `Delete`, then confirm. Run `v click button "Delete"`, `v wait "Delete this chat?"`, `v capture chat/delete-confirm`, `v click button "Delete"` and `v wait "Choose a repository to let the agent work on it"`. The new chat page opens.
-- **Check it was deleted.** Open the history. Run `v click link "Chat history"`, `v wait "No chats yet."`, `v capture chat/deleted` and `v db "SELECT (SELECT COUNT(*) FROM chats) AS chats, (SELECT COUNT(*) FROM chat_messages) AS messages"`. The history is empty and both counts are 0.
+- **Check it was deleted.** Open the history. Run `v click link "Chat"`, `v wait "No chats yet."`, `v capture chat/deleted` and `v db "SELECT (SELECT COUNT(*) FROM chats) AS chats, (SELECT COUNT(*) FROM chat_messages) AS messages"`. The history is empty and both counts are 0.
 
 ## Gotchas
 

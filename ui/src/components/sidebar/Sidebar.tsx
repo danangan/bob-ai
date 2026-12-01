@@ -1,8 +1,9 @@
-import { History, ListPlus, ListTodo, Settings, SquarePen, type LucideIcon } from 'lucide-react'
+import { ListPlus, Settings, SquarePen } from 'lucide-react'
 import type { ChatSummary, Task } from '@/api'
 import { Logo } from '@/components/Logo'
 import { StatusDot } from '@/components/StatusDot'
-import { historyHref, newHref, settingsHref, type Route } from '@/hooks/useHashRoute'
+import { newHref, settingsHref, type Route } from '@/hooks/useHashRoute'
+import { HistoryMenu } from './HistoryMenu'
 import { RecentSection } from './RecentSection'
 import { SidebarLink } from './SidebarLink'
 import { ThemeSwitcher } from './ThemeSwitcher'
@@ -18,47 +19,9 @@ interface Props {
   tasks: Recent<Task>
 }
 
-interface NavLink {
-  label: string
-  href: string
-  Icon: LucideIcon
-  isActive: (route: Route) => boolean
-}
-
-const LINKS: NavLink[] = [
-  {
-    label: 'New chat',
-    href: newHref('chat'),
-    Icon: SquarePen,
-    isActive: (route) => route.section === 'chat' && route.view === 'new',
-  },
-  {
-    label: 'Chat history',
-    href: historyHref('chat'),
-    Icon: History,
-    isActive: (route) => route.section === 'chat' && route.view === 'history',
-  },
-  {
-    label: 'New task',
-    href: newHref('task'),
-    Icon: ListPlus,
-    isActive: (route) => route.section === 'task' && route.view === 'new',
-  },
-  {
-    label: 'Task history',
-    href: historyHref('task'),
-    Icon: ListTodo,
-    isActive: (route) => route.section === 'task' && route.view === 'history',
-  },
-  {
-    label: 'Settings',
-    href: settingsHref,
-    Icon: Settings,
-    isActive: (route) => route.section === 'settings',
-  },
-]
-
 export function Sidebar({ route, chats, tasks }: Props) {
+  const newSection = route.section !== 'settings' && route.view === 'new' ? route.section : null
+
   return (
     <div className="text-sidebar-foreground grid max-h-[40vh] min-h-0 grid-cols-[1fr_auto] grid-rows-[auto_minmax(0,1fr)] md:max-h-none md:grid-cols-1 md:grid-rows-[auto_minmax(0,1fr)_auto]">
       <div className="flex items-center gap-3 px-5 py-4 font-semibold">
@@ -70,11 +33,16 @@ export function Sidebar({ route, chats, tasks }: Props) {
         aria-label="Main"
       >
         <div className="grid grid-cols-2 gap-1 md:grid-cols-1">
-          {LINKS.map(({ label, href, Icon, isActive }) => (
-            <SidebarLink key={href} href={href} active={isActive(route)}>
-              <Icon /> {label}
-            </SidebarLink>
-          ))}
+          <SidebarLink href={newHref('chat')} active={newSection === 'chat'}>
+            <SquarePen /> New chat
+          </SidebarLink>
+          <SidebarLink href={newHref('task')} active={newSection === 'task'}>
+            <ListPlus /> New task
+          </SidebarLink>
+          <HistoryMenu route={route} className="col-span-2 md:col-span-1" />
+          <SidebarLink href={settingsHref} active={route.section === 'settings'}>
+            <Settings /> Settings
+          </SidebarLink>
         </div>
         <RecentSection
           section="chat"
