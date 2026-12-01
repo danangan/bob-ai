@@ -26,21 +26,21 @@ export function ChatMessage({ message }: { message: Message }) {
 
   if (message.role === 'user') {
     return (
-      <div className="bg-muted max-w-[85%] self-end rounded-lg px-3 py-2 text-sm break-words whitespace-pre-wrap">
+      <div className="bg-muted max-w-[85%] self-end rounded-2xl px-4 py-3 text-sm break-words whitespace-pre-wrap">
         {message.content}
       </div>
     )
   }
 
   return (
-    <div className="grid max-w-full min-w-0 gap-2 self-start">
+    <div className="grid w-full min-w-0 gap-2">
       <Steps steps={message.steps} active={active} />
       {active ? (
         <p className="text-muted-foreground animate-pulse text-sm" role="status">
           {message.status === 'pending' ? 'Waiting…' : 'Working…'}
         </p>
       ) : failed ? (
-        <div className="bg-destructive/10 text-destructive rounded-lg px-3 py-2 text-sm break-words whitespace-pre-wrap">
+        <div className="bg-destructive/10 text-destructive justify-self-start rounded-2xl px-4 py-3 text-sm break-words whitespace-pre-wrap">
           {message.content ? <Linkify text={message.content} /> : 'No reply'}
         </div>
       ) : (

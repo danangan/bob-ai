@@ -1,5 +1,6 @@
 import { getConfig } from '@/api'
 import { ErrorAlert } from '@/components/ErrorAlert'
+import { PageLayout } from '@/components/page/PageLayout'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePolling } from '@/hooks/usePolling'
 import { GitHubSettings } from './GitHubSettings'
@@ -11,7 +12,7 @@ export function Settings() {
   const { data: config, error, refresh } = usePolling(getConfig, null)
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <PageLayout title="Settings">
       {error && (
         <ErrorAlert>{error}</ErrorAlert>
       )}
@@ -25,6 +26,6 @@ export function Settings() {
       )}
       {/* Doesn't need the API, so it can be used to fix it */}
       <ServiceSettings />
-    </div>
+    </PageLayout>
   )
 }

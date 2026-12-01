@@ -14,7 +14,7 @@ const LABELS: Record<RunLog['type'], string> = {
 
 function Text({ children, className }: { children: string; className?: string }) {
   return (
-    <pre className={cn('bg-background max-h-96 overflow-auto rounded-md p-3 text-xs break-words whitespace-pre-wrap', className)}>
+    <pre className={cn('bg-code max-h-96 overflow-auto rounded-xl p-3 text-xs break-words whitespace-pre-wrap', className)}>
       {children}
     </pre>
   )

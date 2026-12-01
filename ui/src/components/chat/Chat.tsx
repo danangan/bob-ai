@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { deleteChat, getChat, isActive, sendMessage } from '@/api'
 import { DeleteButton } from '@/components/DeleteButton'
 import { ErrorAlert } from '@/components/ErrorAlert'
+import { PageLayout } from '@/components/page/PageLayout'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePolling } from '@/hooks/usePolling'
 import { ChatMessage } from './ChatMessage'
@@ -27,10 +28,10 @@ export function Chat({ id, onSent, onDeleted }: Props) {
   }, [last?.id, last?.status])
 
   if (!chat || !last) {
-    return error ? (
-      <ErrorAlert className="max-w-3xl">{error}</ErrorAlert>
-    ) : (
-      <Skeleton className="h-96 max-w-3xl" />
+    return (
+      <PageLayout title="Chat">
+        {error ? <ErrorAlert>{error}</ErrorAlert> : <Skeleton className="h-96" />}
+      </PageLayout>
     )
   }
 
@@ -41,35 +42,36 @@ export function Chat({ id, onSent, onDeleted }: Props) {
   }
 
   return (
-    <div className="flex h-full max-w-3xl flex-col gap-4">
-      <header className="flex items-start gap-3 border-b pb-3">
-        <div className="min-w-0">
-          <h2 className="truncate font-medium">{chat.title}</h2>
-          <p className="text-muted-foreground text-sm break-all">
-            {chat.repo && `${chat.repo} (${chat.base_branch}) · `}
-            {chat.model}
-          </p>
+    <PageLayout
+      title={<span className="line-clamp-1 break-all">{chat.title}</span>}
+      subtitle={
+        <>
+          {chat.repo && `${chat.repo} (${chat.base_branch}) · `}
+          {chat.model}
+        </>
+      }
+      actions={
+        <DeleteButton
+          title="Delete this chat?"
+          description="This can't be undone. Its files stay in ~/.coding-agent/sandbox, and any branch or pull request it created stays on GitHub."
+          disabledReason={last.status === 'running' ? "A chat can't be deleted during a reply" : undefined}
+          onDelete={() => deleteChat(id)}
+          onDeleted={onDeleted}
+        />
+      }
+      footer={
+        <div className="grid gap-3">
+          {error && <ErrorAlert>Refresh failed: {error}</ErrorAlert>}
+          <MessageInput onSend={send} disabled={isActive(last.status)} />
         </div>
-        <div className="ml-auto">
-          <DeleteButton
-            title="Delete this chat?"
-            description="This can't be undone. Its files stay in ~/.coding-agent/sandbox, and any branch or pull request it created stays on GitHub."
-            disabledReason={last.status === 'running' ? "A chat can't be deleted during a reply" : undefined}
-            onDelete={() => deleteChat(id)}
-            onDeleted={onDeleted}
-          />
-        </div>
-      </header>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto" aria-live="polite">
+      }
+    >
+      <div className="flex flex-col gap-6" aria-live="polite">
         {chat.messages.map((message) => (
           <ChatMessage key={message.id} message={message} />
         ))}
         <div ref={bottomRef} />
       </div>
-      {error && (
-        <ErrorAlert>Refresh failed: {error}</ErrorAlert>
-      )}
-      <MessageInput onSend={send} disabled={isActive(last.status)} />
-    </div>
+    </PageLayout>
   )
 }

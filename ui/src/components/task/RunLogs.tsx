@@ -36,7 +36,7 @@ export function RunLogs({ id, active }: Props) {
         <p className="text-muted-foreground text-sm">{active ? 'No logs yet' : 'This run has no logs'}</p>
       )}
       {logs && logs.length > 0 && (
-        <ol className="bg-muted min-w-0 divide-y rounded-md px-3">
+        <ol className="bg-muted min-w-0 divide-y rounded-xl px-4">
           {logs.map((log) => (
             <RunLogEntry key={log.seq} log={log} />
           ))}

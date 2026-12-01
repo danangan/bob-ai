@@ -34,8 +34,9 @@ export function SchedulePicker({ value, timezone, onChange }: Props) {
   }
 
   return (
-    <div className="grid gap-4 rounded-lg border p-4">
+    <div className="grid gap-4">
       <SegmentedControl
+        fill
         label="Frequency"
         options={FREQUENCIES}
         value={value.frequency}
@@ -51,6 +52,7 @@ export function SchedulePicker({ value, timezone, onChange }: Props) {
                 type="button"
                 size="sm"
                 variant={selected ? 'default' : 'outline'}
+                className="flex-1 px-1"
                 aria-label={WEEKDAYS[day]}
                 aria-pressed={selected}
                 onClick={() => toggleWeekday(day)}

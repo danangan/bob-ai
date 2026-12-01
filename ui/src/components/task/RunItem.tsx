@@ -27,7 +27,7 @@ export function RunItem({ run, active, showResult }: Props) {
   if (run.result) tabs.unshift({ value: 'result', label: failed ? 'Error' : 'Result' })
 
   return (
-    <li className="grid min-w-0 gap-3 rounded-lg border p-3">
+    <li className="bg-card grid min-w-0 gap-4 rounded-2xl p-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <StatusBadge status={run.status} />
         <span className="text-muted-foreground font-mono text-xs break-all">{run.id}</span>
@@ -56,11 +56,11 @@ export function RunItem({ run, active, showResult }: Props) {
       {run.result &&
         tab === 'result' &&
         (failed ? (
-          <pre className="bg-destructive/10 text-destructive rounded-md p-3 text-sm break-words whitespace-pre-wrap">
+          <pre className="bg-destructive/10 text-destructive rounded-xl p-4 text-sm break-words whitespace-pre-wrap">
             <Linkify text={run.result} />
           </pre>
         ) : (
-          <div className="bg-muted min-w-0 rounded-md p-3">
+          <div className="bg-muted min-w-0 rounded-xl p-4">
             <Markdown text={run.result} />
           </div>
         ))}

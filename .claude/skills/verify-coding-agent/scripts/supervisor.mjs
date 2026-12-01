@@ -175,6 +175,8 @@ async function openPage(uiUrl, apiUrl) {
     }
   })
   await context.exposeFunction('__verifyToken', readToken)
+  // Only recorded, since there's no title bar
+  await context.exposeFunction('__verifyWindowTheme', (value) => logBrowser({ windowTheme: value ?? null }))
   await context.addInitScript({ path: path.join(SKILL, 'scripts/tauri-shim.js') })
   // Keeps the page on this computer
   await context.route(
@@ -245,12 +247,21 @@ function createCommands(page, apiUrl, state) {
       await visibleText(page, text).waitFor({ state: 'hidden', timeout: seconds(timeout, 10) })
       return `not visible: ${text}`
     },
+    'system-theme': async (theme) => {
+      if (!['light', 'dark'].includes(theme)) throw new Error('Use light or dark')
+      await page.emulateMedia({ colorScheme: theme })
+      return theme
+    },
+    resize: async (width, height) => {
+      await page.setViewportSize({ width: Number(width), height: Number(height) })
+      return page.viewportSize()
+    },
     snapshot: () => page.locator('body').ariaSnapshot(),
     capture: async (name) => {
       if (!/^[a-z0-9][a-z0-9/-]*$/.test(name ?? '')) throw new Error('Use a name such as chat/reply')
       const file = path.join(artifacts, name)
       mkdirSync(path.dirname(file), { recursive: true })
-      await page.screenshot({ path: `${file}.png` })
+      await page.screenshot({ path: `${file}.png`, animations: 'disabled' })
       writeFileSync(
         `${file}.aria.txt`,
         `URL: ${page.url()}\n\n${await page.locator('body').ariaSnapshot()}\n`,

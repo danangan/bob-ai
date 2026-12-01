@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { ErrorAlert } from '@/components/ErrorAlert'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { PageLayout } from '@/components/page/PageLayout'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { Page } from '@/api'
 import { detailHref, type Section } from '@/hooks/useHashRoute'
@@ -28,11 +28,8 @@ export function HistoryList<T extends { id: string }>({
   const { items, error, page, pages, setPage } = usePages(fetchPage, POLL_MS)
 
   return (
-    <Card className="max-w-3xl">
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+    <PageLayout title={title}>
+      <div className="flex flex-col gap-3">
         {error && (
           <ErrorAlert>{error}</ErrorAlert>
         )}
@@ -42,13 +39,13 @@ export function HistoryList<T extends { id: string }>({
           <a
             key={item.id}
             href={detailHref(section, item.id)}
-            className="hover:bg-muted flex min-w-0 flex-col gap-1 rounded-lg border p-3"
+            className="bg-card hover:bg-muted flex min-w-0 flex-col gap-1.5 rounded-2xl p-4 transition-colors"
           >
             {renderItem(item)}
           </a>
         ))}
         <Pagination label={`${title} pages`} page={page} pages={pages} onChange={setPage} />
-      </CardContent>
-    </Card>
+      </div>
+    </PageLayout>
   )
 }

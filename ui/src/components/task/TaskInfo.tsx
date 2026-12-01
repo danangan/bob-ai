@@ -3,7 +3,7 @@ import { describeCron } from '@/lib/schedule'
 
 export function TaskInfo({ task }: { task: Task }) {
   return (
-    <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+    <dl className="grid gap-1 text-sm [&>dd]:mb-3 [&>dd]:break-all">
       <dt className="text-muted-foreground">ID</dt>
       <dd className="font-mono">{task.id}</dd>
       <dt className="text-muted-foreground">Base branch</dt>
@@ -11,7 +11,7 @@ export function TaskInfo({ task }: { task: Task }) {
       {task.model && (
         <>
           <dt className="text-muted-foreground">Model</dt>
-          <dd className="font-mono break-all">{task.model}</dd>
+          <dd className="font-mono">{task.model}</dd>
         </>
       )}
       {task.schedule && (

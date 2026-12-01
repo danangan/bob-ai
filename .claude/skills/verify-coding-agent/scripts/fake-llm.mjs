@@ -1,9 +1,19 @@
-// OpenAI-compatible stub. The user's message picks the scenario: [calc], [slow], [fail],
-// or a plain reply. It never calls tools that run commands or use the network.
+// OpenAI-compatible stub. The user's message picks the scenario: [calc], [code], [slow],
+// [fail], or a plain reply. It never calls tools that run commands or use the network.
 import http from 'node:http'
 
 const MODELS = ['verify-model', 'verify-model-2']
 const SLOW_MS = 120_000
+const CODE_REPLY = `Stub reply: code. Call \`add\` with **two numbers**:
+
+\`\`\`js
+function add(a, b) {
+  // A long line, which should scroll inside the block instead of making the whole page wider than the window
+  return a + b;
+}
+\`\`\`
+
+See [the docs](https://example.com/docs).`
 
 function answer(messages) {
   const lastUser = messages.findLastIndex((m) => m.role === 'user')
@@ -11,6 +21,7 @@ function answer(messages) {
   const tool = messages.slice(lastUser + 1).find((m) => m.role === 'tool')
   if (prompt.includes('[fail]')) return { scenario: 'fail' }
   if (prompt.includes('[slow]')) return { scenario: 'slow', content: 'Stub reply: slow' }
+  if (prompt.includes('[code]')) return { scenario: 'code', content: CODE_REPLY }
   if (!prompt.includes('[calc]')) return { scenario: 'plain', content: 'Stub reply: ok' }
   if (tool) return { scenario: 'calc', content: `Stub reply: calculator returned ${tool.content}` }
   return {

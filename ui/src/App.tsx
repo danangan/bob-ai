@@ -68,9 +68,9 @@ function App() {
   }
 
   return (
-    <div className="grid h-screen grid-cols-1 grid-rows-[auto_1fr] md:grid-cols-[280px_1fr] md:grid-rows-1">
+    <div className="bg-sidebar grid h-screen grid-cols-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[260px_minmax(0,1fr)] md:grid-rows-1">
       <Sidebar route={route} chats={chats} tasks={tasks} />
-      <main className="min-h-0 min-w-0 overflow-y-auto p-4 md:p-6">{renderPage()}</main>
+      <main className="bg-background m-2 min-h-0 min-w-0 overflow-hidden rounded-2xl md:ml-0">{renderPage()}</main>
     </div>
   )
 }

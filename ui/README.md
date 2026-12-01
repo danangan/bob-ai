@@ -31,6 +31,10 @@ Each chat keeps its messages, tool results and files. Long chats are summarized 
 
 Replies run in the worker at the same time as tasks, but only one at a time across all chats. With the sandbox on, a reply that needs a VM starts one and deletes it afterwards, so packages installed outside the chat's folder aren't kept. A chat reply and a task can each have a VM running, using 8 GB in total. Replies can't be stopped early.
 
+## Theme
+
+Choose System, Light or Dark in the sidebar. It's saved in the app's `localStorage`, and also changes the title bar (see [theme.ts](src/lib/theme.ts)). The colors are in [index.css](src/index.css).
+
 ## Settings
 
 Set up the LLM server, GitHub App and sandbox on the app's Settings page. Changes apply without a restart, but a running task keeps its current LLM server and sandbox. The other settings are in `.env`.

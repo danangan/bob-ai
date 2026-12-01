@@ -71,6 +71,7 @@ Text in the user's message or the task's instruction chooses the stub's response
 | Text | Response |
 | --- | --- |
 | `[calc]` | Calls the real calculator, then replies `Stub reply: calculator returned 42` |
+| `[code]` | Replies with Markdown that has a code block and a link, starting with `Stub reply: code` |
 | `[slow]` | Waits 2 minutes, then replies `Stub reply: slow` |
 | `[fail]` | Returns an error: `Stub LLM failure` |
 | Anything else | Replies `Stub reply: ok` |
@@ -91,7 +92,7 @@ Proof must:
 - Cover every entry point that the change affects. Report the ones you couldn't reach, with the command and error.
 - Say that the Tauri shell was replaced.
 
-For `ui/src-tauri` changes, also run `(cd ui/src-tauri && cargo test --locked)`. It only covers service installation. **These remain unverified:** the native window and WebKit, Rust token reading, Tauri's HTTP plugin and permissions, starting and stopping the backend from the app, opening external links, the launchd service, and packaged builds. Those need a separate macOS user account or Mac, so the user's data isn't used.
+For `ui/src-tauri` changes, also run `(cd ui/src-tauri && cargo test --locked)`. It only covers service installation. **These remain unverified:** the native window (including its title bar's theme) and WebKit, Rust token reading, Tauri's HTTP plugin and permissions, starting and stopping the backend from the app, opening external links, the launchd service, and packaged builds. Those need a separate macOS user account or Mac, so the user's data isn't used.
 
 ## Cleanup
 

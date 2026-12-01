@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { createTask, listModels, type Repository } from '@/api'
 import { ErrorAlert } from '@/components/ErrorAlert'
+import { PageLayout } from '@/components/page/PageLayout'
+import { SidePanel } from '@/components/page/SidePanel'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -62,61 +63,68 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
     })
   }
 
-  return (
-    <Card className="max-w-3xl">
-      <CardHeader>
-        <CardTitle>New task</CardTitle>
-        <CardDescription>The agent works on the repo and opens a pull request.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form className="flex flex-col gap-5" onSubmit={submit}>
-          <div className="grid items-start gap-4 sm:grid-cols-[2fr_1fr]">
-            <RepoSelect value={repo} onChange={selectRepo} />
-            <div className="grid gap-2">
-              <Label htmlFor="base-branch">Base branch</Label>
-              <Input
-                id="base-branch"
-                value={baseBranch}
-                onChange={(e) => setBaseBranch(e.target.value)}
-                placeholder={repo?.default_branch}
-              />
-            </div>
-          </div>
-          <ModelSelect
-            models={models}
-            value={model ?? ''}
-            onChange={setSelectedModel}
-            error={modelsError}
-            onRetry={refreshModels}
-          />
-          <div className="grid gap-2">
-            <Label htmlFor="instruction">Instruction</Label>
-            <Textarea
-              id="instruction"
-              value={instruction}
-              onChange={(e) => setInstruction(e.target.value)}
-              placeholder="Describe the change the agent should make…"
-              className="min-h-48"
-              required
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label asChild>
-              <span>Type</span>
-            </Label>
-            <SegmentedControl label="Type" options={TYPES} value={type} onChange={setType} />
-            {type === 'scheduled' && (
-              <SchedulePicker value={schedule} timezone={timezone} onChange={setSchedule} />
-            )}
-          </div>
-          {error && (
-            <ErrorAlert>{error}</ErrorAlert>
-          )}
-          <Button type="submit" disabled={submitting || !repo} className="self-start">
+  const panel = (
+    <SidePanel
+      title="Task options"
+      highlight={
+        <ModelSelect
+          models={models}
+          value={model ?? ''}
+          onChange={setSelectedModel}
+          error={modelsError}
+          onRetry={refreshModels}
+        />
+      }
+      footer={
+        <div className="grid gap-3">
+          {error && <ErrorAlert>{error}</ErrorAlert>}
+          <Button type="submit" size="lg" disabled={submitting || !repo}>
             {submitting ? 'Submitting…' : 'Create task'}
           </Button>
-        </form>
-      </CardContent>
-    </Card>
+        </div>
+      }
+    >
+      <RepoSelect value={repo} onChange={selectRepo} />
+      <div className="grid gap-2">
+        <Label htmlFor="base-branch">Base branch</Label>
+        <Input
+          id="base-branch"
+          value={baseBranch}
+          onChange={(e) => setBaseBranch(e.target.value)}
+          placeholder={repo?.default_branch}
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label asChild>
+          <span>Type</span>
+        </Label>
+        <SegmentedControl label="Type" options={TYPES} value={type} onChange={setType} fill />
+      </div>
+      {type === 'scheduled' && (
+        <SchedulePicker value={schedule} timezone={timezone} onChange={setSchedule} />
+      )}
+    </SidePanel>
+  )
+
+  return (
+    <form className="h-full" onSubmit={submit}>
+      <PageLayout
+        title="New task"
+        subtitle="The agent works on the repo and opens a pull request."
+        panel={panel}
+      >
+        <div className="flex flex-1 flex-col gap-2">
+          <Label htmlFor="instruction">Instruction</Label>
+          <Textarea
+            id="instruction"
+            value={instruction}
+            onChange={(e) => setInstruction(e.target.value)}
+            placeholder="Describe the change the agent should make…"
+            className="bg-card min-h-48 flex-1 resize-none rounded-2xl p-4"
+            required
+          />
+        </div>
+      </PageLayout>
+    </form>
   )
 }

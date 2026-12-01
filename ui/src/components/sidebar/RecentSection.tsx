@@ -1,7 +1,7 @@
-import { ChevronRight, History, Plus, type LucideIcon } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { detailHref, historyHref, newHref, type Route, type Section } from '@/hooks/useHashRoute'
+import { detailHref, type Route, type Section } from '@/hooks/useHashRoute'
 import { cn } from '@/lib/utils'
 import { SidebarLink } from './SidebarLink'
 
@@ -14,47 +14,41 @@ export interface RecentItem {
 interface Props {
   section: Section
   label: string
-  Icon: LucideIcon
   route: Route
-  recent: RecentItem[] | undefined
+  items: RecentItem[] | undefined
   error: string | null
 }
 
-export function SidebarSection({ section, label, Icon, route, recent, error }: Props) {
+export function RecentSection({ section, label, route, items = [], error }: Props) {
   const [open, setOpen] = useState(true)
   const contentId = useId()
-  const name = label.toLowerCase()
-  const view = route.section === section ? route.view : null
   const selectedId = route.section === section && route.view === 'detail' ? route.id : null
+
+  if (items.length === 0 && !error) return null
 
   return (
     <section>
       <Button
         variant="ghost"
-        className="w-full justify-start"
+        size="sm"
+        className="text-muted-foreground w-full justify-start px-3.5 font-normal hover:bg-transparent aria-expanded:bg-transparent aria-expanded:text-muted-foreground dark:hover:bg-transparent"
         aria-expanded={open}
         aria-controls={contentId}
         onClick={() => setOpen(!open)}
       >
-        <Icon /> {label}
-        <ChevronRight className={cn('text-muted-foreground ml-auto', open && 'rotate-90')} />
+        {label}
+        <ChevronRight className={cn('ml-auto', open && 'rotate-90')} />
       </Button>
-      <div id={contentId} hidden={!open} className="ml-4 border-l pl-2">
-        <SidebarLink href={newHref(section)} active={view === 'new'}>
-          <Plus /> New {name}
-        </SidebarLink>
-        <SidebarLink href={historyHref(section)} active={view === 'history'}>
-          <History /> {label} history
-        </SidebarLink>
+      <div id={contentId} hidden={!open} className="mt-1">
         {error && (
-          <p className="text-destructive px-2.5 py-1 text-xs break-words" role="alert">
+          <p className="text-destructive px-3.5 py-1 text-xs break-words" role="alert">
             {error}
           </p>
         )}
-        {recent && recent.length > 0 && (
-          <ul className="ml-4 border-l pl-2" aria-label={`Recent ${name}s`}>
-            {recent.map((item) => (
-              <li key={item.id}>
+        {items.length > 0 && (
+          <ul className="grid gap-1" aria-label={`Recent ${label.toLowerCase()}`}>
+            {items.map((item) => (
+              <li key={item.id} className="min-w-0">
                 <SidebarLink
                   href={detailHref(section, item.id)}
                   active={item.id === selectedId}

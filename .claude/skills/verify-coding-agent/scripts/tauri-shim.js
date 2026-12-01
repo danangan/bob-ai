@@ -15,6 +15,8 @@
         return window.__verifyToken()
       case 'service_status':
         return null // As in development
+      case 'plugin:window|set_theme':
+        return window.__verifyWindowTheme(args.value)
       case 'plugin:http|fetch': {
         const config = JSON.parse(decodeURIComponent(options.headers['client-config']))
         return add({ ...config, body: new TextDecoder().decode(args) })
@@ -41,5 +43,5 @@
     }
   }
 
-  window.__TAURI_INTERNALS__ = { invoke }
+  window.__TAURI_INTERNALS__ = { invoke, metadata: { currentWindow: { label: 'main' } } }
 })()

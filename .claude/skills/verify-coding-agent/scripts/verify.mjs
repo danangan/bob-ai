@@ -20,6 +20,8 @@ const USAGE = `usage: verify [--run <name>] <command>
   press <key>                     Press a key, such as Enter
   wait <text> [seconds]           Wait until text is visible (default: 10)
   gone <text> [seconds]           Wait until text isn't visible (default: 10)
+  system-theme <light|dark>       Change the system's theme, as the page sees it
+  resize <width> <height>         Resize the window (starts at 1200 by 800)
   snapshot                        Print the page's ARIA tree
   capture <name>                  Save a screenshot and the ARIA tree as evidence
 
@@ -27,7 +29,7 @@ const USAGE = `usage: verify [--run <name>] <command>
   db <sql> [backup]               Query this run's database, or its backup (read-only)
   logs <api|worker|llm|browser|supervisor>`
 
-const PAGE_COMMANDS = ['goto', 'reload', 'click', 'open', 'fill', 'press', 'wait', 'gone', 'snapshot', 'capture', 'api']
+const PAGE_COMMANDS = ['goto', 'reload', 'click', 'open', 'fill', 'press', 'wait', 'gone', 'system-theme', 'resize', 'snapshot', 'capture', 'api']
 const LOGS = ['api', 'worker', 'llm', 'browser', 'supervisor']
 const UP_MS = 240_000
 const DOWN_MS = 30_000

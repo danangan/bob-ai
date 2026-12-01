@@ -26,7 +26,7 @@ const components: Components = {
 /** Memoized, since polling re-renders chats and tasks. */
 export const Markdown = memo(function Markdown({ text }: { text: string }) {
   return (
-    <div className="prose prose-sm prose-neutral dark:prose-invert prose-code:before:content-none prose-code:after:content-none [&_blockquote_p]:before:content-none [&_blockquote_p]:after:content-none max-w-none min-w-0 break-words [&>:first-child]:mt-0 [&>:last-child]:mb-0">
+    <div className="prose prose-sm prose-neutral dark:prose-invert prose-pre:bg-code prose-pre:text-foreground prose-pre:rounded-2xl prose-pre:p-5 [&_pre_code]:text-[13px] prose-a:text-brand prose-code:before:content-none prose-code:after:content-none [&_blockquote_p]:before:content-none [&_blockquote_p]:after:content-none max-w-none min-w-0 break-words [&>:first-child]:mt-0 [&>:last-child]:mb-0">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
         {text}
       </ReactMarkdown>

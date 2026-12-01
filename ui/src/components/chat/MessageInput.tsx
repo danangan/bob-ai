@@ -42,7 +42,7 @@ export function MessageInput({ onSend, disabled = false }: Props) {
       {error && (
         <ErrorAlert>{error}</ErrorAlert>
       )}
-      <div className="flex items-end gap-2">
+      <div className="bg-card focus-within:border-ring flex items-end gap-2 rounded-2xl border p-2 transition-colors">
         <Textarea
           aria-label="Message"
           value={message}
@@ -50,14 +50,21 @@ export function MessageInput({ onSend, disabled = false }: Props) {
           onKeyDown={onKeyDown}
           readOnly={sending}
           placeholder="Message the agent…"
-          className="max-h-48"
+          className="max-h-48 min-h-10 resize-none border-0 bg-transparent focus-visible:ring-0"
           autoFocus
         />
-        <Button type="submit" disabled={!canSend} aria-label="Send">
-          <SendHorizontal />
+        <Button
+          type="submit"
+          size="icon"
+          variant="ghost"
+          className="text-brand hover:text-brand"
+          disabled={!canSend}
+          aria-label="Send"
+        >
+          <SendHorizontal className="size-5 fill-current" />
         </Button>
       </div>
-      <p className="text-muted-foreground text-xs">Enter to send, Shift+Enter for a new line</p>
+      <p className="text-muted-foreground text-center text-xs">Enter to send, Shift+Enter for a new line</p>
     </form>
   )
 }
