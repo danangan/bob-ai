@@ -1,5 +1,5 @@
 {
-  "sync_commit": "fcd34e2945f230f144b3fae6f358d9586d5a5a1d",
+  "sync_commit": "a2b6483ed747448c0dfbeb92257c9e56d579a912",
   "covered": {
     "main.py": ["_create_sandbox_provider", "_run_command", "_discard_sandbox", "worker", "run"],
     "sidecar.py": ["_stop", "_kill_group", "_on_eof", "_watch_stdin", "main"],
@@ -8,7 +8,21 @@
     "core/chats/replies.py": ["run_reply", "run_chats"],
     "core/agent/agent.py": ["Agent.start_task", "Agent.reply", "Agent._context"],
     "core/agent/tools.py": ["create_sandbox"],
-    "core/sandbox/lima.py": ["LimaSandboxProvider"],
+    "core/sandbox/lima.py": [
+      "VM_PREFIX",
+      "VM_ID_LENGTH",
+      "WORKSPACE_DIR",
+      "DISCARD_TIMEOUT_SECONDS",
+      "LimaSandboxProvider"
+    ],
+    "core/sandbox/cleanup.py": [
+      "WORKSPACE_PATTERN",
+      "VM_PATTERN",
+      "Sandbox.delete",
+      "find_sandboxes",
+      "find_keys_in_use",
+      "main"
+    ],
     "core/sandbox/limactl.py": ["limactl"],
     "core/database/sqlite.py": ["SQLiteStore._connect", "SQLiteStore._transaction"],
     "core/tasks/database.py": ["STATUS", "TaskDatabase.schema"],

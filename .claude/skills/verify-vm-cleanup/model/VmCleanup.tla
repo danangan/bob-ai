@@ -7,6 +7,7 @@ CONSTANTS
     Runs, Replies, Workers,
     LateRunProcess,    \* A run's process can outlive its worker until after the next one takes the lock
     LateCommand,       \* `limactl clone` can outlive the process that started it
+    StopFails,         \* `limactl stop` can fail, which skips the delete
     Variant            \* "code", or a change to it (see check.py)
 
 Jobs == Runs \cup Replies \* A run's VM is named after the run, and a reply's after its chat
@@ -38,7 +39,7 @@ TypeOK ==
     /\ current \in [Workers -> Runs \cup {None}]
 
 \* If a VM exists, its run or reply is unfinished in the DB, so the next worker will find
-\* it, or a worker still has it on its list. Otherwise, nothing will delete the VM.
+\* it, or a worker still has it on its list. Otherwise, no worker will delete the VM.
 NoForgottenVM ==
     \A j \in Jobs : vm[j] => (status[j] \in Unfinished \/ \E w \in Workers : j \in todo[w])
 
@@ -219,14 +220,15 @@ FinishClone(j) ==
     /\ agent' = [agent EXCEPT ![j] = IF @ = "creating" THEN "using" ELSE @]
     /\ UNCHANGED <<status, pc, todo, current>>
 
-\* The end of Agent._context: LimaSandboxProvider.stop, if there's a sandbox
+\* The end of Agent._context: LimaSandboxProvider.stop, if there's a sandbox. It only runs
+\* `limactl delete` if `limactl stop` works, and Agent._context ignores its errors.
 StopSandbox(j) ==
     /\ agent[j] \in {"working", "using"}
     /\ IF Variant = "save_before_stop"
          THEN /\ status' = IF status[j] \in Unfinished
                              THEN [status EXCEPT ![j] = "ended"] ELSE status
               /\ UNCHANGED vm
-         ELSE /\ vm' = [vm EXCEPT ![j] = FALSE]
+         ELSE /\ vm' = [vm EXCEPT ![j] = FALSE] \/ (StopFails /\ UNCHANGED vm)
               /\ UNCHANGED status
     /\ agent' = [agent EXCEPT ![j] = "stopped"]
     /\ UNCHANGED <<clone, pc, todo, current>>
@@ -292,6 +294,14 @@ Delete(j) ==
     /\ status' = [status EXCEPT ![j] = "deleted"]
     /\ UNCHANGED <<agent, clone, vm, pc, todo, current>>
 
+\* core/sandbox/cleanup.py: Sandbox.delete, which the user can run at any time, without the
+\* lock. It doesn't write to the DB. Its checks were made earlier, and only make it delete
+\* less, so they're left out.
+CleanUpSandbox(j) ==
+    /\ vm[j]
+    /\ vm' = [vm EXCEPT ![j] = FALSE]
+    /\ UNCHANGED <<status, agent, clone, pc, todo, current>>
+
 Next ==
     \/ \E w \in Workers : StartWorker(w)
     \/ \E w \in Workers : TakeLock(w)
@@ -319,6 +329,7 @@ Next ==
     \/ \E r \in Runs : CrashRun(r)
     \/ \E r \in Runs : Cancel(r)
     \/ \E j \in Jobs : Delete(j)
+    \/ \E j \in Jobs : CleanUpSandbox(j)
 
 Spec == Init /\ [][Next]_vars
 =============================================================================
