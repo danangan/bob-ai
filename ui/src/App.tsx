@@ -1,45 +1,76 @@
-import { useCallback } from 'react'
-import { listTasks } from '@/api'
+import { listChats, listTasks } from '@/api'
+import { Chat } from '@/components/chat/Chat'
+import { ChatHistory } from '@/components/chat/ChatHistory'
+import { NewChat } from '@/components/chat/NewChat'
+import { Settings } from '@/components/settings/Settings'
+import { Sidebar } from '@/components/sidebar/Sidebar'
 import { TaskDetail } from '@/components/TaskDetail'
 import { TaskForm } from '@/components/TaskForm'
-import { TaskList } from '@/components/TaskList'
-import { taskHref, useHashRoute } from '@/hooks/useHashRoute'
+import { TaskHistory } from '@/components/TaskHistory'
+import { detailHref, newHref, useHashRoute } from '@/hooks/useHashRoute'
 import { usePolling } from '@/hooks/usePolling'
 
-const LIST_POLL_MS = 5000
+const RECENT_LIMIT = 5
+const RECENT_POLL_MS = 5000
+const fetchRecentChats = async () => (await listChats(RECENT_LIMIT, 0)).items
+const fetchRecentTasks = async () => (await listTasks(RECENT_LIMIT, 0)).items
 
 function App() {
   const route = useHashRoute()
-  const { data: tasks, error, refresh } = usePolling(listTasks, LIST_POLL_MS)
+  const chats = usePolling(fetchRecentChats, RECENT_POLL_MS)
+  const tasks = usePolling(fetchRecentTasks, RECENT_POLL_MS)
 
-  const onCreated = useCallback(
-    (id: string) => {
-      refresh()
-      window.location.hash = taskHref(id)
-    },
-    [refresh],
-  )
+  function openChat(href: string) {
+    chats.refresh()
+    window.location.hash = href
+  }
 
-  const onDeleted = useCallback(() => {
-    refresh()
-    window.location.hash = '#/'
-  }, [refresh])
+  function openTask(href: string) {
+    tasks.refresh()
+    window.location.hash = href
+  }
+
+  function renderPage() {
+    if (route.section === 'settings') return <Settings />
+
+    if (route.section === 'chat') {
+      switch (route.view) {
+        case 'new':
+          return <NewChat onCreated={(id) => openChat(detailHref('chat', id))} />
+        case 'history':
+          return <ChatHistory />
+        case 'detail':
+          return (
+            <Chat
+              key={route.id}
+              id={route.id}
+              onSent={chats.refresh}
+              onDeleted={() => openChat(newHref('chat'))}
+            />
+          )
+      }
+    }
+
+    switch (route.view) {
+      case 'new':
+        return <TaskForm onCreated={(id) => openTask(detailHref('task', id))} />
+      case 'history':
+        return <TaskHistory />
+      case 'detail':
+        return (
+          <TaskDetail
+            id={route.id}
+            onChanged={tasks.refresh}
+            onDeleted={() => openTask(newHref('task'))}
+          />
+        )
+    }
+  }
 
   return (
-    <div className="flex h-screen flex-col">
-      <header className="border-b px-5 py-3">
-        <h1 className="font-heading text-base font-semibold">Coding Agent</h1>
-      </header>
-      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_1fr] md:grid-cols-[320px_1fr] md:grid-rows-1">
-        <TaskList tasks={tasks} error={error} selectedId={route.page === 'task' ? route.id : null} />
-        <main className="overflow-y-auto p-4 md:p-6">
-          {route.page === 'task' ? (
-            <TaskDetail id={route.id} onDeleted={onDeleted} />
-          ) : (
-            <TaskForm onCreated={onCreated} />
-          )}
-        </main>
-      </div>
+    <div className="grid h-screen grid-cols-1 grid-rows-[auto_1fr] md:grid-cols-[280px_1fr] md:grid-rows-1">
+      <Sidebar route={route} chats={chats} tasks={tasks} />
+      <main className="min-h-0 min-w-0 overflow-y-auto p-4 md:p-6">{renderPage()}</main>
     </div>
   )
 }

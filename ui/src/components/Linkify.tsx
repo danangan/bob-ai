@@ -1,4 +1,5 @@
-const URL_RE = /(https?:\/\/[^\s)]+)/g
+// Leaves out punctuation after the URL, such as **bold** or a full stop
+const URL_RE = /(https?:\/\/[^\s)]*[^\s).,:;!?*_~'"`])/g
 
 export function Linkify({ text }: { text: string }) {
   return text.split(URL_RE).map((part, i) =>

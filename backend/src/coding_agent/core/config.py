@@ -1,55 +1,39 @@
+import os
 from pathlib import Path
-from urllib.parse import quote
 
-from pydantic import PositiveInt, SecretStr, field_validator
+from pydantic import PositiveInt, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
+ENV_FILE = Path(
+    os.environ.get("CODING_AGENT_ENV_FILE")
+    or Path(__file__).resolve().parents[3] / ".env"
+)
 
 
 class Config(BaseSettings):
-    model_config = SettingsConfigDict(env_file=ENV_FILE)
+    model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
-    # LLM API
-    llm_provider: str
-    llm_api_key: SecretStr
-    llm_base_url: str
+    # The LLM server and GitHub App are set in the app, see UserConfigStore
     llm_model: str
     # Must not exceed the context size the LLM server runs with
     llm_context_window: PositiveInt = 32_768
 
-    # Github
-    gh_app_client_id: str
-    gh_app_private_key_path: Path
     gh_author_name: str
     gh_author_email: str
 
     debug: bool
 
     # api server config
-    host: str = "0.0.0.0"
+    # Requests need the API token, but it isn't encrypted, so keep this on localhost
+    host: str = "127.0.0.1"
+    # Accepted Host headers
+    allowed_hosts: list[str] = ["127.0.0.1", "localhost"]
     port: int = 8000
     cors_origin_regex: str = r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
 
-    # Agent config
-    max_model_calls: int = 50
+    database_path: Path = Path.home() / ".coding-agent" / "data" / "coding-agent.db"
 
-    # Database
-    postgres_host: str = "localhost"
-    postgres_port: int = 5432
-    postgres_username: str
-    postgres_password: SecretStr
-    postgres_db: str
-
-    queue_name: str = "task"
-
-    @property
-    def database_url(self) -> str:
-        user = quote(self.postgres_username, safe="")
-        password = quote(self.postgres_password.get_secret_value(), safe="")
-        return f"postgresql://{user}:{password}@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
-
-    @field_validator("gh_app_private_key_path")
+    @field_validator("database_path")
     @classmethod
     def _resolve_relative_to_env_file(cls, path: Path) -> Path:
         return path if path.is_absolute() else ENV_FILE.parent / path

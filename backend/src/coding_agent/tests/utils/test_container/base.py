@@ -7,6 +7,8 @@ from typing import Self
 
 from testcontainers.core.container import DockerContainer
 
+from .reaper import start_reaper
+
 
 @cache
 def _setup_container_runtime() -> None:
@@ -38,9 +40,9 @@ def _setup_container_runtime() -> None:
 
     os.environ["DOCKER_HOST"] = f"unix://{socket}"
 
-    # Ryuk doesn't work with Podman: stop() must be called to remove the container.
-    # To be safe, we just disable for both docker and podman and make sure to call stop
+    # Ryuk doesn't work with Podman, so our own reaper replaces it for both runtimes
     os.environ.setdefault("TESTCONTAINERS_RYUK_DISABLED", "true")
+    start_reaper()
 
 
 class BaseTestContainer[Config](ABC):
@@ -62,6 +64,7 @@ class BaseTestContainer[Config](ABC):
             _setup_container_runtime()
             container: DockerContainer = self._create()
             try:
+                container.start()
                 self._container = container
                 self._on_started()
             except BaseException:

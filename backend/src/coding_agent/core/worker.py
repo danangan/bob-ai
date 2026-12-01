@@ -1,50 +1,113 @@
-import asyncio
+import fcntl
 import logging
 import signal
-
-from bullmq import Job, UnrecoverableError, Worker
+import time
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from pathlib import Path
+from threading import Thread
 
 from .agent.agent import Agent
-from .models import TaskRequest, TaskStatus
-from .queue import CODING_TASK_JOB, bullmq_opts
-from .task import TaskStore
+from .chat import run_chats
+from .models import TaskStatus
+from .redaction import redact
+from .store.chat import ChatStore
+from .store.run import Run, RunStore
 
 logger = logging.getLogger(__name__)
 
+# How often it looks for due and pending tasks when it's idle
+SCAN_SECONDS = 60
+STOP_CHECK_SECONDS = 1
 
-def run_task(
-    task_id: str, task: TaskRequest, agent: Agent, task_store: TaskStore
-) -> str | None:
-    # Deleting a task leaves its job in the queue
-    if not task_store.update_task(task_id, TaskStatus.RUNNING):
-        logger.info("Skipping deleted task %s", task_id)
-        return None
+
+@contextmanager
+def worker_lock(path: Path) -> Generator[None]:
+    """Allows one worker at a time. The OS releases the lock if the worker crashes."""
+    with path.open("w") as file:
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            logger.info("Waiting for another worker to finish its task and stop")
+            fcntl.flock(file, fcntl.LOCK_EX)
+        yield
+
+
+def do_run(run: Run, agent: Agent, run_store: RunStore):
+    def on_log(log: dict):
+        try:
+            run_store.add_log(run.id, log)
+        except Exception:
+            # Logs are only for investigation, so they shouldn't fail the run
+            logger.exception("Could not save a log of run %s", run.id)
+
     try:
         result = agent.start_task(
-            task_id, task.instruction, task.repo, task.base_branch, task.model
+            # Not the task's ID, since each run needs an empty folder and its own VM
+            run.id,
+            run.instruction,
+            run.repo,
+            run.base_branch,
+            run.model,
+            on_log=on_log,
         )
     except Exception as e:
-        task_store.update_task(task_id, TaskStatus.FAILED, str(e))
-        raise
-    task_store.update_task(task_id, TaskStatus.SUCCESS, result)
-    return result
+        logger.exception("Run %s failed", run.id)
+        run_store.finish_run(run.id, TaskStatus.FAILED, redact(str(e)))
+    else:
+        run_store.finish_run(run.id, TaskStatus.SUCCESS, redact(result))
 
 
-async def run_worker(queue_name: str, db_url: str, agent: Agent, task_store: TaskStore):
-    async def process(job: Job, token: str):
-        if job.name != CODING_TASK_JOB:
-            raise UnrecoverableError(f"Unknown job: {job.name}")
+def run_worker(
+    lock_path: Path,
+    agent: Agent,
+    run_store: RunStore,
+    chat_store: ChatStore,
+    execute_run: Callable[[Run], None],
+    discard_sandbox: Callable[[str], None],
+):
+    """The agent only replies to chats. execute_run waits for a run to end."""
+    with worker_lock(lock_path):
+        # Not retried, since a task may already have pushed a branch or opened a PR
+        run_ids = run_store.end_interrupted_runs(
+            "The worker stopped before this run finished"
+        )
+        chat_ids = chat_store.fail_running_replies(
+            "The worker stopped before this reply finished"
+        )
+        for id in [*run_ids, *chat_ids]:
+            logger.warning("Run or reply in chat %s was interrupted", id)
+            # Its VM may still be running, and would break the chat's next sandbox
+            try:
+                discard_sandbox(id)
+            except Exception:
+                logger.exception("Failed to delete the sandbox of %s", id)
 
-        task = TaskRequest.model_validate(job.data["task"])
-        return run_task(job.data["task_id"], task, agent, task_store)
+        stopping = False
 
-    stop = asyncio.Event()
-    loop = asyncio.get_running_loop()
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, stop.set)
+        # Lets the current task and reply finish. A plain flag, since setting a threading.Event
+        # in a signal handler can deadlock.
+        def stop(*_):
+            nonlocal stopping
+            stopping = True
 
-    # bullmq types the processor as returning a Future and its options lack `backend`
-    worker = Worker(queue_name, process, bullmq_opts(db_url))  # ty: ignore[invalid-argument-type]
-    logger.info("Worker listening on queue %s", queue_name)
-    await stop.wait()
-    await worker.close()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            signal.signal(sig, stop)
+
+        # A separate thread, so chats don't wait for tasks
+        chats = Thread(target=run_chats, args=(agent, chat_store, lambda: stopping))
+        chats.start()
+        logger.info("Worker ready")
+        try:
+            while not stopping:
+                if run := run_store.start_next_run():
+                    execute_run(run)
+                    continue
+                next_scan = time.monotonic() + SCAN_SECONDS
+                while not stopping and time.monotonic() < next_scan:
+                    time.sleep(STOP_CHECK_SECONDS)
+        finally:
+            stopping = True
+            # Before the lock is released, so a new worker can't mark a running reply
+            # as failed
+            chats.join()

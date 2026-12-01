@@ -5,6 +5,9 @@ from typing import Protocol, runtime_checkable
 
 @runtime_checkable
 class SandboxProviderProtocol(Protocol):
+    instructions: str
+    """Added to the system prompt."""
+
     def create(self, id: str) -> None: ...
 
     def stop(self, id: str) -> None: ...
@@ -29,3 +32,4 @@ class AgentContext:
     repo: str
     git_helper: GitHelperProtocol
     sandbox_provider: SandboxProviderProtocol
+    sandbox_created: bool = False

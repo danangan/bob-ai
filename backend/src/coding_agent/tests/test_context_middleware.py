@@ -52,7 +52,7 @@ class FakeModel(BaseChatModel):
 @tool
 def big_output() -> str:
     """Return far more text than fits in the context window."""
-    return "HEAD" + "x" * 20_000_000 + "TAIL"
+    return "HEAD" + "x" * 1_000_000 + "TAIL"
 
 
 @tool

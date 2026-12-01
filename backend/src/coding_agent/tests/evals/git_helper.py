@@ -1,6 +1,6 @@
 import base64
 
-import httpx
+import requests
 
 from coding_agent.tests.utils.test_container import GiteaTestContainer
 
@@ -38,7 +38,7 @@ class GiteaHelper:
         ]
 
     def request(self, repo: str, method: str, url: str, payload: dict | None) -> dict:
-        resp = httpx.request(
+        resp = requests.request(
             method,
             url,
             headers={"Authorization": f"token {self._gitea.get_token(self._username)}"},

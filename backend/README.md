@@ -24,7 +24,9 @@ uv run deepeval test run src/coding_agent/tests/evals/test_coding_agent.py -n 2 
 uv run python src/coding_agent/tests/evals/generate_dataset.py
 ```
 
-The judge is `claude-sonnet-5-5` with `LLM_API_KEY`; override with `EVAL_JUDGE_MODEL`. Plain `pytest` skips evals.
+Tests and evals never use the app's database (`~/.coding-agent/data/`). Each test process uses its own temporary folder, which is deleted afterwards. For evals, its database has the agent's LLM server from `LLM_BASE_URL` and `LLM_API_KEY` in `.env`.
+
+Configure the judge with the `EVAL_JUDGE_*` settings in `.env` (see [.env.example](.env.example)). `EVAL_JUDGE_LLM_PROVIDER` is `openai` for any OpenAI-compatible API, or `anthropic`. Traces and PR diffs are shortened to fit `EVAL_JUDGE_CONTEXT_WINDOW`. Plain `pytest` skips evals.
 
 ## Sandbox cleanup
 

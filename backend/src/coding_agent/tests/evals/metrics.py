@@ -1,11 +1,22 @@
 from deepeval.metrics import BaseMetric, GEval
-from deepeval.models import AnthropicModel
+from deepeval.models import AnthropicModel, DeepEvalBaseLLM, LocalModel
 from deepeval.test_case import LLMTestCase, SingleTurnParams
 from harness import PullRequestOutcome
-from settings import JUDGE_MODEL, judge_api_key
+from settings import JUDGE
 from slim_trace import SlimTraceStepEfficiencyMetric, SlimTraceTaskCompletionMetric
 
-judge = AnthropicModel(model=JUDGE_MODEL, api_key=judge_api_key())
+
+def _create_judge() -> DeepEvalBaseLLM:
+    # Not OpenAIModel: it strips the "Qwen/" from names like "Qwen/Qwen3-8B".
+    model_class = AnthropicModel if JUDGE.llm_provider == "anthropic" else LocalModel
+    return model_class(
+        model=JUDGE.llm_model,
+        api_key=JUDGE.api_key.get_secret_value(),
+        base_url=JUDGE.api_base_url,
+    )
+
+
+judge = _create_judge()
 
 CODING_AGENT_METRICS = [
     SlimTraceTaskCompletionMetric(model=judge, threshold=0.7),

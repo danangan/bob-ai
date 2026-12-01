@@ -7,14 +7,16 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from settings import JUDGE
+from slim_trace import MAX_SPAN_CHARS, truncate
 from testcontainers.core.docker_client import DockerClient
 
 from coding_agent.tests.utils.test_container import GiteaTestContainer
 
 OWNER = "agent"
 BASE_BRANCH = "main"
-TEST_IMAGE = "docker.io/library/python:3.8-slim"
-"""Same Python as the sandbox VM (Ubuntu 20.04)."""
+TEST_IMAGE = "docker.io/library/python:3.13-slim"
+"""Same Python as the sandbox VM (Debian 13)."""
 MAX_TEST_OUTPUT = 4000
 
 
@@ -28,6 +30,7 @@ class PullRequestOutcome:
 
     def render(self, final_message: str) -> str:
         """The trace output the LLM judges see."""
+        final_message = truncate(final_message, MAX_SPAN_CHARS)
         if self.url is None:
             return f"Agent's final message:\n{final_message}\n\nNo pull request was opened."
         tests = "passed" if self.tests_passed else "FAILED"
@@ -35,7 +38,7 @@ class PullRequestOutcome:
             f"Agent's final message:\n{final_message}\n\n"
             f"Pull request: {self.url}\n"
             f"Repository tests on the PR branch: {tests}\n\n"
-            f"Pull request diff:\n{self.diff}"
+            f"Pull request diff:\n{truncate(self.diff, JUDGE.max_input_chars // 2)}"
         )
 
 
@@ -98,8 +101,8 @@ def _run_tests(gitea: GiteaTestContainer, repo: str, branch: str) -> tuple[bool,
         with tarfile.open(fileobj=archive, mode="w") as tar:
             tar.add(work, arcname="w")
 
-    client = DockerClient().client
-    container = client.containers.create(
+    # Not `.client.containers`, which skips the label the reaper looks for
+    container = DockerClient().create(
         TEST_IMAGE, ["sh", "-c", "cd /w && python -m unittest 2>&1"]
     )
     try:

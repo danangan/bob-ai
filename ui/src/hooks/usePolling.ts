@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+/** `fetcher` must not change on each render. Responses from a previous one are ignored. */
 export function usePolling<T>(fetcher: () => Promise<T>, intervalMs: number | null) {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -7,10 +8,14 @@ export function usePolling<T>(fetcher: () => Promise<T>, intervalMs: number | nu
   fetcherRef.current = fetcher
 
   const refresh = useCallback(async () => {
+    const fetcher = fetcherRef.current
     try {
-      setData(await fetcherRef.current())
+      const data = await fetcher()
+      if (fetcher !== fetcherRef.current) return
+      setData(data)
       setError(null)
     } catch (e) {
+      if (fetcher !== fetcherRef.current) return
       setError(e instanceof Error ? e.message : String(e))
     }
   }, [])

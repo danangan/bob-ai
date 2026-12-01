@@ -1,32 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")" && pwd)"
-BACKEND="$ROOT/backend"
-UI="$ROOT/ui"
-ENV_FILE="$BACKEND/.env"
+command -v cargo >/dev/null || { echo "Rust is required: https://rustup.rs" >&2; exit 1; }
 
-trap 'kill 0' EXIT
-
-if command -v docker >/dev/null; then
-  CONTAINER=docker
-elif command -v podman >/dev/null; then
-  CONTAINER=podman
-else
-  echo "docker or podman is required" >&2
-  exit 1
-fi
-
-compose() { "$CONTAINER" compose -f "$BACKEND/docker-compose.yaml" --env-file "$ENV_FILE" "$@"; }
-
-compose up -d postgres
-# podman-compose has no `up --wait`
-until compose exec -T postgres pg_isready -q; do sleep 1; done
-
-(cd "$BACKEND" && uv run api) &
-(cd "$BACKEND" && uv run worker) &
-
-[ -d "$UI/node_modules" ] || (cd "$UI" && npm install)
-(cd "$UI" && npm run dev) &
-
-wait
+cd "$(dirname "$0")/ui"
+[ -x node_modules/.bin/tauri ] || npm install
+# The app starts the API and worker
+exec npm run app:dev

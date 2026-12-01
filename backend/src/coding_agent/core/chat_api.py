@@ -1,0 +1,65 @@
+from collections.abc import Callable
+from typing import Protocol
+
+from fastapi import APIRouter, HTTPException, Query, status
+
+from .models import ChatMessageRequest, ChatRequest
+from .store.chat import ChatBusyError
+
+
+class ChatStoreProtocol(Protocol):
+    def create_chat(self, request: ChatRequest, model: str) -> str: ...
+
+    def send_message(self, chat_id: str, message: str) -> bool: ...
+
+    def list_chats(self, limit: int, offset: int) -> dict: ...
+
+    def get_chat(self, chat_id: str) -> dict | None: ...
+
+    def delete_chat(self, chat_id: str) -> bool: ...
+
+
+def create_chat_router(
+    chat_store: ChatStoreProtocol, get_default_model: Callable[[], str]
+) -> APIRouter:
+    router = APIRouter(prefix="/chats")
+
+    # Like tasks, a worker writes the reply and the client polls GET /chats/{id}
+    @router.post("", status_code=status.HTTP_202_ACCEPTED)
+    def create_chat(request: ChatRequest):
+        model = request.model or get_default_model()
+        return {"id": chat_store.create_chat(request, model)}
+
+    @router.get("")
+    def list_chats(limit: int = Query(10, ge=1, le=100), offset: int = Query(0, ge=0)):
+        return chat_store.list_chats(limit, offset)
+
+    @router.get("/{chat_id}")
+    def get_chat(chat_id: str):
+        chat = chat_store.get_chat(chat_id)
+        if chat is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND)
+        return chat
+
+    @router.post("/{chat_id}/messages", status_code=status.HTTP_202_ACCEPTED)
+    def send_message(chat_id: str, request: ChatMessageRequest):
+        try:
+            found = chat_store.send_message(chat_id, request.message)
+        except ChatBusyError as e:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, "Wait for the current reply to finish"
+            ) from e
+        if not found:
+            raise HTTPException(status.HTTP_404_NOT_FOUND)
+
+    @router.delete("/{chat_id}", status_code=status.HTTP_204_NO_CONTENT)
+    def delete_chat(chat_id: str):
+        if chat_store.delete_chat(chat_id):
+            return
+        if chat_store.get_chat(chat_id) is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND)
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "A chat can't be deleted during a reply"
+        )
+
+    return router

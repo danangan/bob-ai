@@ -1,87 +1,90 @@
 import logging
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from typing import Any
 
 from deepeval.integrations.langchain import CallbackHandler
 from langchain.agents import create_agent
 from langchain.agents.middleware import (
     AgentMiddleware,
-    ModelCallLimitMiddleware,
+    SummarizationMiddleware,
     TodoListMiddleware,
 )
 from langchain.chat_models import init_chat_model
-from langchain.messages import HumanMessage
+from langchain.messages import HumanMessage, ToolCall
 from langchain_core.globals import set_debug
+from langchain_core.messages import BaseMessage
 
+from ..models import LLMConfig
+from ..redaction import redact_log
 from .context import AgentContext, GitHelperProtocol, SandboxProviderProtocol
-from .middleware import create_context_middleware
+from .log import MessageLogger, OnLog
+from .middleware import TaskSummarizationMiddleware, create_context_middleware
+from .prompts import CHAT_PROMPT, CHAT_REPO_PROMPT, TASK_PROMPT
 from .tools import create_tools
 
 logger = logging.getLogger(__name__)
 
-SYSTEM_PROMPT = """You are a coding agent that solves a task on a git repository.
-1. Create the sandbox with create_sandbox, then clone the repository into it with
-   run_github_command (`git clone {git_base_url}/<repo>.git .`) and check out the base branch.
-2. Explore the repository to understand the relevant code.
-3. Plan the change with the write_todos tool before editing.
-4. Implement the change, keeping it minimal and consistent with the existing style.
-5. Run the project's tests or checks if they exist and fix failures you introduced.
-6. Create a new branch, commit, and push it with run_github_command.
-7. Open a pull request against the base branch with call_github_api
-   (POST {api_base_url}/repos/<repo>/pulls).
-When done, respond with the pull request URL."""
+MAX_STEP_CHARS = 300
+
+
+def _describe(tool_call: ToolCall) -> str:
+    args = " ".join(
+        a for a in redact_log(tool_call["args"]).values() if isinstance(a, str)
+    )
+    return f"{tool_call['name']} {args}".strip()[:MAX_STEP_CHARS]
 
 
 class Agent:
     def __init__(
         self,
-        provider: str,
+        get_llm_config: Callable[[], LLMConfig],
         model_name: str,
-        llm_api_url: str,
-        llm_api_key: str,
-        max_model_calls: int,
         context_window: int,
         git_helper: GitHelperProtocol,
-        sandbox_provider: SandboxProviderProtocol,
+        get_sandbox_provider: Callable[[], SandboxProviderProtocol],
         debug_mode: bool = False,
         git_base_url: str = "https://github.com",
         api_base_url: str = "https://api.github.com",
     ):
         set_debug(debug_mode)
 
-        self._provider = provider
+        self._get_llm_config = get_llm_config
         self._default_model = model_name
-        self._llm_api_url = llm_api_url
-        self._llm_api_key = llm_api_key
-        self._max_model_calls = max_model_calls
         self._context_window = context_window
-        self._system_prompt = SYSTEM_PROMPT.format(
-            git_base_url=git_base_url, api_base_url=api_base_url
-        )
+        self._base_urls = {
+            "git_base_url": git_base_url,
+            "api_base_url": api_base_url,
+        }
 
         self._git_helper = git_helper
 
-        self._sandbox_provider = sandbox_provider
+        self._get_sandbox_provider = get_sandbox_provider
 
-    def _create_agent(self, model_name: str):
+    def _create_agent(
+        self,
+        model_name: str,
+        system_prompt: str,
+        has_repo: bool = True,
+        summarization: type[SummarizationMiddleware] = TaskSummarizationMiddleware,
+    ):
+        llm = self._get_llm_config()
         model = init_chat_model(
-            model_provider=self._provider,
+            model_provider="openai",
             model=model_name,
-            base_url=self._llm_api_url,
-            api_key=self._llm_api_key,
+            base_url=llm.api_url,
+            api_key=llm.api_key.get_secret_value(),
         )
 
         middleware: list[AgentMiddleware[Any, Any]] = [
             TodoListMiddleware(),
-            *create_context_middleware(model, self._context_window),
-            ModelCallLimitMiddleware(
-                run_limit=self._max_model_calls, exit_behavior="error"
-            ),
+            *create_context_middleware(model, self._context_window, summarization),
         ]
 
         return create_agent(
             model=model,
-            tools=create_tools(),
-            system_prompt=self._system_prompt,
+            tools=create_tools(model, self._context_window, has_repo),
+            system_prompt=system_prompt,
             middleware=middleware,
             context_schema=AgentContext,
         )
@@ -93,22 +96,81 @@ class Agent:
         repo: str,
         base_branch: str,
         model: str | None = None,
+        on_log: OnLog = lambda log: None,
     ) -> str:
-        agent = self._create_agent(model or self._default_model)
+        """Calls on_log with the system prompt and each message as it's added."""
+        # Used for the whole task, even if the setting changes
+        sandbox_provider = self._get_sandbox_provider()
+        prompt = TASK_PROMPT.format(**self._base_urls)
+        system_prompt = f"{prompt}\n\n{sandbox_provider.instructions}".strip()
+        agent = self._create_agent(model or self._default_model, system_prompt)
         message = HumanMessage(
             f"Repository: {repo}\nBase branch: {base_branch}\n\nTask:\n{instruction}"
         )
-        try:
-            result = agent.invoke(
-                {"messages": [message]},
-                context=AgentContext(
-                    task_id, repo, self._git_helper, self._sandbox_provider
-                ),
+        on_log({"type": "system", "content": system_prompt})
+        message_logger = MessageLogger(on_log)
+        messages: list[BaseMessage] = [message]
+        with self._context(task_id, repo, sandbox_provider) as context:
+            for state in agent.stream(
+                {"messages": messages},
+                context=context,
                 config={"callbacks": [CallbackHandler()]},
+                stream_mode="values",
+            ):
+                messages = state["messages"]
+                message_logger.log(messages)
+        return str(messages[-1].text)
+
+    def reply(
+        self,
+        chat_id: str,
+        messages: list[BaseMessage],
+        repo: str | None,
+        base_branch: str | None,
+        model: str,
+        on_step: Callable[[str], None],
+    ) -> list[BaseMessage]:
+        """Returns the messages with the reply added. They may have been summarized.
+        Calls on_step with a description of each tool call."""
+        sandbox_provider = self._get_sandbox_provider()
+        prompt = CHAT_PROMPT
+        if repo:
+            prompt += CHAT_REPO_PROMPT.format(
+                repo=repo, base_branch=base_branch, **self._base_urls
             )
-            return str(result["messages"][-1].text)
+        agent = self._create_agent(
+            model,
+            f"{prompt}\n\n{sandbox_provider.instructions}".strip(),
+            has_repo=repo is not None,
+            # Unlike a task, a chat's first message isn't always the most important
+            summarization=SummarizationMiddleware,
+        )
+        with self._context(chat_id, repo or "", sandbox_provider) as context:
+            for mode, chunk in agent.stream(
+                {"messages": messages},
+                context=context,
+                config={"callbacks": [CallbackHandler()]},
+                stream_mode=["updates", "values"],
+            ):
+                if mode == "values":
+                    messages = chunk["messages"]
+                    continue
+                for message in (chunk.get("model") or {}).get("messages", []):
+                    for tool_call in getattr(message, "tool_calls", []):
+                        on_step(_describe(tool_call))
+        return messages
+
+    @contextmanager
+    def _context(
+        self, id: str, repo: str, sandbox_provider: SandboxProviderProtocol
+    ) -> Generator[AgentContext]:
+        """Stops the sandbox afterwards, if the agent created it."""
+        context = AgentContext(id, repo, self._git_helper, sandbox_provider)
+        try:
+            yield context
         finally:
-            try:
-                self._sandbox_provider.stop(task_id)
-            except Exception:
-                logger.exception("Failed to stop sandbox for task %s", task_id)
+            if context.sandbox_created:
+                try:
+                    sandbox_provider.stop(id)
+                except Exception:
+                    logger.exception("Failed to stop sandbox %s", id)

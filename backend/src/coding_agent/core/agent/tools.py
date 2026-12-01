@@ -1,9 +1,13 @@
 import shlex
 import subprocess
 
-from langchain.tools import ToolRuntime, tool
+import requests
+from langchain.chat_models import BaseChatModel
+from langchain.tools import BaseTool, ToolRuntime, tool
 
+from .calculator import calculator
 from .context import AgentContext
+from .web_browser import create_web_browser
 
 
 def _format(result: subprocess.CompletedProcess) -> str:
@@ -12,7 +16,9 @@ def _format(result: subprocess.CompletedProcess) -> str:
 
 @tool
 def create_sandbox(runtime: ToolRuntime[AgentContext]) -> str:
-    """Create the sandbox VM where the repository is cloned and all commands run."""
+    """Create the sandbox where the repository is cloned and all commands run."""
+    # Set first, so a sandbox that fails to start is still cleaned up
+    runtime.context.sandbox_created = True
     runtime.context.sandbox_provider.create(runtime.context.task_id)
     return "Sandbox created"
 
@@ -42,9 +48,12 @@ def call_github_api(
     payload: dict | None = None,
 ) -> dict:
     """Call the git host's REST API (base URL given in the instructions) and return the JSON response."""
-    return runtime.context.git_helper.request(
-        runtime.context.repo, method, url, payload
-    )
+    try:
+        return runtime.context.git_helper.request(
+            runtime.context.repo, method, url, payload
+        )
+    except requests.HTTPError as e:
+        return {"error": str(e), "response": e.response.text}
 
 
 @tool
@@ -55,8 +64,17 @@ def run_command(runtime: ToolRuntime[AgentContext], command: str) -> str:
     )
 
 
-def create_tools():
-    return [create_sandbox, run_github_command, call_github_api, run_command]
+def create_tools(
+    model: BaseChatModel, context_window: int, has_repo: bool = True
+) -> list[BaseTool]:
+    return [
+        create_sandbox,
+        *([run_github_command, call_github_api] if has_repo else []),
+        run_command,
+        calculator,
+        # A quarter of the window at 2 chars/token, like ToolOutputLimitMiddleware
+        create_web_browser(model, max_chars=context_window // 2),
+    ]
 
 
 __all__ = ["create_tools"]

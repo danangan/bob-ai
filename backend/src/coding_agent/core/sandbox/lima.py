@@ -2,25 +2,32 @@ import pathlib
 import shutil
 import subprocess
 
-WORKSPACE_DIR = ".coding-agent-sandbox"
+from .base_vm import discard_unfinished_build, get_base_vm
+from .limactl import limactl
+
+WORKSPACE_DIR = ".coding-agent/sandbox"
 VM_PREFIX = "coding-agent-sandbox"
 # Lima's socket path (~/.lima/<name>/ssh.sock.<16 chars>) must stay under 104 chars on macOS
 VM_ID_LENGTH = 12
+DISCARD_TIMEOUT_SECONDS = 120
 
 
 class LimaSandboxProvider:
+    instructions = (
+        "Commands run as root in a Debian 13 VM, so they don't need sudo. Python, Go, "
+        "Node.js, Rust (cargo) and common build tools are already installed."
+    )
+
     def __init__(
         self,
         workspace_dir=WORKSPACE_DIR,
         vm_instance_prefix=VM_PREFIX,
-        template: str = "ubuntu-20.04",
     ):
         if not shutil.which("limactl"):
             raise RuntimeError("Lima is not installed in your system")
 
         self._workspace_dir = workspace_dir
         self._vm_instance_prefix = vm_instance_prefix
-        self._template = template
 
     def _name(self, id: str):
         return f"{self._vm_instance_prefix}-{id[:VM_ID_LENGTH]}"
@@ -28,29 +35,13 @@ class LimaSandboxProvider:
     def _workspace(self, id: str) -> pathlib.Path:
         return pathlib.Path.home() / self._workspace_dir / id
 
-    def _run_cmd(self, args: list[str]):
-        result = subprocess.run(args, check=False, capture_output=True, text=True)
-        if result.returncode != 0:
-            raise RuntimeError(
-                f"{' '.join(args)} failed ({result.returncode}): {result.stderr.strip()}"
-            )
-
     def create(self, id: str):
         path = self._workspace(id)
         path.mkdir(parents=True, exist_ok=True)
 
-        instance_name = self._name(id)
-        self._run_cmd(
-            [
-                "limactl",
-                "create",
-                "--tty=false",
-                f"--name={instance_name}",
-                f"--mount-only={path}:w",
-                f"template:{self._template}",
-            ]
-        )
-        self._run_cmd(["limactl", "start", "--tty=false", instance_name])
+        name = self._name(id)
+        limactl("clone", "--tty=false", f"--mount-only={path}:w", get_base_vm(), name)
+        limactl("start", "--tty=false", name)
 
     def run_command(self, id: str, command: str) -> subprocess.CompletedProcess:
         return subprocess.run(
@@ -59,6 +50,8 @@ class LimaSandboxProvider:
                 "shell",
                 f"--workdir={self._workspace(id)}",
                 self._name(id),
+                "sudo",
+                "--set-home",
                 "bash",
                 "-lc",
                 command,
@@ -69,4 +62,15 @@ class LimaSandboxProvider:
         )
 
     def stop(self, id: str):
-        self._run_cmd(["limactl", "stop", self._name(id)])
+        limactl("stop", self._name(id))
+        limactl("delete", self._name(id))
+
+    def discard(self, id: str):
+        """Deletes the VM in any state, such as partly started, or does nothing if
+        there isn't one. Also cleans up if it was killed while building the base VM."""
+        try:
+            limactl(
+                "delete", "--force", self._name(id), timeout=DISCARD_TIMEOUT_SECONDS
+            )
+        finally:
+            discard_unfinished_build()

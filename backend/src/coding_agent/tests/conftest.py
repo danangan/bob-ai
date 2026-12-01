@@ -1,31 +1,61 @@
+from collections.abc import Generator
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.serialization import (
+    Encoding,
+    NoEncryption,
+    PrivateFormat,
+    PublicFormat,
+)
 from fastapi.testclient import TestClient
 
 from coding_agent.core.api import create_app
+from coding_agent.core.config import Config
 from coding_agent.core.git.github import GitHubUnavailableError
 from coding_agent.core.llm import LLMUnavailableError
 from coding_agent.core.models import Repository, TaskStatus
+from coding_agent.core.store.chat import ChatStore
+from coding_agent.core.store.sqlite import SQLiteStore
+from coding_agent.core.store.user_config import open_user_config_store
 
 collect_ignore = ["evals"]
 
 DEFAULT_MODEL = "default-model"
+API_TOKEN = "test-token"
+
+APP_DATA_DIR = Config.model_fields["database_path"].default.parent
 
 
-class FakeQueue:
-    def __init__(self):
-        self.jobs = []
+@pytest.fixture(scope="session", autouse=True)
+def test_database_path() -> Generator[Path]:
+    """Keeps tests and evals out of the app's DB. Config, including in subprocesses,
+    uses this path instead, and opening a DB in the app's default folder fails."""
+    open_store = SQLiteStore.__init__
 
-    async def add(self, job_name, payload):
-        self.jobs.append(payload)
+    def open_test_store(self, path: Path, *args, **kwargs):
+        if path.resolve().is_relative_to(APP_DATA_DIR.resolve()):
+            raise RuntimeError(f"Tests can't open the app's database: {path}")
+        open_store(self, path, *args, **kwargs)
 
-    async def close(self):
-        pass
+    # Not tmp_path_factory, which would keep the evals' API key after the run
+    with TemporaryDirectory(prefix="coding-agent-test-") as folder:
+        path = Path(folder) / "test.db"
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            monkeypatch.setenv("DATABASE_PATH", str(path))
+            monkeypatch.setattr(SQLiteStore, "__init__", open_test_store)
+            yield path
 
 
 class FakeTaskStore:
     def __init__(self):
         self.tasks = []
         self.statuses = {}
+        self.logs = []
+        self.run_pages = []
+        self.task_pages = []
 
     def create_task(self, task):
         self.tasks.append(task)
@@ -36,10 +66,16 @@ class FakeTaskStore:
             return None
         return {"id": task_id, "status": self.statuses[task_id]}
 
-    def update_task(self, task_id, status, result=None):
-        if task_id not in self.statuses:
+    def retry_task(self, task_id):
+        if self.statuses.get(task_id) not in (TaskStatus.FAILED, TaskStatus.CANCELLED):
             return False
-        self.statuses[task_id] = status
+        self.statuses[task_id] = TaskStatus.PENDING
+        return True
+
+    def cancel_task(self, task_id):
+        if self.statuses.get(task_id) not in (TaskStatus.PENDING, TaskStatus.RUNNING):
+            return False
+        self.statuses[task_id] = TaskStatus.CANCELLING
         return True
 
     def delete_task(self, task_id):
@@ -48,11 +84,19 @@ class FakeTaskStore:
         del self.statuses[task_id]
         return True
 
-    def list_tasks(self, limit):
-        return []
+    def list_tasks(self, limit, offset):
+        self.task_pages.append((limit, offset))
+        return {"items": [], "total": 0}
 
-    def close(self):
-        pass
+    def get_run(self, run_id):
+        return run_id if run_id == "run-id" else None
+
+    def list_runs(self, task_id, limit, offset):
+        self.run_pages.append((task_id, limit, offset))
+        return {"items": [], "total": 0}
+
+    def get_logs(self, run_id, after):
+        return [log for log in self.logs if log["seq"] > after]
 
 
 class FakeLLMClient:
@@ -64,9 +108,6 @@ class FakeLLMClient:
             raise LLMUnavailableError(self.error)
         return list(self.models)
 
-    def close(self):
-        pass
-
 
 class FakeRepositoryLister:
     error = None
@@ -75,11 +116,6 @@ class FakeRepositoryLister:
         if self.error:
             raise GitHubUnavailableError(self.error)
         return [Repository(full_name="owner/repo", default_branch="master")]
-
-
-@pytest.fixture
-def queue():
-    return FakeQueue()
 
 
 @pytest.fixture
@@ -98,8 +134,52 @@ def repository_lister():
 
 
 @pytest.fixture
-def client(queue, task_store, llm_client, repository_lister):
+def chat_store(tmp_path):
+    return ChatStore(tmp_path / "test.db")
+
+
+@pytest.fixture
+def user_config_store(tmp_path):
+    return open_user_config_store(tmp_path / "test.db")
+
+
+@pytest.fixture(scope="session")
+def rsa_key():
+    return rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+@pytest.fixture(scope="session")
+def private_key(rsa_key):
+    # The format GitHub uses
+    return rsa_key.private_bytes(
+        Encoding.PEM, PrivateFormat.TraditionalOpenSSL, NoEncryption()
+    ).decode()
+
+
+@pytest.fixture(scope="session")
+def public_key(rsa_key):
+    return (
+        rsa_key.public_key()
+        .public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo)
+        .decode()
+    )
+
+
+@pytest.fixture
+def client(task_store, chat_store, user_config_store, llm_client, repository_lister):
     with TestClient(
-        create_app(queue, task_store, llm_client, repository_lister, DEFAULT_MODEL)
+        create_app(
+            task_store,
+            task_store,  # Also has the runs
+            chat_store,
+            user_config_store,
+            llm_client,
+            repository_lister,
+            DEFAULT_MODEL,
+            API_TOKEN,
+            allowed_hosts=["127.0.0.1"],
+        ),
+        base_url="http://127.0.0.1:8000",
+        headers={"Authorization": f"Bearer {API_TOKEN}"},
     ) as test_client:
         yield test_client

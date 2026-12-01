@@ -1,13 +1,13 @@
 import base64
 import time
-from collections.abc import Iterator
-from pathlib import Path
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import jwt
 import requests
 
-from ..models import Repository
+from ..models import GitHubConfig, Repository
+from ..store.user_config import NotConfiguredError
 
 BASE_URL = "https://api.github.com"
 
@@ -20,33 +20,35 @@ class GitHubHelper:
     """Implements GitHelperProtocol with GitHub App installation tokens."""
 
     def __init__(
-        self, gh_app_client_id: str, key_path: Path, author_name: str, author_email: str
+        self,
+        get_config: Callable[[], GitHubConfig],
+        author_name: str,
+        author_email: str,
     ):
-        self._key_path = key_path
-        self._gh_app_client_id = gh_app_client_id
+        self._get_config = get_config
         self._author_args = [
             "-c",
             f"user.name={author_name}",
             "-c",
             f"user.email={author_email}",
         ]
-        # repo -> installation id
-        self._installation_ids: dict[str, int] = {}
+        # (client id, repo) -> installation id
+        self._installation_ids: dict[tuple[str, str], int] = {}
 
     def _create_jwt(self):
-        with open(self._key_path, "rb") as pem_file:
-            signing_key = pem_file.read()
-
+        config = self._get_config()
         payload = {
             # Issued at time
             "iat": int(time.time()),
             # JWT expiration time (10 minutes maximum)
             "exp": int(time.time()) + 600,
             # GitHub App's client ID
-            "iss": self._gh_app_client_id,
+            "iss": config.app_client_id,
         }
 
-        return jwt.encode(payload, key=signing_key, algorithm="RS256")
+        return jwt.encode(
+            payload, key=config.app_private_key.get_secret_value(), algorithm="RS256"
+        )
 
     def _send(
         self, method: str, url: str, token: str, json_payload: dict | None = None
@@ -99,22 +101,21 @@ class GitHubHelper:
             ]
         except requests.RequestException as e:
             raise GitHubUnavailableError(str(e)) from e
-        except (OSError, jwt.PyJWTError) as e:
-            raise GitHubUnavailableError(
-                "could not sign in as the GitHub App, check GH_APP_PRIVATE_KEY_PATH"
-            ) from e
+        except NotConfiguredError as e:
+            raise GitHubUnavailableError(str(e)) from e
         return sorted(repos, key=lambda repo: repo.full_name.lower())
 
     # This is the token used for git cli operation
     def get_installation_access_token(self, repo: str) -> str:
         # Works for both user and org owned repos
-        if repo not in self._installation_ids:
+        key = (self._get_config().app_client_id, repo)
+        if key not in self._installation_ids:
             installation = self._requests(
                 "GET", f"{BASE_URL}/repos/{repo}/installation"
             )
-            self._installation_ids[repo] = installation["id"]
+            self._installation_ids[key] = installation["id"]
 
-        return self._create_installation_token(self._installation_ids[repo])
+        return self._create_installation_token(self._installation_ids[key])
 
     def auth_command(self, repo: str, args: list[str]) -> list[str]:
         token = self.get_installation_access_token(repo)

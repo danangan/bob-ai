@@ -8,7 +8,11 @@ export default defineConfig({
   resolve: {
     alias: { '@': path.resolve(__dirname, './src') },
   },
+  clearScreen: false,
   server: {
-    port: 3000
-  }
+    // Must match devUrl in src-tauri/tauri.conf.json
+    port: 3000,
+    strictPort: true,
+    watch: { ignored: ['**/src-tauri/**'] },
+  },
 })

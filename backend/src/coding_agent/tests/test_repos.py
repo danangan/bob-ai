@@ -1,6 +1,6 @@
 import json
-from pathlib import Path
 
+import jwt
 import pytest
 import requests
 
@@ -9,6 +9,7 @@ from coding_agent.core.git.github import (
     GitHubHelper,
     GitHubUnavailableError,
 )
+from coding_agent.core.models import GitHubConfig
 
 INSTALLATIONS = f"{BASE_URL}/app/installations"
 REPOSITORIES = f"{BASE_URL}/installation/repositories"
@@ -33,9 +34,9 @@ def response(body, next_url: str | None = None, status: int = 200):
 
 
 @pytest.fixture
-def github(monkeypatch):
+def github(monkeypatch, user_config_store):
     monkeypatch.setattr(GitHubHelper, "_create_jwt", lambda self: "jwt")
-    return GitHubHelper("client-id", Path("unused.pem"), "name", "email")
+    return GitHubHelper(user_config_store.get_github, "name", "email")
 
 
 def test_lists_repos_across_pages_and_installations(github, monkeypatch):
@@ -80,13 +81,38 @@ def test_wraps_github_errors(github, monkeypatch):
         github.list_repositories()
 
 
-@pytest.mark.parametrize("key", [None, "not a private key"])
-def test_wraps_private_key_errors(tmp_path, key):
-    path = tmp_path / "key.pem"
-    if key:
-        path.write_text(key)
-    with pytest.raises(GitHubUnavailableError, match="GH_APP_PRIVATE_KEY_PATH"):
-        GitHubHelper("client-id", path, "name", "email").list_repositories()
+def test_reports_missing_settings(user_config_store):
+    github = GitHubHelper(user_config_store.get_github, "name", "email")
+    with pytest.raises(GitHubUnavailableError, match="Settings"):
+        github.list_repositories()
+
+
+def test_uses_new_settings_without_a_restart(
+    monkeypatch, user_config_store, private_key, public_key
+):
+    issuers = []
+
+    def fake_request(method, url, headers, **kwargs):
+        token = headers["Authorization"].removeprefix("Bearer ")
+        if url.endswith("/installation"):
+            claims = jwt.decode(token, public_key, algorithms=["RS256"])
+            issuers.append(claims["iss"])
+            return response({"id": len(issuers)})
+        return response({"token": url})
+
+    monkeypatch.setattr(requests, "request", fake_request)
+    github = GitHubHelper(user_config_store.get_github, "name", "email")
+
+    tokens = []
+    for client_id in ("app-1", "app-1", "app-2"):
+        user_config_store.save_github(
+            GitHubConfig(app_client_id=client_id, app_private_key=private_key)
+        )
+        tokens.append(github.get_installation_access_token("owner/repo"))
+
+    # Installation ids are cached, but not across apps
+    assert issuers == ["app-1", "app-2"]
+    assert [t.split("/")[-2] for t in tokens] == ["1", "1", "2"]
 
 
 def test_repos_endpoint(client):

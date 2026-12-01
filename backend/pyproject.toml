@@ -8,15 +8,15 @@ authors = [
 ]
 requires-python = ">=3.15"
 dependencies = [
-    "anthropic>=2.13.0",
-    "bullmq>=3.6.4",
+    "beautifulsoup4>=4.15.0",
+    "cronsim>=2.6",
+    "cryptography>=50.0.2",
     "deepeval>=4.3.6",
     "fastapi[standard]>=0.165.0",
     "httpx>=0.28.1",
     "langchain-openai>=1.8.5",
-    "langchain[anthropic]>=1.5.2",
+    "langchain>=1.5.2",
     "openai>=3.60.0",
-    "psycopg[binary,pool]>=3.3.9",
     "pydantic-settings>=2.16.3",
     "pyjwt[crypto]>=2.15.1",
     "requests>=2.34.2",
@@ -42,7 +42,9 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "anthropic>=2.13.0",
     "deepeval>=4.3.6",
+    "pyinstaller>=6.22.3",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
     "testcontainers>=4.15.0",
@@ -50,5 +52,5 @@ dev = [
 ]
 
 [tool.ruff]
-# Agent inputs, kept Python 3.8 compatible like the sandbox VM
+# Agent inputs, which must work with the sandbox VM's Python, not this project's
 extend-exclude = ["src/coding_agent/tests/evals/repo_fixtures"]

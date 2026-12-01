@@ -1,5 +1,9 @@
-from anthropic import Anthropic, AnthropicError
+from collections.abc import Callable
+
 from openai import OpenAI, OpenAIError
+
+from .models import LLMConfig
+from .store.user_config import NotConfiguredError
 
 TIMEOUT_SECONDS = 10
 
@@ -16,27 +20,30 @@ def resolve_default_model(configured: str, models: list[str]) -> str:
 
 
 class LLMClient:
-    """Lists upstream models with the SDKs LangChain uses, so LLM_BASE_URL resolves the same way."""
+    """Lists upstream models with the SDK LangChain uses, so the API URL resolves the same way."""
 
-    def __init__(self, provider: str, base_url: str, api_key: str):
-        client = Anthropic if provider == "anthropic" else OpenAI
-        self._client = client(
-            base_url=base_url.strip(),
-            api_key=api_key,
+    def __init__(self, get_config: Callable[[], LLMConfig]):
+        self._get_config = get_config
+
+    def _create_client(self) -> OpenAI:
+        config = self._get_config()
+        return OpenAI(
+            base_url=config.api_url,
+            api_key=config.api_key.get_secret_value(),
             timeout=TIMEOUT_SECONDS,
             max_retries=0,
         )
 
     def list_models(self) -> list[str]:
         try:
-            return [model.id for model in self._client.models.list()]
-        except (AnthropicError, OpenAIError) as e:
+            with self._create_client() as client:
+                return [model.id for model in client.models.list()]
+        except NotConfiguredError as e:
+            raise LLMUnavailableError(str(e)) from e
+        except OpenAIError as e:
             raise LLMUnavailableError(str(e)) from e
         except (AttributeError, ValueError) as e:
-            # The SDKs don't wrap errors from bodies that aren't a JSON model list
+            # The SDK doesn't wrap errors from bodies that aren't a JSON model list
             raise LLMUnavailableError(
-                "unexpected response from the LLM server, check LLM_BASE_URL"
+                "unexpected response from the LLM server, check the API URL in Settings"
             ) from e
-
-    def close(self):
-        self._client.close()

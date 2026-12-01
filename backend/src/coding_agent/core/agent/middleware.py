@@ -8,6 +8,8 @@ from langchain.messages import AIMessage, ToolMessage
 from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.types import Command
 
+from ..redaction import PLACEHOLDER, redact
+
 
 def _truncate(text: str, max_chars: int) -> str:
     if len(text) <= max_chars:
@@ -20,6 +22,46 @@ def _truncate(text: str, max_chars: int) -> str:
         "to see them, e.g. with grep, head, sed -n, or pagination.]\n\n"
         f"{text[len(text) - tail :]}"
     )
+
+
+def _content_text(message: ToolMessage) -> str:
+    # GitHub responses such as directory listings can pass for content blocks.
+    if isinstance(message.content, str):
+        return message.content
+    return json.dumps(message.content, ensure_ascii=False)
+
+
+class SecretRedactionMiddleware(AgentMiddleware[Any, Any]):
+    """Removes secrets from tool results before they reach the agent's state.
+
+    LangChain's PIIMiddleware does it before the next model call, after the results
+    have already been logged.
+    """
+
+    def wrap_tool_call(
+        self,
+        request: ToolCallRequest,
+        handler: Callable[[ToolCallRequest], ToolMessage | Command[Any]],
+    ) -> ToolMessage | Command[Any]:
+        # Otherwise, the agent could replace a real secret with the placeholder
+        if PLACEHOLDER in json.dumps(request.tool_call["args"], default=str):
+            return ToolMessage(
+                f"Not run: {PLACEHOLDER} stands for a hidden value, so it can't be used "
+                "in a tool call. Keep the real value by only editing the text around "
+                "it, or ask the user for help.",
+                name=request.tool_call["name"],
+                tool_call_id=request.tool_call["id"],
+                status="error",
+            )
+
+        result = handler(request)
+        if not isinstance(result, ToolMessage):
+            return result
+        content = _content_text(result)
+        redacted = redact(content)
+        if redacted == content:
+            return result
+        return result.model_copy(update={"content": redacted})
 
 
 class ToolOutputLimitMiddleware(AgentMiddleware[Any, Any]):
@@ -44,12 +86,7 @@ class ToolOutputLimitMiddleware(AgentMiddleware[Any, Any]):
         )
         max_chars = self._max_chars // max(calls, 1)
 
-        # GitHub responses such as directory listings can pass for content blocks.
-        content = (
-            result.content
-            if isinstance(result.content, str)
-            else json.dumps(result.content, ensure_ascii=False)
-        )
+        content = _content_text(result)
         if len(content) <= max_chars:
             return result
         return result.model_copy(update={"content": _truncate(content, max_chars)})
@@ -67,12 +104,16 @@ class TaskSummarizationMiddleware(SummarizationMiddleware):
 
 
 def create_context_middleware(
-    model: BaseChatModel, context_window: int
+    model: BaseChatModel,
+    context_window: int,
+    summarization: type[SummarizationMiddleware] = TaskSummarizationMiddleware,
 ) -> list[AgentMiddleware[Any, Any]]:
     return [
         # A quarter of the window at 2 chars/token, since code and logs tokenize poorly.
         ToolOutputLimitMiddleware(max_chars=context_window // 2),
-        TaskSummarizationMiddleware(
+        # Runs on the result before the limit, which could cut a secret in half
+        SecretRedactionMiddleware(),
+        summarization(
             model=model,
             # The other half is for new tool output, the response, and the prompt and
             # tool schemas, which the trigger's estimate may not include.

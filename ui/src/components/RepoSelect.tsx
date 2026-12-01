@@ -3,11 +3,12 @@ import { usePolling } from '@/hooks/usePolling'
 import { RemoteSelect } from './RemoteSelect'
 
 interface Props {
+  label?: string
   value: Repository | null
   onChange: (repo: Repository) => void
 }
 
-export function RepoSelect({ value, onChange }: Props) {
+export function RepoSelect({ label = 'Repository', value, onChange }: Props) {
   const { data: repos, error, refresh } = usePolling(listRepos, null)
   const empty = repos?.length === 0
 
@@ -19,7 +20,7 @@ export function RepoSelect({ value, onChange }: Props) {
   return (
     <RemoteSelect
       id="repo"
-      label="Repository"
+      label={label}
       value={value?.full_name ?? ''}
       onChange={select}
       options={(repos ?? []).map((r) => ({ value: r.full_name, label: r.full_name }))}

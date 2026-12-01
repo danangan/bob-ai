@@ -1,13 +1,29 @@
 import { useEffect, useState } from 'react'
 
-export type Route = { page: 'new' } | { page: 'task'; id: string }
+export type Section = 'chat' | 'task'
+
+export type Route =
+  | { section: Section; view: 'new' | 'history' }
+  | { section: Section; view: 'detail'; id: string }
+  | { section: 'settings' }
+
+const PATHS: Record<Section, string> = { chat: '#/chats', task: '#/tasks' }
+
+export const settingsHref = '#/settings'
+export const historyHref = (section: Section) => PATHS[section]
+export const newHref = (section: Section) => `${PATHS[section]}/new`
+export const detailHref = (section: Section, id: string) =>
+  `${PATHS[section]}/${encodeURIComponent(id)}`
 
 function parse(hash: string): Route {
-  const match = hash.match(/^#\/tasks\/(.+)$/)
-  return match ? { page: 'task', id: decodeURIComponent(match[1]) } : { page: 'new' }
+  if (hash === settingsHref) return { section: 'settings' }
+  const match = hash.match(/^#\/(chats|tasks)(?:\/(.+))?$/)
+  if (!match) return { section: 'task', view: 'new' }
+  const section = match[1] === 'chats' ? 'chat' : 'task'
+  if (!match[2]) return { section, view: 'history' }
+  if (match[2] === 'new') return { section, view: 'new' }
+  return { section, view: 'detail', id: decodeURIComponent(match[2]) }
 }
-
-export const taskHref = (id: string) => `#/tasks/${encodeURIComponent(id)}`
 
 export function useHashRoute() {
   const [route, setRoute] = useState(() => parse(window.location.hash))

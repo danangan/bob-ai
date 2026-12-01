@@ -15,6 +15,12 @@ wheels/
 
 # Auth keys
 *.pem
+*.key
 
 # Evals
 .deepeval/
+
+# Database
+*.db
+*.db-journal
+*.worker.lock

@@ -1,54 +1,99 @@
-# React + TypeScript + Vite
+# Coding Agent desktop app
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+[Tauri](https://v2.tauri.app) app with a React frontend. The Python [backend](../backend) has one process for the API (`127.0.0.1:8000`) and one for the worker, each restarted if it stops. On macOS, the built app runs them as a [background service](#background-service). In development, and on other systems, they run with the app as a [sidecar](https://v2.tauri.app/develop/sidecar/). Only tested on Apple silicon Macs.
 
-Currently, two official plugins are available:
+## Development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Requires Node.js, [uv](https://docs.astral.sh/uv/), [Lima](https://lima-vm.io) (unless the sandbox is off), `backend/.env`, and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/), including Rust through rustup.
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default tseslint.config({
-  extends: [
-    // Remove ...tseslint.configs.recommended and replace with this
-    ...tseslint.configs.recommendedTypeChecked,
-    // Alternatively, use this for stricter rules
-    ...tseslint.configs.strictTypeChecked,
-    // Optionally, add this for stylistic rules
-    ...tseslint.configs.stylisticTypeChecked,
-  ],
-  languageOptions: {
-    // other options...
-    parserOptions: {
-      project: ['./tsconfig.node.json', './tsconfig.app.json'],
-      tsconfigRootDir: import.meta.dirname,
-    },
-  },
-})
+```sh
+npm install
+npm run app:dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+[run.sh](../run.sh) does the same, installing npm packages only if needed.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+This runs the backend from source with `uv`. Restart the app to apply backend changes. If the built app's background service is on, stop it in that app's Settings first, since they use the same port and database.
 
-export default tseslint.config({
-  plugins: {
-    // Add the react-x and react-dom plugins
-    'react-x': reactX,
-    'react-dom': reactDom,
-  },
-  rules: {
-    // other rules...
-    // Enable its recommended typescript rules
-    ...reactX.configs['recommended-typescript'].rules,
-    ...reactDom.configs.recommended.rules,
-  },
-})
+## Build
+
+```sh
+npm run app:build   # output: src-tauri/target/release/bundle
 ```
+
+This also packages the backend with PyInstaller, for the current platform only. To add a LangChain provider, include its package in [build-sidecar.sh](scripts/build-sidecar.sh).
+
+The built app needs Lima, unless the sandbox is off. It doesn't include `.env`. On macOS, put it in `~/Library/Application Support/com.coding-agent.desktop/`. Set `CODING_AGENT_ENV_FILE` to use a different `.env`. The background service uses its value from when the service was turned on. After changing `.env`, restart the service.
+
+## Chat
+
+Each chat keeps its messages, tool results and files. Long chats are summarized to fit `LLM_CONTEXT_WINDOW`. The repository is optional; without one, the agent has no GitHub tools. With one, it's told to only commit, push or open pull requests when you ask, but nothing enforces that.
+
+Replies run in the worker at the same time as tasks, but only one at a time across all chats. With the sandbox on, a reply that needs a VM starts one and deletes it afterwards, so packages installed outside the chat's folder aren't kept. A chat reply and a task can each have a VM running, using 8 GB in total. Replies can't be stopped early.
+
+## Settings
+
+Set up the LLM server, GitHub App and sandbox on the app's Settings page. Changes apply without a restart, but a running task keeps its current LLM server and sandbox. The other settings are in `.env`.
+
+### Sandbox
+
+Each task's or chat's files are in `~/.coding-agent/sandbox/<id>`. By default, commands run as root in its own Lima VM, where that's the only shared folder. When the sandbox is off, commands run directly on your computer, starting in that folder. **The folder doesn't limit the agent then:** it can read, change or delete anything you can, including your saved keys. Only turn the sandbox off for repositories and models you trust.
+
+VMs are clones of a Debian 13 base VM (`coding-agent-base-<hash>`) with Python, Go, Node.js, Rust and common build tools. The first sandbox builds it, which takes a few minutes. To change what's installed, edit [base.yaml](../backend/src/coding_agent/core/sandbox/base.yaml). The next sandbox then builds a new base VM and deletes the old one.
+
+With the sandbox off, commands don't get the backend's environment variables, and git doesn't use your git config. Your Bash login files (such as `~/.bash_profile`) still run, so anything they set is available. Task folders aren't deleted, and background processes can keep running after a task.
+
+## Data
+
+Tasks, chats, their queues and the settings above are in one SQLite database, `~/.coding-agent/data/coding-agent.db`. Development and the built app share it, and can't run at the same time. Set `DATABASE_PATH` to change the location, but keep it on a local disk because SQLite's file locks can be unreliable on network drives.
+
+The LLM API key and GitHub private key are encrypted ([Fernet](https://cryptography.io/en/latest/fernet/)) with a key derived from a random salt in the database and `coding-agent.key`, a random key file next to it. Both are created on first launch. Anyone with both files can decrypt the secrets, so back them up separately. If either the salt or the key file is lost, enter the secrets again on the Settings page.
+
+## Tasks
+
+A task has runs, and each run has its own logs, folder and VM. A task's status is its latest run's, unless it's waiting for a run. Folders aren't deleted, so frequent schedules on large repositories can fill the disk.
+
+One run happens at a time. When it's idle, the worker looks for tasks every minute, and scheduled tasks that are due go before one-time tasks. They don't interrupt a run.
+
+Schedules are stored as cron with the time zone they were created in. They can run at most hourly, and only while the app's worker is running. Times missed because it wasn't running, or was busy with another task, result in a single run. Times during the task's own run are skipped. To stop a schedule, delete its task.
+
+## Background service
+
+The built app installs two [launchd](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html) agents in `~/Library/LaunchAgents`, `com.coding-agent.desktop.api` and `com.coding-agent.desktop.worker`. They start when you log in, and keep running after you quit the app. They don't run while the Mac is asleep or you're logged out. Logging out or shutting down interrupts a run or reply that takes more than 10 seconds to finish.
+
+The backend is copied to `~/Library/Application Support/com.coding-agent.desktop/backend/<version>`, so updating or moving the app doesn't affect it. When you open an updated app, it switches `backend/current` to the new version. The API restarts right away, and the worker after its current run and reply. The app waits until the API has the app's version.
+
+Restart or stop the service on the Settings page. **Before deleting the app, choose Stop and remove**, or the service keeps running. Tasks, chats and settings are kept. To remove it without the app:
+
+```sh
+for role in api worker; do
+  launchctl bootout "gui/$(id -u)/com.coding-agent.desktop.$role"
+  rm ~/Library/LaunchAgents/com.coding-agent.desktop.$role.plist
+done
+```
+
+## Stopping and logs
+
+In development, quitting the app stops the API. The worker finishes its current run and chat reply first, so it can keep running in the background. If you reopen the app before then, new runs wait for it.
+
+A run or reply that's interrupted, such as by a crash, is marked as failed when the worker starts again, and its VM is deleted. It isn't retried, since it may already have opened a pull request.
+
+Runs can be cancelled. Each is in its own process, which is killed along with the commands it's running, and its VM is deleted. With the sandbox off, a command that starts its own session (e.g. with `setsid`) keeps running. Branches and pull requests stay on GitHub, and the run's files are kept.
+
+Logs on macOS are in `~/Library/Logs/com.coding-agent.desktop/`. The service moves a log to `*.old.log` when it reaches 10 MB. In development, each launch does that instead, and logs are also shown in the terminal. If the app can't reach the backend, check them for missing settings or database errors.
+
+## Network access
+
+Except for the health check (`/healthz`), API requests need the token in `~/.coding-agent/api-token`, as `Authorization: Bearer <token>`. The API creates it, and only your user account can read it. This keeps out sandbox VMs, websites and other user accounts, but **not other programs that run as you**. That includes the agent's commands when the sandbox is off. To replace the token, delete the file and restart the backend.
+
+```sh
+curl -H "Authorization: Bearer $(cat ~/.coding-agent/api-token)" http://127.0.0.1:8000/tasks
+```
+
+By default, the API only listens on your computer (`HOST`) and only accepts requests for `127.0.0.1` or `localhost` (`ALLOWED_HOSTS`, a JSON list). The desktop app always listens on `127.0.0.1`. It doesn't use HTTPS, so don't make it available on a network.
+
+Requests go through Tauri's [HTTP plugin](https://v2.tauri.app/plugin/http-client/), so the UI doesn't work in a regular browser. To change the API address, update [api.ts](src/api.ts), [background.rs](src-tauri/src/background.rs), [backend.rs](src-tauri/src/backend.rs), and [capabilities/default.json](src-tauri/capabilities/default.json).
+
+## Icons
+
+Edit [app-icon.svg](src-tauri/app-icon.svg), then run `npm run tauri icon src-tauri/app-icon.svg`. Keep only `icon.png` and the icons listed in [tauri.conf.json](src-tauri/tauri.conf.json).

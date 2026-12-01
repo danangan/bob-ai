@@ -1,0 +1,171 @@
+import os
+import signal
+import sqlite3
+import subprocess
+import sys
+import time
+
+import pytest
+
+from coding_agent.core import worker
+from coding_agent.core.models import TaskRequest, TaskStatus
+from coding_agent.core.store.run import RunStore
+from coding_agent.core.store.task import TaskStore
+from coding_agent.core.worker import do_run, run_worker, worker_lock
+
+REQUEST = TaskRequest(instruction="Fix the bug", repo="owner/repo", model="model-a")
+
+
+class FakeAgent:
+    def __init__(self, run=lambda: "done"):
+        self.calls = []
+        self._run = run
+
+    def start_task(self, *args, on_log):
+        self.calls.append(args)
+        on_log({"type": "ai", "content": "Working"})
+        return self._run()
+
+
+@pytest.fixture
+def tasks(tmp_path):
+    return TaskStore(tmp_path / "tasks.db")
+
+
+@pytest.fixture
+def runs(tmp_path):
+    return RunStore(tmp_path / "tasks.db")
+
+
+@pytest.fixture
+def restore_signals():
+    handlers = {s: signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM)}
+    yield
+    for sig, handler in handlers.items():
+        signal.signal(sig, handler)
+
+
+def test_run_stores_the_result(tasks, runs):
+    task_id = tasks.create_task(REQUEST)
+    agent = FakeAgent()
+    run = runs.start_next_run()
+    do_run(run, agent, runs)
+    # Not the task's ID, so runs don't share a folder
+    assert run.id != task_id
+    assert agent.calls == [(run.id, "Fix the bug", "owner/repo", "main", "model-a")]
+    saved = runs.list_runs(task_id, 1)["items"][0]
+    assert (saved["status"], saved["result"]) == (TaskStatus.SUCCESS, "done")
+    assert tasks.get_task(task_id)["status"] == TaskStatus.SUCCESS
+
+
+def test_run_stores_the_error(tasks, runs):
+    def fail():
+        raise RuntimeError("broken")
+
+    task_id = tasks.create_task(REQUEST)
+    run = runs.start_next_run()
+    do_run(run, FakeAgent(fail), runs)
+    saved = runs.list_runs(task_id, 1)["items"][0]
+    assert (saved["status"], saved["result"]) == (TaskStatus.FAILED, "broken")
+    assert [(log["type"], log["content"]) for log in runs.get_logs(run.id)] == [
+        ("ai", "Working"),
+        ("error", "broken"),
+    ]
+
+
+def test_failing_to_save_a_log_does_not_fail_the_run(tasks, runs, monkeypatch):
+    def fail(*args):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(runs, "add_log", fail)
+    task_id = tasks.create_task(REQUEST)
+    do_run(runs.start_next_run(), FakeAgent(), runs)
+    assert tasks.get_task(task_id)["status"] == TaskStatus.SUCCESS
+
+
+def test_worker_fails_interrupted_runs_and_finishes_its_run_before_stopping(
+    tasks, runs, chat_store, tmp_path, restore_signals
+):
+    def run():
+        os.kill(os.getpid(), signal.SIGTERM)
+        return "done"
+
+    def discard(id):
+        discarded.append(id)
+        raise RuntimeError("limactl failed")
+
+    discarded = []
+    interrupted = tasks.create_task(REQUEST)
+    interrupted_run = runs.start_next_run()
+    current, queued = tasks.create_task(REQUEST), tasks.create_task(REQUEST)
+
+    agent = FakeAgent(run)
+    run_worker(
+        tmp_path / "worker.lock",
+        agent,
+        runs,
+        chat_store,
+        lambda run: do_run(run, agent, runs),
+        discard,
+    )
+
+    assert discarded == [interrupted_run.id]
+    statuses = [tasks.get_task(i)["status"] for i in (interrupted, current, queued)]
+    assert statuses == [TaskStatus.FAILED, TaskStatus.SUCCESS, TaskStatus.PENDING]
+
+
+def test_worker_scans_again_after_the_interval(
+    tasks, runs, chat_store, tmp_path, restore_signals, monkeypatch
+):
+    monkeypatch.setattr(worker, "SCAN_SECONDS", 0.2)
+    monkeypatch.setattr(worker, "STOP_CHECK_SECONDS", 0.05)
+    scans = []
+    start_next_run = runs.start_next_run
+
+    def scan():
+        scans.append(time.monotonic())
+        if len(scans) == 2:
+            tasks.create_task(REQUEST)
+        return start_next_run()
+
+    monkeypatch.setattr(runs, "start_next_run", scan)
+    done = []
+
+    def execute(run):
+        done.append(run)
+        os.kill(os.getpid(), signal.SIGTERM)
+
+    run_worker(tmp_path / "worker.lock", FakeAgent(), runs, chat_store, execute, print)
+    assert len(done) == 1
+    assert scans[1] - scans[0] >= 0.2
+
+
+def test_lock_blocks_other_workers_until_the_process_dies(tmp_path):
+    path = tmp_path / "worker.lock"
+    script = (
+        "import sys, pathlib\n"
+        "from coding_agent.core.worker import worker_lock\n"
+        "with worker_lock(pathlib.Path(sys.argv[1])):\n"
+        "    print('locked', flush=True)\n"
+        "    sys.stdin.read()\n"
+    )
+
+    def start():
+        return subprocess.Popen(
+            [sys.executable, "-c", script, str(path)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+
+    with start() as first:
+        assert first.stdout.readline() == "locked\n"
+        with start() as second:
+            with pytest.raises(subprocess.TimeoutExpired):
+                second.wait(timeout=3)
+            first.kill()
+            assert second.stdout.readline() == "locked\n"
+            second.kill()
+
+    with worker_lock(path):
+        pass
