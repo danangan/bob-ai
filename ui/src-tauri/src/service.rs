@@ -17,7 +17,7 @@ use plist::{Dictionary, Value};
 
 pub const ROLES: [&str; 2] = ["api", "worker"];
 
-const BINARY: &str = "coding-agent-backend";
+const BINARY: &str = "loom-code-backend";
 /// How long launchd waits for a run or reply to finish before killing the worker.
 /// Longer would delay logging out.
 const EXIT_TIMEOUT_SECS: u64 = 10;
@@ -268,7 +268,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         Service {
-            identifier: "com.coding-agent.test".into(),
+            identifier: "com.loom-code.test".into(),
             agents_dir: dir.join("agents"),
             data_dir: dir.join("data with spaces & symbols"),
             log_dir: dir.join("logs"),

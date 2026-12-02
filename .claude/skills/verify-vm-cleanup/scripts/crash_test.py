@@ -19,7 +19,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
-VM_PREFIX = "coding-agent-sandbox"
+VM_PREFIX = "loom-code-sandbox"
 TIMEOUT_SECONDS = 60
 PARALLEL = min(8, os.cpu_count() or 1)
 
@@ -65,9 +65,9 @@ SCENARIOS = {
 
 def install_points(role: str, test_dir: Path):
     """Records each point, and kills this process at the chosen one."""
-    from coding_agent.core.worker import run_process
-    from coding_agent.core.sandbox import lima
-    from coding_agent.core.database.sqlite import SQLiteStore
+    from loom_code.core.worker import run_process
+    from loom_code.core.sandbox import lima
+    from loom_code.core.database.sqlite import SQLiteStore
 
     crash_at = int(os.environ["CRASH_AT"]) if os.environ["CRASH_ROLE"] == role else 0
     labels: list[str] = []
@@ -131,9 +131,9 @@ def install_points(role: str, test_dir: Path):
 
 def create_stub_agent(test_dir: Path):
     """Only replaces the model. It uses the real ensure_sandbox and Agent._context."""
-    from coding_agent.core.agent.agent import Agent
-    from coding_agent.core.agent.tools import ensure_sandbox
-    from coding_agent.core.sandbox.lima import LimaSandboxProvider
+    from loom_code.core.agent.agent import Agent
+    from loom_code.core.agent.tools import ensure_sandbox
+    from loom_code.core.sandbox.lima import LimaSandboxProvider
     from langchain.messages import AIMessage
 
     class StubAgent(Agent):
@@ -175,12 +175,12 @@ def child(role: str, *args: str):
         (test_dir / "pids" / str(os.getpid())).touch()
 
     skip_tracing()
-    from coding_agent import sidecar
-    from coding_agent.core.chats import replies
-    from coding_agent.core.worker import run_process, worker
+    from loom_code import sidecar
+    from loom_code.core.chats import replies
+    from loom_code.core.worker import run_process, worker
 
-    # Not `from coding_agent import main`, which is a function
-    app = importlib.import_module("coding_agent.main")
+    # Not `from loom_code import main`, which is a function
+    app = importlib.import_module("loom_code.main")
     check_source(app.__file__)
     worker.SCAN_SECONDS = 0.2
     worker.STOP_CHECK_SECONDS = 0.05
@@ -258,12 +258,12 @@ class Worker:
 
 class Test:
     def __init__(self, folder: str, task: str | None = None, chat: str | None = None):
-        from coding_agent.core.chats.models import ChatRequest
-        from coding_agent.core.sandbox.base_vm import _name
-        from coding_agent.core.chats.store import ChatStore
-        from coding_agent.core.tasks.models import TaskRequest
-        from coding_agent.core.tasks.run_store import RunStore
-        from coding_agent.core.tasks.store import TaskStore
+        from loom_code.core.chats.models import ChatRequest
+        from loom_code.core.sandbox.base_vm import _name
+        from loom_code.core.chats.store import ChatStore
+        from loom_code.core.tasks.models import TaskRequest
+        from loom_code.core.tasks.run_store import RunStore
+        from loom_code.core.tasks.store import TaskStore
 
         self.dir = Path(folder).resolve()
         for name in ("bin", "home", "pids", "tmp", "vms"):
@@ -286,7 +286,7 @@ class Test:
             "TEST_DIR": str(self.dir),
             "FAKE_BASE": _name(),
             "DATABASE_PATH": str(database),
-            "CODING_AGENT_ENV_FILE": str(self.dir / "empty.env"),
+            "LOOM_CODE_ENV_FILE": str(self.dir / "empty.env"),
             "DEEPEVAL_DISABLE_DOTENV": "1",
             "DEEPEVAL_TELEMETRY_OPT_OUT": "1",
             "DEBUG": "false",
@@ -452,9 +452,9 @@ def late_command(kind: str) -> bool:
 
 
 def main():
-    import coding_agent
+    import loom_code
 
-    check_source(coding_agent.__file__)
+    check_source(loom_code.__file__)
     with ThreadPoolExecutor(PARALLEL) as pool:
         normal = dict(zip(SCENARIOS, pool.map(run_scenario, SCENARIOS)))
         left = [f"{name}: no crash" for name, (_, vms) in normal.items() if vms]

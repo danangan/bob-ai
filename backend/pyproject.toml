@@ -1,5 +1,5 @@
 [project]
-name = "coding-agent"
+name = "loom-code"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
@@ -27,12 +27,12 @@ dependencies = [
 native = ["pyobjc-framework-Virtualization>=13.1"]
 
 [project.scripts]
-api = "coding_agent.main:api"
-worker = "coding_agent.main:worker"
-cleanup-sandboxes = "coding_agent.core.sandbox.cleanup:main"
+api = "loom_code.main:api"
+worker = "loom_code.main:worker"
+cleanup-sandboxes = "loom_code.core.sandbox.cleanup:main"
 
 [tool.pytest.ini_options]
-testpaths = ["src/coding_agent/tests"]
+testpaths = ["src/loom_code/tests"]
 # pytest-asyncio (pulled in by deepeval) warns when this is unset
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = [
@@ -57,4 +57,4 @@ dev = [
 
 [tool.ruff]
 # Agent inputs, which must work with the sandbox VM's Python, not this project's
-extend-exclude = ["src/coding_agent/tests/evals/repo_fixtures"]
+extend-exclude = ["src/loom_code/tests/evals/repo_fixtures"]

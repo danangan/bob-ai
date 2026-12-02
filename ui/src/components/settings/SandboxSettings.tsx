@@ -36,7 +36,7 @@ export function SandboxSettings({ saved, onSaved }: Props) {
         <Alert variant="destructive">
           <AlertDescription>
             The agent will run commands directly on this computer, starting in a folder in
-            ~/.coding-agent/sandbox. It isn't limited to that folder: it can read, change or delete anything
+            ~/.loom-code/sandbox. It isn't limited to that folder: it can read, change or delete anything
             you can, including your saved keys. Only use this with repositories and models you trust.
           </AlertDescription>
         </Alert>

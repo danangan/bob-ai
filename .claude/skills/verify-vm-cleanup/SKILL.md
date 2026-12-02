@@ -1,6 +1,6 @@
 ---
 name: verify-vm-cleanup
-description: Checks that Coding Agent's sandbox VMs still get deleted after crashes, restarts, cancels and deletes, using a TLA+ model and crash tests of the real code. Use when changing the worker, run processes, chat replies, sandbox creation or deletion, how runs or replies start and end in the database, or sidecar shutdown.
+description: Checks that loom.code's sandbox VMs still get deleted after crashes, restarts, cancels and deletes, using a TLA+ model and crash tests of the real code. Use when changing the worker, run processes, chat replies, sandbox creation or deletion, how runs or replies start and end in the database, or sidecar shutdown.
 ---
 
 # Verify VM cleanup
@@ -11,7 +11,7 @@ description: Checks that Coding Agent's sandbox VMs still get deleted after cras
 
 ## Does my change matter?
 
-Yes, if it changes anything in [coverage.json](coverage.json). Paths there are in `backend/src/coding_agent`. The check lists changes since `sync_commit`, including uncommitted ones, but ignores comments and formatting. A moved or renamed function counts as changed.
+Yes, if it changes anything in [coverage.json](coverage.json). Paths there are in `backend/src/loom_code`. The check lists changes since `sync_commit`, including uncommitted ones, but ignores comments and formatting. A moved or renamed function counts as changed.
 
 Also review the model if you add another way to create or delete a VM, end or delete a run or reply, or start or stop a worker. The check can't detect new functions.
 

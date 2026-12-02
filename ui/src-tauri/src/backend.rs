@@ -70,7 +70,7 @@ fn command(config_dir: &Path) -> io::Result<Command> {
     if tauri::is_dev() {
         let mut command = Command::new("uv");
         command
-            .args(["run", "python", "-m", "coding_agent.sidecar"])
+            .args(["run", "python", "-m", "loom_code.sidecar"])
             .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../backend"));
         return Ok(command);
     }
@@ -80,14 +80,14 @@ fn command(config_dir: &Path) -> io::Result<Command> {
     command
         .current_dir(config_dir)
         .env("PATH", search_path(&path));
-    if env::var_os("CODING_AGENT_ENV_FILE").is_none() {
-        command.env("CODING_AGENT_ENV_FILE", config_dir.join(".env"));
+    if env::var_os("LOOM_CODE_ENV_FILE").is_none() {
+        command.env("LOOM_CODE_ENV_FILE", config_dir.join(".env"));
     }
     Ok(command)
 }
 
 pub fn sidecar_path() -> io::Result<PathBuf> {
-    let name = format!("coding-agent-backend{}", env::consts::EXE_SUFFIX);
+    let name = format!("loom-code-backend{}", env::consts::EXE_SUFFIX);
     Ok(tauri::utils::platform::current_exe()?.with_file_name(name))
 }
 

@@ -124,7 +124,7 @@ export function ChatOptions({ chat, deleteDisabledReason, onRenamed, onDeleted }
         open={deleting}
         onOpenChange={setDeleting}
         title="Delete this chat?"
-        description="This can't be undone. Its files stay in ~/.coding-agent/sandbox, and any branch or pull request it created stays on GitHub."
+        description="This can't be undone. Its files stay in ~/.loom-code/sandbox, and any branch or pull request it created stays on GitHub."
         onDelete={() => deleteChat(chat.id)}
         onDeleted={onDeleted}
       />

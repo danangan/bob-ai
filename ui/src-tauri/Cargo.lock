@@ -483,19 +483,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "coding-agent"
-version = "0.1.0"
-dependencies = [
- "libc",
- "plist",
- "serde",
- "tauri",
- "tauri-build",
- "tauri-plugin-http",
- "tauri-plugin-opener",
-]
-
-[[package]]
 name = "combine"
 version = "4.6.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2143,6 +2130,19 @@ name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
+
+[[package]]
+name = "loom-code"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "plist",
+ "serde",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-http",
+ "tauri-plugin-opener",
+]
 
 [[package]]
 name = "lru-slab"

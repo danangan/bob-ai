@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Coding Agent",
+  "productName": "loom.code",
   "version": "../package.json",
-  "identifier": "com.coding-agent.desktop",
+  "identifier": "com.loom-code.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:3000",
@@ -33,7 +33,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "externalBin": ["binaries/coding-agent-backend"],
+    "externalBin": ["binaries/loom-code-backend"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

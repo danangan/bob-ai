@@ -13,14 +13,14 @@ mkdir -p build "$OUTPUT"
 date -u +%Y%m%d%H%M%S > build/VERSION
 # LangChain loads providers by name, so PyInstaller can't detect them
 uv run pyinstaller --noconfirm --onefile \
-  --name "coding-agent-backend-$TARGET" \
+  --name "loom-code-backend-$TARGET" \
   --paths src \
   --collect-all deepeval \
-  --add-data "$PWD/src/coding_agent/core/sandbox/base.yaml:coding_agent/core/sandbox" \
-  --add-data "$PWD/build/VERSION:coding_agent" \
+  --add-data "$PWD/src/loom_code/core/sandbox/base.yaml:loom_code/core/sandbox" \
+  --add-data "$PWD/build/VERSION:loom_code" \
   --collect-submodules langchain_openai \
   --collect-submodules tiktoken_ext \
   --specpath build --workpath build \
   --distpath "$OUTPUT" \
-  src/coding_agent/sidecar.py
+  src/loom_code/sidecar.py
 cp build/VERSION "$OUTPUT/VERSION"

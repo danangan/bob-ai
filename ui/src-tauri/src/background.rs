@@ -88,12 +88,12 @@ pub fn setup(app: &App) -> Result<(), Box<dyn Error>> {
 
 fn create_service(app: &App) -> Result<Service, Box<dyn Error>> {
     let path = app.path();
-    let env_file = match env::var("CODING_AGENT_ENV_FILE") {
+    let env_file = match env::var("LOOM_CODE_ENV_FILE") {
         Ok(file) => file,
         Err(_) => path.app_config_dir()?.join(".env").display().to_string(),
     };
     let env = [
-        ("CODING_AGENT_ENV_FILE", env_file),
+        ("LOOM_CODE_ENV_FILE", env_file),
         ("HOST", "127.0.0.1".into()),
         ("PORT", "8000".into()),
         (
@@ -115,8 +115,8 @@ fn create_service(app: &App) -> Result<Service, Box<dyn Error>> {
 #[tauri::command(async)]
 pub fn api_token(app: AppHandle) -> Result<String, String> {
     let home = app.path().home_dir().map_err(|e| e.to_string())?;
-    // Must match backend/src/coding_agent/core/api/token.py
-    let path = home.join(".coding-agent/api-token");
+    // Must match backend/src/loom_code/core/api/token.py
+    let path = home.join(".loom-code/api-token");
     let token = fs::read_to_string(&path)
         .map_err(|e| format!("could not read the API token from {}: {e}", path.display()))?;
     Ok(token.trim().into())
