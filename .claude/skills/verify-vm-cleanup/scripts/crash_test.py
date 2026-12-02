@@ -130,9 +130,9 @@ def install_points(role: str, test_dir: Path):
 
 
 def create_stub_agent(test_dir: Path):
-    """Only replaces the model. It uses the real create_sandbox and Agent._context."""
+    """Only replaces the model. It uses the real ensure_sandbox and Agent._context."""
     from coding_agent.core.agent.agent import Agent
-    from coding_agent.core.agent.tools import create_sandbox
+    from coding_agent.core.agent.tools import ensure_sandbox
     from coding_agent.core.sandbox.lima import LimaSandboxProvider
     from langchain.messages import AIMessage
 
@@ -142,7 +142,7 @@ def create_stub_agent(test_dir: Path):
 
         def _work(self, kind: str, id: str, text: str):
             with self._context(id, "", LimaSandboxProvider()) as context:
-                create_sandbox.func(SimpleNamespace(context=context))
+                ensure_sandbox(context)
                 if text == "hang":
                     (test_dir / f"ready-{kind}").touch()
                     time.sleep(TIMEOUT_SECONDS * 2)

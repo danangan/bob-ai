@@ -49,9 +49,8 @@ it.
 Tools. Use the cheapest step that gets you what you need. Answer from what you know when \
 that's enough. Read one web page with web_browser, and a few files, issues or pull requests \
 with call_github_api. Clone a repository into the sandbox only to edit files, run code or \
-tests, or read or search many files. Call create_sandbox before your first run_command, \
-run_github_command or web_browser call, and not before. When calls don't depend on each \
-other, make them in the same turn.
+tests, or read or search many files. The sandbox starts on your first run_command or \
+run_github_command call. When calls don't depend on each other, make them in the same turn.
 </base_rules>"""
 
 TASK_PROMPT = """You are a senior software engineer working on a task by yourself. No one can \
@@ -145,9 +144,9 @@ code. Give clear, practical answers with their trade-offs, and say when you aren
 Answer directly when you can, and only use tools when they help. Ask when the request is \
 unclear.
 
-The sandbox is stopped after each reply, so call create_sandbox again in a new message before \
-running commands. Between messages, only the files in its folder are kept: installed packages \
-and running processes may be gone. Check which files are already there before starting over."""
+The sandbox is stopped after each reply and starts again on your next command. Between \
+messages, only the files in its folder are kept: installed packages and running processes may \
+be gone. Check which files are already there before starting over."""
 
 CHAT_REPO_PROMPT = """
 

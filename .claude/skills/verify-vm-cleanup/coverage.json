@@ -7,7 +7,7 @@
     "core/worker/run_process.py": ["_kill", "_is_cancelling", "execute_run"],
     "core/chats/replies.py": ["run_reply", "run_chats"],
     "core/agent/agent.py": ["Agent.start_task", "Agent.reply", "Agent._context"],
-    "core/agent/tools.py": ["create_sandbox"],
+    "core/agent/tools.py": ["ensure_sandbox"],
     "core/sandbox/lima.py": [
       "VM_PREFIX",
       "VM_ID_LENGTH",

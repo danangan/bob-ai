@@ -319,11 +319,9 @@ def test_real_agent_keeps_tool_results_and_files_between_replies(
     provider = Provider(tmp_path / "sandbox")
     agent, model = make_agent(
         provider,
-        tool_call("create_sandbox"),
         tool_call("run_command", command="echo saved > file; echo output"),
         AIMessage("Saved"),
         AIMessage('"Saving a file"'),
-        tool_call("create_sandbox"),
         tool_call("run_command", command="cat file"),
         AIMessage("It's there"),
     )
@@ -331,11 +329,10 @@ def test_real_agent_keeps_tool_results_and_files_between_replies(
     run_reply(chat_store.claim_reply(), agent, chat_store)
     assert last(chat_store, chat_id)["content"] == "Saved"
     assert last(chat_store, chat_id)["steps"] == [
-        "create_sandbox",
         "run_command echo saved > file; echo output",
     ]
     assert chat_store.get_chat(chat_id)["title"] == "Saving a file"
-    title_prompt, transcript = model.seen[3]
+    title_prompt, transcript = model.seen[2]
     assert title_prompt.text.startswith("You write titles for chats.")
     assert transcript.text == "<user>\nSave a file\n</user>\n\n<assistant>\nSaved\n</assistant>"
 
@@ -343,10 +340,10 @@ def test_real_agent_keeps_tool_results_and_files_between_replies(
     run_reply(chat_store.claim_reply(), agent, chat_store)
     assert last(chat_store, chat_id)["content"] == "It's there"
     assert provider.stopped == [chat_id, chat_id]
-    assert len(model.seen) == 7
+    assert len(model.seen) == 5
 
     # The second reply's first call has the first reply's tool output
-    tool_outputs = [m.text for m in model.seen[4] if isinstance(m, ToolMessage)]
+    tool_outputs = [m.text for m in model.seen[3] if isinstance(m, ToolMessage)]
     assert "exit code: 0\noutput\n" in tool_outputs
     assert any(isinstance(m, ToolMessage) and "saved" in m.text for m in model.seen[-1])
 
@@ -361,7 +358,7 @@ def test_sandbox_is_only_stopped_if_the_agent_tried_to_create_it(
     assert provider.stopped == []
 
     provider = Provider(tmp_path, error="VM failed to start")
-    agent, _ = make_agent(provider, tool_call("create_sandbox"))
+    agent, _ = make_agent(provider, tool_call("run_command", command="ls"))
     chat_id = create(chat_store)
     run_reply(chat_store.claim_reply(), agent, chat_store)
     assert provider.stopped == [chat_id]

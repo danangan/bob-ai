@@ -116,7 +116,6 @@ def test_agent_keeps_one_provider_per_task_and_adds_its_instructions(monkeypatch
         return AIMessage("", tool_calls=[{"name": name, "args": args, "id": name}])
 
     replies = [
-        tool_call("create_sandbox", {}),
         tool_call("run_command", {"command": "echo hi > file"}),
         AIMessage("done"),
     ]

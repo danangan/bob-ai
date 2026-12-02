@@ -1,3 +1,4 @@
+import ipaddress
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Thread
 from types import SimpleNamespace
@@ -8,7 +9,6 @@ from coding_agent.core.agent import web_browser as module
 from coding_agent.core.agent.page_text import select_text
 from coding_agent.core.agent.tools import create_tools
 from coding_agent.core.agent.web_browser import create_web_browser
-from coding_agent.core.sandbox.workspace import WorkspaceSandboxProvider
 
 HTML = b"""<html><head><style>hidden-style</style></head><body>
 <script>hidden-script</script><h1>Title</h1><p>First</p><p>Second<br>line</p>
@@ -55,24 +55,23 @@ def model():
     return FakeModel()
 
 
+def browser_for(model, max_chars=10_000):
+    browser = create_web_browser(model, max_chars)
+    return lambda url, question="": browser.func(url, question)
+
+
 @pytest.fixture
-def browse(model, tmp_path):
-    provider = WorkspaceSandboxProvider(tmp_path)
-    provider.create("task")
-    context = SimpleNamespace(sandbox_provider=provider, task_id="task")
-
-    def run(url, question="", max_chars=10_000):
-        browser = create_web_browser(model, max_chars)
-        return browser.func(SimpleNamespace(context=context), url, question)
-
-    return run
+def browse(model, monkeypatch):
+    """Lets pages from the local test server through."""
+    monkeypatch.setattr(module, "address_allowed", lambda ip: True)
+    return browser_for(model)
 
 
 def html(body=HTML, status=200, **headers):
     return status, {"Content-Type": "text/html; charset=utf-8"} | headers, body
 
 
-def test_reads_html_and_follows_redirects(server, browse, model, tmp_path):
+def test_reads_html_and_follows_redirects(server, browse, model):
     server.pages["/old"] = (302, {"Location": "/guide/page?q=a,b"}, b"")
     server.pages["/guide/page?q=a,b"] = html()
 
@@ -84,7 +83,6 @@ def test_reads_html_and_follows_redirects(server, browse, model, tmp_path):
     assert "x = 1\n    y = 2" in prompt
     assert "First\n\nSecond\nline" in prompt
     assert "hidden" not in prompt
-    assert list((tmp_path / "task").iterdir()) == []
 
 
 def test_summarizes_without_a_question(server, browse, model):
@@ -101,7 +99,7 @@ def test_summarizes_without_a_question(server, browse, model):
         ((200, {"Content-Type": "image/png"}, b"\x89PNG\xff"), "image/png"),
         ((200, {}, b"text"), "none"),
         (html(b"<script>app()</script>"), "JavaScript"),
-        ((302, {"Location": "file:///etc/passwd"}, b""), "rotocol"),
+        ((302, {"Location": "file:///etc/passwd"}, b""), "http"),
     ],
 )
 def test_page_errors_are_returned(server, browse, model, page, error):
@@ -120,40 +118,70 @@ def test_invalid_urls_are_rejected(browse, model, url):
     assert not model.prompts
 
 
-def test_url_cannot_run_shell_commands_or_expand(server, browse, tmp_path):
-    browse(f"{server.url}/$(touch injected)';touch injected;'")
+def test_url_is_sent_as_written(server, browse):
+    browse(f"{server.url}/$(touch injected)")
     browse(f"{server.url}/{{a,b}}")
-    assert not (tmp_path / "task" / "injected").exists()
-    assert len(server.paths) <= 2
-
-
-def test_needs_the_sandbox(model, tmp_path):
-    context = SimpleNamespace(
-        sandbox_provider=WorkspaceSandboxProvider(tmp_path), task_id="missing"
-    )
-    browser = create_web_browser(model, 1000)
-    result = browser.func(SimpleNamespace(context=context), "http://example.com")
-    assert result == "Error: Create the sandbox first"
+    assert server.paths == ["/$(touch%20injected)", "/%7Ba,b%7D"]
 
 
 def test_large_pages_are_cut(server, browse, model, monkeypatch):
     monkeypatch.setattr(module, "MAX_PAGE_BYTES", 100)
-    # No Content-Length, so curl can't reject it up front
     server.pages["/big"] = (200, {"Content-Type": "text/plain"}, b"a" * 5000)
-    result = browse(f"{server.url}/big")
-    assert result.startswith("Error: ") or "a" * 101 not in model.prompts[0]
+    assert browse(f"{server.url}/big") == "answer"
+    assert "a" * 100 in model.prompts[0]
+    assert "a" * 101 not in model.prompts[0]
 
 
-def test_output_from_login_scripts_is_ignored(
-    server, browse, model, monkeypatch, tmp_path
-):
-    home = tmp_path / "home"
-    home.mkdir()
-    (home / ".bash_profile").write_text("echo welcome\n")
-    monkeypatch.setenv("HOME", str(home))
-    server.pages["/page"] = html()
-    assert browse(f"{server.url}/page") == "answer"
-    assert "welcome" not in model.prompts[0]
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://127.0.0.1/",
+        "http://localhost/",
+        "http://10.0.0.1/",
+        "http://192.168.1.1/",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://100.64.0.1/",
+        "http://[::1]/",
+        "http://[::ffff:127.0.0.1]/",
+        "http://0.0.0.0/",
+    ],
+)
+def test_local_and_private_addresses_are_refused(model, url):
+    result = browser_for(model)(url)
+    assert result.startswith("Error: ")
+    assert "local or private address" in result
+    assert not model.prompts
+
+
+def test_redirects_to_local_addresses_are_refused(server, model, monkeypatch):
+    checked = []
+
+    def first_only(ip):
+        checked.append(ip)
+        return len(checked) == 1
+
+    monkeypatch.setattr(module, "address_allowed", first_only)
+    server.pages["/go"] = (302, {"Location": f"{server.url}/admin"}, b"")
+    server.pages["/admin"] = html()
+    result = browser_for(model)(f"{server.url}/go")
+    assert result.startswith("Error: ") and "local or private address" in result
+    assert server.paths == ["/go"]
+    assert not model.prompts
+
+
+@pytest.mark.parametrize(
+    ("ip", "allowed"),
+    [
+        ("93.184.215.14", True),
+        ("2606:4700::6810:85e5", True),
+        ("127.0.0.1", False),
+        ("::ffff:10.1.2.3", False),
+        ("fe80::1", False),
+        ("fd00::1", False),
+    ],
+)
+def test_address_allowed(ip, allowed):
+    assert module.address_allowed(ipaddress.ip_address(ip)) is allowed
 
 
 def test_long_pages_keep_the_most_relevant_parts():

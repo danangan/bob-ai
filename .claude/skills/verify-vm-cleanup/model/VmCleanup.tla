@@ -203,7 +203,7 @@ ClaimReply(w, c) ==
     /\ UNCHANGED <<clone, vm, pc, todo, current>>
 
 ------------------------------------------------------------------------------
-\* core/agent: create_sandbox, Agent._context, do_run and run_reply
+\* core/agent: ensure_sandbox, Agent._context, do_run and run_reply
 
 StartClone(j) ==
     /\ agent[j] = "working"

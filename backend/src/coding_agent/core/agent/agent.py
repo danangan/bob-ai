@@ -361,13 +361,18 @@ class Agent:
         sandbox_provider: SandboxProviderProtocol,
         base_branch: str | None = None,
     ) -> Generator[AgentContext]:
-        """Stops the sandbox afterwards, if the agent created it."""
+        """Stops the sandbox afterwards, if the agent created it. Tools create it on first
+        use, with ensure_sandbox."""
         context = AgentContext(
             id, repo, self._git_helper, sandbox_provider, base_branch
         )
         try:
             yield context
         finally:
+            # Waits for a sandbox that's starting, then stops it. A later tool call
+            # can't create another.
+            with context.sandbox_lock:
+                context.closed = True
             if context.sandbox_created:
                 try:
                     sandbox_provider.stop(id)

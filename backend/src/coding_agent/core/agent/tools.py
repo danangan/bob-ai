@@ -52,13 +52,21 @@ def _refusal(context: AgentContext, command: str, repo: str) -> str | None:
         return f"Refused: couldn't look up the repository's default branch: {e}"
 
 
-@tool
-def create_sandbox(runtime: ToolRuntime[AgentContext]) -> str:
-    """Create the sandbox, where run_command, run_github_command and web_browser run. Call it before the first of them; call_github_api doesn't need it."""
-    # Set first, so a sandbox that fails to start is still cleaned up
-    runtime.context.sandbox_created = True
-    runtime.context.sandbox_provider.create(runtime.context.task_id)
-    return "Sandbox created"
+class SandboxClosedError(RuntimeError):
+    pass
+
+
+def ensure_sandbox(context: AgentContext) -> None:
+    """Creates the sandbox on first use, once, even with parallel tool calls."""
+    with context.sandbox_lock:
+        if context.closed:
+            raise SandboxClosedError("The sandbox is stopped, since this work has ended")
+        if context.sandbox_ready:
+            return
+        # Set first, so a sandbox that fails to start is still cleaned up
+        context.sandbox_created = True
+        context.sandbox_provider.create(context.task_id)
+        context.sandbox_ready = True
 
 
 @tool
@@ -72,6 +80,7 @@ def run_github_command(
     repo = repo or runtime.context.repo
     if refusal := _refusal(runtime.context, command, repo):
         return refusal
+    ensure_sandbox(runtime.context)
     if require_creds:
         command = _add_creds(
             command,
@@ -106,7 +115,8 @@ def call_github_api(
 
 @tool
 def run_command(runtime: ToolRuntime[AgentContext], command: str) -> str:
-    """Run a shell command in the sandbox and return its exit code and output."""
+    """Run a shell command in the sandbox and return its exit code and output. The first command starts the sandbox, which can take a while, so only use it to edit files, run code or tests, or search many files."""
+    ensure_sandbox(runtime.context)
     return _format(
         runtime.context.sandbox_provider.run_command(runtime.context.task_id, command)
     )
@@ -116,7 +126,6 @@ def create_tools(
     model: BaseChatModel, context_window: int, has_repo: bool = True
 ) -> list[BaseTool]:
     return [
-        create_sandbox,
         *([run_github_command, call_github_api] if has_repo else []),
         run_command,
         calculator,
@@ -125,4 +134,4 @@ def create_tools(
     ]
 
 
-__all__ = ["create_tools"]
+__all__ = ["create_tools", "ensure_sandbox"]

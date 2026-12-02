@@ -1,5 +1,6 @@
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from threading import Lock
 from typing import Protocol, runtime_checkable
 
 
@@ -35,4 +36,9 @@ class AgentContext:
     git_helper: GitHelperProtocol
     sandbox_provider: SandboxProviderProtocol
     base_branch: str | None = None
+    # Set before the provider creates the sandbox, so a failed start is still cleaned up
     sandbox_created: bool = False
+    sandbox_ready: bool = False
+    # Set when Agent._context starts cleaning up, after which no sandbox may be created
+    closed: bool = False
+    sandbox_lock: Lock = field(default_factory=Lock, repr=False, compare=False)
