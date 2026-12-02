@@ -9,7 +9,7 @@ After an app update, a user keeps the chats, tasks, runs, logs and schedules fro
 - `upgrade-interrupted` marks a running run as failed.
 - `upgrade-queue` runs a task that was already in the queue.
 - `upgrade-chat` keeps chats.
-- `upgrade-integrations` turns an enabled integration (previously called a plugin) into an enabled instance named `Default`. Only `v2` and `v3` have one.
+- `upgrade-integrations` drops old integration instances, including plugins, because they used the removed variable model. Only `v2` and `v3` have one. This is a product limitation, not a kept instance.
 - `upgrade-prompt` keeps tasks' system prompts. Only `v3` has one.
 - `upgrade-backup` saves the database from before the upgrade.
 
@@ -34,7 +34,7 @@ Steps:
 - **Check the system prompt.** Run `v db "SELECT id, system_prompt FROM tasks WHERE system_prompt IS NOT NULL"`. From `v3`, `old-cancelled` still has `Old system prompt`. From the others, there are none.
 - **See queued work.** Open the task that was in the queue. Run `v click link "Tasks"`, `v open "Old queued job"`, `v wait "Stub reply: calculator returned 42" 90` and `v capture upgrade/queued`. It ran successfully.
 - **See an old chat.** Open the chat from the history. Run `v click link "Chats"`, `v open "Old chat"`, `v wait "Old answer"` and `v capture upgrade/chat`. Both messages are shown.
-- **See the instance.** Run `v click link "General"`, `v click link "Integrations"`, `v wait "Explore"`, `v open "Search, read, create and comment on Jira"`, `v wait "jira_search_issues"`, `v capture upgrade/integration`, `v db "SELECT integration_id, name, status, variables FROM integration_instances"` and `v db "SELECT name FROM sqlite_master WHERE name IN ('plugins', 'integrations')"`. From `v2` and `v3`, there's an enabled `Default` instance that uses `JIRA_BASE_URL`, `JIRA_EMAIL` and `JIRA_API_TOKEN`. It's marked `Not working`, since they aren't saved. From `v0` and `v1`, there are no instances. The old tables are gone.
+- **See the instances.** Run `v click link "General"`, `v click link "Integrations"`, `v wait "Explore"`, `v open "Search, read, create and comment on Jira"`, `v wait "jira_search_issues"`, `v capture upgrade/integration`, `v db "SELECT integration_id, name, status, secrets, static FROM integration_instances"` and `v db "SELECT name FROM sqlite_master WHERE name IN ('plugins', 'integrations')"`. From every version, there are no instances: the upgrade drops the old variable-based ones. The old tables are gone.
 
 ## Gotchas
 

@@ -49,6 +49,9 @@ BROKEN = {
         "save_before_stop",
         "no_delete_if_stop_fails",
         "delete_running",
+        "stop_while_creating",
+        "create_after_close",
+        "replies_list_running_only",
     )
 }
 

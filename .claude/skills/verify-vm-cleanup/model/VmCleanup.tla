@@ -86,10 +86,12 @@ ListUnfinishedRuns(w) ==
     /\ pc' = [pc EXCEPT ![w] = "list_replies"]
     /\ UNCHANGED <<status, agent, clone, vm, current>>
 
-\* ChatStore.list_chats_with_running_reply
+\* ChatStore.list_chats_with_running_reply, which includes cancelling replies
 ListRunningReplies(w) ==
     /\ pc[w] = "list_replies"
-    /\ todo' = [todo EXCEPT ![w] = @ \cup UnfinishedIn(Replies)]
+    /\ todo' = [todo EXCEPT ![w] = @ \cup
+                  IF Variant = "replies_list_running_only"
+                    THEN {c \in Replies : status[c] = "running"} ELSE UnfinishedIn(Replies)]
     /\ pc' = [pc EXCEPT ![w] = "discard"]
     /\ UNCHANGED <<status, agent, clone, vm, current>>
 
@@ -153,6 +155,12 @@ SeeCancel(w) ==
     /\ pc' = [pc EXCEPT ![w] = "kill"]
     /\ UNCHANGED <<status, agent, clone, vm, todo, current>>
 
+\* The deadline in execute_run, which ends the loop like a cancel
+SeeTimeout(w) ==
+    /\ pc[w] = "watch"
+    /\ pc' = [pc EXCEPT ![w] = "kill"]
+    /\ UNCHANGED <<status, agent, clone, vm, todo, current>>
+
 \* _kill, which also kills the clone, since it's in the same process group. Keeps the
 \* exit code if the process has just exited.
 KillRun(w) ==
@@ -203,11 +211,16 @@ ClaimReply(w, c) ==
     /\ UNCHANGED <<clone, vm, pc, todo, current>>
 
 ------------------------------------------------------------------------------
-\* core/agent: ensure_sandbox, Agent._context, do_run and run_reply
+\* core/agent: ensure_sandbox, Agent._context, do_run and run_reply.
+\* ensure_sandbox and the end of Agent._context share context.sandbox_lock, so a sandbox
+\* isn't stopped while it's being created, and context.closed stops a later tool call
+\* from creating one.
 
 StartClone(j) ==
-    /\ agent[j] = "working"
-    /\ agent' = [agent EXCEPT ![j] = "creating"]
+    /\ \/ agent[j] = "working"
+       \* A tool call still running after the agent stopped
+       \/ Variant = "create_after_close" /\ agent[j] = "stopped" /\ ~clone[j] /\ ~vm[j]
+    /\ agent' = [agent EXCEPT ![j] = IF @ = "working" THEN "creating" ELSE @]
     /\ clone' = [clone EXCEPT ![j] = TRUE]
     /\ UNCHANGED <<status, vm, pc, todo, current>>
 
@@ -222,7 +235,8 @@ FinishClone(j) ==
 \* The end of Agent._context: LimaSandboxProvider.stop, if there's a sandbox. It runs
 \* `limactl delete --force` even if `limactl stop` fails. Agent._context ignores the error.
 StopSandbox(j) ==
-    /\ agent[j] \in {"working", "using"}
+    /\ agent[j] \in {"working", "using"} \cup
+         (IF Variant = "stop_while_creating" THEN {"creating"} ELSE {})
     /\ IF Variant = "save_before_stop"
          THEN /\ status' = IF status[j] \in Unfinished
                              THEN [status EXCEPT ![j] = "ended"] ELSE status
@@ -282,10 +296,11 @@ CrashRun(r) ==
 ------------------------------------------------------------------------------
 \* The user, through the API: core/tasks/store.py and core/chats/store.py. A retry is like another run.
 
-\* TaskStore.cancel_task
-Cancel(r) ==
-    /\ status[r] \in {"pending", "running"}
-    /\ status' = [status EXCEPT ![r] = IF @ = "pending" THEN "ended" ELSE "cancelling"]
+\* TaskStore.cancel_task and ChatStore.cancel_reply. A cancelling reply stops at the
+\* agent's next step, which is StopSandbox, then ChatStore.cancel_running_reply (SaveResult).
+Cancel(j) ==
+    /\ status[j] \in {"pending", "running"}
+    /\ status' = [status EXCEPT ![j] = IF @ = "pending" THEN "ended" ELSE "cancelling"]
     /\ UNCHANGED <<agent, clone, vm, pc, todo, current>>
 
 \* TaskStore.delete_task and ChatStore.delete_chat
@@ -314,6 +329,7 @@ Next ==
     \/ \E w \in Workers, r \in Runs : StartNextRun(w, r)
     \/ \E w \in Workers : StartProcess(w)
     \/ \E w \in Workers : SeeCancel(w)
+    \/ \E w \in Workers : SeeTimeout(w)
     \/ \E w \in Workers : KillRun(w)
     \/ \E w \in Workers : SeeExit(w)
     \/ \E w \in Workers : DiscardAfterExit(w)
@@ -327,7 +343,7 @@ Next ==
     \/ \E r \in Runs : ExitRun(r)
     \/ \E r \in Runs : StdinClosed(r)
     \/ \E r \in Runs : CrashRun(r)
-    \/ \E r \in Runs : Cancel(r)
+    \/ \E j \in Jobs : Cancel(j)
     \/ \E j \in Jobs : Delete(j)
     \/ \E j \in Jobs : CleanUpSandbox(j)
 

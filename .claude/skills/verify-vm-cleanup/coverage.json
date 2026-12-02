@@ -1,13 +1,45 @@
 {
-  "sync_commit": "3373d78d7161a6125ee0f8301cae06784dcedf2b",
+  "sync_commit": "8337ffaf59ff1754b41fe1b677338f9e575e4811",
   "covered": {
-    "main.py": ["_create_sandbox_provider", "_run_command", "_discard_sandbox", "worker", "run"],
-    "sidecar.py": ["_stop", "_kill_group", "_on_eof", "_watch_stdin", "main"],
-    "core/worker/worker.py": ["worker_lock", "do_run", "run_worker"],
-    "core/worker/run_process.py": ["_kill", "_is_cancelling", "execute_run"],
-    "core/chats/replies.py": ["run_reply", "run_chats"],
-    "core/agent/agent.py": ["Agent.start_task", "Agent.reply", "Agent._context"],
-    "core/agent/tools.py": ["ensure_sandbox"],
+    "main.py": [
+      "_create_sandbox_provider",
+      "_run_command",
+      "_discard_sandbox",
+      "worker",
+      "run"
+    ],
+    "sidecar.py": [
+      "_stop",
+      "_kill_group",
+      "_on_eof",
+      "_watch_stdin",
+      "main"
+    ],
+    "core/worker/worker.py": [
+      "worker_lock",
+      "do_run",
+      "run_worker"
+    ],
+    "core/worker/run_process.py": [
+      "_kill",
+      "_is_cancelling",
+      "execute_run"
+    ],
+    "core/chats/replies.py": [
+      "run_reply",
+      "run_chats"
+    ],
+    "core/agent/agent.py": [
+      "Agent.start_task",
+      "Agent.reply",
+      "Agent._context"
+    ],
+    "core/agent/tools.py": [
+      "ensure_sandbox"
+    ],
+    "core/agent/context.py": [
+      "AgentContext"
+    ],
     "core/sandbox/lima.py": [
       "VM_PREFIX",
       "VM_ID_LENGTH",
@@ -23,9 +55,17 @@
       "find_keys_in_use",
       "main"
     ],
-    "core/sandbox/limactl.py": ["limactl"],
-    "core/database/sqlite.py": ["SQLiteStore._connect", "SQLiteStore._transaction"],
-    "core/tasks/database.py": ["STATUS", "TaskDatabase.schema"],
+    "core/sandbox/limactl.py": [
+      "limactl"
+    ],
+    "core/database/sqlite.py": [
+      "SQLiteStore._connect",
+      "SQLiteStore._transaction"
+    ],
+    "core/tasks/database.py": [
+      "STATUS",
+      "TaskDatabase.schema"
+    ],
     "core/tasks/run_store.py": [
       "UNFINISHED",
       "RunStore.start_next_run",
@@ -35,7 +75,11 @@
       "RunStore.end_interrupted_runs",
       "RunStore.is_cancelling"
     ],
-    "core/tasks/store.py": ["TaskStore.cancel_task", "TaskStore.retry_task", "TaskStore.delete_task"],
+    "core/tasks/store.py": [
+      "TaskStore.cancel_task",
+      "TaskStore.retry_task",
+      "TaskStore.delete_task"
+    ],
     "core/chats/store.py": [
       "ChatStore.schema",
       "ChatStore.send_message",
@@ -44,7 +88,10 @@
       "ChatStore.finish_reply",
       "ChatStore.fail_reply",
       "ChatStore.list_chats_with_running_reply",
-      "ChatStore.fail_running_replies"
+      "ChatStore.fail_running_replies",
+      "ChatStore.cancel_reply",
+      "ChatStore.is_reply_cancelling",
+      "ChatStore.cancel_running_reply"
     ]
   }
 }

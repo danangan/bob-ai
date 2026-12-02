@@ -62,14 +62,14 @@ Each has its own setting in the model, which is off in `baseline.cfg`. This way,
 ## Scope
 
 - **Model:** every order of steps for two runs, one reply and two workers, with any number of worker restarts. Each run or reply happens once and creates at most one VM. A retry is like another run. `cleanup-sandboxes` can delete any VM at any time, which allows more than its real checks do. The baseline has about 60,000 states.
-- **Real code:** one crash at each point in seven scenarios: a successful run, a failed run process, a cancelled run, a reply, a run and a reply that can't stop their VMs, and startup after a run and reply were interrupted. It doesn't try every order or combination of crashes.
+- **Real code:** one crash at each point in nine scenarios: a successful run, a failed run process, a cancelled run, a run that times out, a reply, a cancelled reply, a run and a reply that can't stop their VMs, and startup after a run and reply were interrupted. It doesn't try every order or combination of crashes.
 - **The baseline assumes:** the known findings don't happen. **All checks assume:**
   - `limactl delete --force` always works. If it fails, the code logs the error and continues, so a VM can be left.
   - `cleanup-sandboxes` uses the app's database. With another one, it can delete the VM of unfinished work, and the agent could then create a second one, which the model doesn't allow.
   - SQLite transactions and file locks work, including after a crash, and the Mac doesn't lose power.
   - A worker's lock is released when it dies.
   - A clone either creates a VM that can be deleted or leaves nothing, and killing a process group stops its clone.
-- **Not covered:** whether `cleanup-sandboxes` keeps VMs and folders that are in use (`test_cleanup_sandboxes.py` covers that), running it in the crash tests, real Lima VMs, commands inside a VM, building the base VM, running without the sandbox, later replies in the same chat, database upgrades, launchd, PyInstaller and the Tauri app. The property also doesn't say how soon a VM is deleted.
+- **Not covered:** whether `cleanup-sandboxes` keeps VMs and folders that are in use (`test_cleanup_sandboxes.py` covers that), running it in the crash tests, the native macOS sandbox (`NativeSandboxProvider`, a proof of concept whose VMs live in the run's process), real Lima VMs, commands inside a VM, building the base VM, running without the sandbox, later replies in the same chat, database upgrades, launchd, PyInstaller and the Tauri app. The property also doesn't say how soon a VM is deleted.
 - The crash test replaces the model's replies and DeepEval's tracing. It uses the real `ensure_sandbox` and `Agent._context`, but not `Agent.start_task` or `Agent.reply`. Review changes to those by hand.
 
 ## Update it
@@ -77,7 +77,7 @@ Each has its own setting in the model, which is off in `baseline.cfg`. This way,
 For an intended change to covered code:
 
 1. Read the change, and update the matching step in `VmCleanup.tla`. Keep the comment that names its code. Split a step if the code now does it in more than one transaction or command.
-2. If it adds a safeguard, add a broken version without it to the model and to `BROKEN` in [check.py](scripts/check.py). It must fail. Remove a broken version only if its safeguard no longer exists.
+2. If it adds a safeguard, such as the lock that `ensure_sandbox` and `Agent._context` share, add a broken version without it to the model and to `BROKEN` in [check.py](scripts/check.py). It must fail. Remove a broken version only if its safeguard no longer exists.
 3. Update `crash_test.py` if there are new kinds of steps that it should stop at. Update `coverage.json` if code was added, moved or renamed.
 4. If a known finding is fixed, make the fix the model's normal behavior. Remove the finding's setting, so that the model always allows what caused it. Also remove its entries from `FINDINGS` and `KNOWN_CRASHES`. Add a broken version with the old behavior, then update [Known findings](#known-findings).
 5. Run the check. Apart from coverage, everything must be as expected.

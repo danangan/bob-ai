@@ -25,7 +25,7 @@ Preconditions:
 
 Steps:
 
-- **Set up a finished task with a title.** Run `v api POST /tasks '{"title":"Login page","instruction":"Add things up [calc]","repo":"verify/web"}'`, `v click link "Tasks"`, `v open "Login page"`, `v wait "Stub reply: calculator returned 42" 90` and `v capture search-history/title`. The page's heading is the title, and `verify/web` is under `Repositories`.
+- **Set up a finished task with a title.** Run `v api POST /tasks '{"title":"Login page","instruction":"Add things up [calc]","repo":"verify/web"}'`, `v click link "Tasks"`, `v open "Login page"`, `v wait "Stub reply: calculator returned 42" 90` and `v capture search-history/title`. The page's heading is the title, and `verify/web` is under `Repository`.
 - **Set up scheduled tasks.** They fill more than one page. Run `for i in 1 2 3 4 5 6 7 8 9 10 11; do v api POST /tasks '{"instruction":"Monthly report","repo":"verify/reports","schedule":"0 9 15 * *","timezone":"UTC"}'; done`, `v click link "Tasks"`, `v wait "Page 1 of 2"`, `v gone "verify/web"` and `v capture search-history/first-page`. `Login page` is on the second page.
 - **Search the titles.** Search for the title in capitals, from the second page. Run `v click button "Next"`, `v wait "Page 2 of 2"`, `v fill "Search tasks" "LOGIN"`, `v gone "verify/reports"`, `v wait "verify/web"` and `v capture search-history/by-title`. It's the only result.
 - **Search the instructions and repositories.** Run `v fill "Search tasks" "verify/rep"`, `v wait "Page 1 of 2"`, `v gone "verify/web"`, `v capture search-history/by-repository`, `v fill "Search tasks" "add things"`, `v gone "verify/reports"`, `v wait "verify/web"` and `v capture search-history/by-instruction`. The first search finds the 11 reports, and starts from their first page. The second finds `Login page`.
@@ -45,6 +45,7 @@ Steps:
 - The search starts a moment after the last key. Wait for a result that's only there after the search. `v gone` can pass too early, while the results are loading.
 - The sidebar's recent lists also have titles and instructions, so `v wait` and `v gone` can match those. Here, only the results have repository names. Check the screenshots too.
 - Only the case of English letters (A to Z) is ignored.
+- Search matches only the primary repository. A task with several repositories is stored with the first as `repo`; the others are not searched. This is a product limitation, not a harness gap.
 - Messages inside chats and tasks' system prompts aren't searched.
 - The search and filters are cleared when another page opens.
 - `Scheduled` is both a type and a status. As a status, it means that the task hasn't had its first run.

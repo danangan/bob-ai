@@ -6,10 +6,10 @@ A user can add skills from files or a public GitHub repository. The LLM finds th
 
 - `skill-files` finds skills in local files, and says why files couldn't be used. If none can be, it only gives three reasons. More than 100 files, or one with over 200,000 characters, rejects all of them.
 - `skill-review` shows, edits and discards them. Nothing is saved until the user chooses to.
-- `skill-replace` doesn't select a skill that has a saved one's name, so it isn't replaced by accident. Renaming a selected one to a saved name keeps it selected, with a warning. Two can't be saved with the same name.
+- `skill-replace` doesn't select a skill that has a saved one's name, so it isn't replaced by accident. Renaming a selected one to a saved name keeps it selected, with a warning. The form can't save two with the same name.
 - `skill-partial` keeps the skills that were saved if another one can't be, and says which one.
 - `skill-load` can't add skills until the saved ones are loaded.
-- `skill-use` gives the agent the enabled skills, in chats and tasks.
+- `skill-use` gives the agent each enabled skill's name and description, and its instructions when it calls `use_skill`, in chats and tasks.
 - `skill-disable` and `skill-delete` stop the agent from using one, from the next reply or run. A disabled one can be enabled again, and replacing it keeps it disabled.
 - `skill-github` finds skills in a public repository, folder or file.
 

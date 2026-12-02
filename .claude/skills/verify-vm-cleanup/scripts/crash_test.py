@@ -52,7 +52,9 @@ SCENARIOS = {
     "run": {"task": "finish"},
     "failed run process": {"task": "exit"},
     "cancelled run": {"task": "hang", "cancel": True},
+    "timed-out run": {"task": "hang", "timeout_seconds": 3},
     "reply": {"chat": "finish"},
+    "cancelled reply": {"chat": "hang", "cancel": True},
     "run that can't stop its VM": {"task": "finish", "stop_fails": True},
     "reply that can't stop its VM": {"chat": "finish", "stop_fails": True},
     # Another worker was killed during a run and a reply
@@ -140,12 +142,15 @@ def create_stub_agent(test_dir: Path):
         def __init__(self):
             self._git_helper = None
 
-        def _work(self, kind: str, id: str, text: str):
+        def _work(self, kind: str, id: str, text: str, is_stopping=lambda: False):
             with self._context(id, "", LimaSandboxProvider()) as context:
                 ensure_sandbox(context)
                 if text == "hang":
                     (test_dir / f"ready-{kind}").touch()
-                    time.sleep(TIMEOUT_SECONDS * 2)
+                    # Like Agent.reply, which stops at the next step
+                    deadline = time.monotonic() + TIMEOUT_SECONDS * 2
+                    while not is_stopping() and time.monotonic() < deadline:
+                        time.sleep(0.05)
                 if text == "exit":
                     os._exit(3)
 
@@ -153,8 +158,8 @@ def create_stub_agent(test_dir: Path):
             self._work("run", task_id, instruction)
             return "done"
 
-        def reply(self, chat_id, messages, *args, **kwargs):
-            self._work("reply", chat_id, messages[-1].content)
+        def reply(self, chat_id, messages, *args, is_stopping=lambda: False, **kwargs):
+            self._work("reply", chat_id, messages[-1].content, is_stopping)
             return [*messages, AIMessage("done")]
 
     return StubAgent()
@@ -188,6 +193,9 @@ def child(role: str, *args: str):
     replies.POLL_SECONDS = 0.1
     app._create_agent = lambda config: create_stub_agent(test_dir)
     app._run_command = lambda run_id: [sys.executable, __file__, "run", run_id]
+    if timeout := os.environ.get("RUN_TIMEOUT_SECONDS"):
+        execute_run = app.execute_run
+        app.execute_run = lambda *args: execute_run(*args[:4], float(timeout) / 60)
 
     # Ignores setup, such as creating tables
     name = "run_worker" if role == "worker" else "do_run"
@@ -350,6 +358,8 @@ class Test:
                 return True
             if cancel and (self.dir / "ready-run").exists():
                 self.tasks.cancel_task(self.task_id)
+            if cancel and (self.dir / "ready-reply").exists():
+                self.chats.cancel_reply(self.chat_id)
             return worker.is_ready() and self.has_ended()
 
         wait_until(is_done, f"work to end. Log:\n{worker.log.read_text()[-2000:]}")
@@ -380,6 +390,8 @@ def run_scenario(name: str, role: str = "", crash_at: int = 0):
     with new_test(task=options.get("task"), chat=options.get("chat")) as test:
         if options.get("stop_fails"):
             (test.dir / "stop-fails").touch()
+        if timeout := options.get("timeout_seconds"):
+            test.env["RUN_TIMEOUT_SECONDS"] = str(timeout)
         if options.get("interrupted"):
             first = test.start("first")
             test.wait_for("ready-run")

@@ -49,10 +49,10 @@ Steps:
 ## Gotchas
 
 - During a reply, `Send` is replaced by `Stop`. Wait for the reply before sending another message.
-- `Delete` in `Chat options` is disabled while the agent is working on a reply.
+- `Delete` in `Chat options` is disabled while a reply is pending, running or cancelling.
 - The confirmation's `Delete` button has the same name as the menu item that opens it. Wait for the question before choosing it.
 - The stub only answers `[slow]` after 2 minutes, and the reply stops after that, so `Stopping…` stays for up to 2 minutes.
 - The stub's title is the first line of the first message, so the title doesn't change. The `title` request in `v logs llm` shows that it was asked for.
-- `Copy` and `Retry` are on more than one reply after a few messages. Use them when only one is shown, as in these steps.
+- `Copy` is on each reply. `Retry` is only on the last reply that can be retried, so at most one is shown.
 - A repository can't be chosen under the message box, because GitHub isn't set up. Report that path as not verified.
 - A reply on the page doesn't prove that the tool ran. Also check its step and the two `calc` requests.
