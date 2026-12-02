@@ -87,11 +87,6 @@ export function TaskDetail({ id, onChanged, onDeleted }: Props) {
                   </li>
                 ))}
               </ul>
-              {task.base_branch && (
-                <p className="text-muted-foreground mt-1">
-                  Base branch: <span className="font-mono">{task.base_branch}</span>
-                </p>
-              )}
             </Field>
           )}
           <Field label="Model">

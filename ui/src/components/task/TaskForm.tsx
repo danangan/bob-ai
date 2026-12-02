@@ -41,7 +41,6 @@ interface Values {
   instruction: string
   systemPrompt: string
   repos: Repository[]
-  baseBranch: string
   model: string | undefined
   cron: string | null
   timezone: string
@@ -56,7 +55,6 @@ function toRequest(values: Values): TaskRequest {
     ...(repos.length > 0 && {
       repo: repos[0].full_name,
       repos: repos.map((r) => r.full_name),
-      base_branch: values.baseBranch.trim() || repos[0].default_branch,
     }),
     model: values.model,
     ...(values.cron && { schedule: values.cron, timezone: values.timezone }),
@@ -64,13 +62,11 @@ function toRequest(values: Values): TaskRequest {
 }
 
 function initialValues(task: Task): Values {
-  const baseBranch = task.base_branch ?? 'main'
   return {
     title: task.title ?? '',
     instruction: task.instruction,
     systemPrompt: task.system_prompt ?? '',
-    repos: task.repos.map((full_name) => ({ full_name, default_branch: baseBranch })),
-    baseBranch,
+    repos: task.repos.map((full_name) => ({ full_name, default_branch: '' })),
     model: task.model ?? undefined,
     cron: task.schedule,
     timezone: task.timezone ?? browserTimezone,
@@ -90,7 +86,6 @@ export function TaskForm({ task, onSaved, onCancel }: Props) {
   const [instruction, setInstruction] = useState(initial?.instruction ?? '')
   const [systemPrompt, setSystemPrompt] = useState(initial?.systemPrompt ?? '')
   const [repos, setRepos] = useState<Repository[]>(initial?.repos ?? [])
-  const [baseBranch, setBaseBranch] = useState(initial?.baseBranch ?? 'main')
   const { data: models, error: modelsError, refresh: refreshModels } = usePolling(listModels, null)
   const [selectedModel, setSelectedModel] = useState<string | null>(initial?.model ?? null)
   const model = selectedModel ?? models?.default
@@ -110,19 +105,12 @@ export function TaskForm({ task, onSaved, onCancel }: Props) {
     instruction,
     systemPrompt,
     repos,
-    baseBranch,
     model,
     cron: type === 'scheduled' ? (customCron ?? toCron(schedule)) : null,
     timezone,
   })
   const unchanged = initial !== null && JSON.stringify(request) === JSON.stringify(toRequest(initial))
   const canSubmit = instruction.trim() !== '' && !unchanged
-  const repo = repos[0] ?? null
-
-  function selectRepos(next: Repository[]) {
-    setRepos(next)
-    if (next[0]) setBaseBranch(next[0].default_branch)
-  }
 
   function changeSchedule(next: Schedule) {
     setCustomCron(null)
@@ -167,17 +155,7 @@ export function TaskForm({ task, onSaved, onCancel }: Props) {
         <RepoMultiSelect
           label="Repositories (optional)"
           value={repos}
-          onChange={selectRepos}
-        />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="base-branch">Base branch</Label>
-        <Input
-          id="base-branch"
-          value={baseBranch}
-          onChange={(e) => setBaseBranch(e.target.value)}
-          placeholder={repo?.default_branch}
-          disabled={!repo}
+          onChange={setRepos}
         />
       </div>
       <div className="grid gap-2">
@@ -207,7 +185,7 @@ export function TaskForm({ task, onSaved, onCancel }: Props) {
         subtitle={
           task
             ? 'Changes apply to the next run.'
-            : 'By default, the agent works on the repo and opens a pull request.'
+            : "The agent works from each repository's default branch, unless your instruction names another."
         }
         panel={panel}
       >
@@ -227,7 +205,7 @@ export function TaskForm({ task, onSaved, onCancel }: Props) {
             id="instruction"
             value={instruction}
             onChange={(e) => setInstruction(e.target.value)}
-            placeholder="Describe the change the agent should make…"
+            placeholder="Describe the task: a question, a review, a plan or a change…"
             className="bg-card min-h-48 flex-1 resize-none rounded-2xl p-4"
             required
           />
@@ -246,9 +224,9 @@ export function TaskForm({ task, onSaved, onCancel }: Props) {
               className="bg-card max-h-96 min-h-32 rounded-2xl p-4"
             />
             <p id="system-prompt-help" className="text-muted-foreground text-sm">
-              Use your own to do something else. It replaces the steps for working on the repo and
-              opening a pull request, so a repository is optional. The agent still gets its
-              instructions for the sandbox and integrations.
+              Your own instructions replace the default ones for this task. The agent still follows
+              its base rules, such as keeping secrets out of its work, and still has the sandbox
+              and integrations.
             </p>
           </div>
         </details>

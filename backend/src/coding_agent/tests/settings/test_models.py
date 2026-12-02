@@ -163,5 +163,5 @@ def test_agent_uses_the_task_model(monkeypatch, args, expected):
         get_sandbox_provider=WorkspaceSandboxProvider,
     )
     with pytest.raises(StopEarly):
-        agent.start_task("id", "Fix the bug", "owner/repo", "main", *args)
+        agent.start_task("id", "Fix the bug", "owner/repo", *args)
     assert used == [expected]

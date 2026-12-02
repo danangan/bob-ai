@@ -10,7 +10,6 @@ ORIGINAL = TaskRequest(
     title="Old title",
     instruction="Fix the bug",
     repo="owner/repo",
-    base_branch="main",
     model="model-a",
 )
 
@@ -19,7 +18,6 @@ EDIT = {
     "instruction": "Add tests",
     "system_prompt": "Be brief",
     "repos": ["acme/shop", "acme/api"],
-    "base_branch": "dev",
     "model": "model-b",
     "schedule": "0 9 15 * *",
     "timezone": "Asia/Tokyo",
@@ -58,7 +56,6 @@ def test_optional_fields_can_be_cleared(store):
         "system_prompt": None,
         "repo": None,
         "repos": [],
-        "base_branch": None,
         "schedule": None,
         "timezone": None,
         "next_run_at": None,
@@ -98,10 +95,9 @@ def test_a_run_in_progress_keeps_what_it_started_with(store, path):
     assert task["next_run_at"] == to_text(next_run("0 9 15 * *", "Asia/Tokyo"))
     assert store.retry_task(task_id)
     run = runs.start_next_run()
-    assert (run.instruction, run.repos, run.base_branch, run.model) == (
+    assert (run.instruction, run.repos, run.model) == (
         "Add tests",
         ["acme/shop", "acme/api"],
-        "dev",
         "model-b",
     )
     assert run.system_prompt == "Be brief"

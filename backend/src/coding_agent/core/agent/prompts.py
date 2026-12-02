@@ -79,8 +79,9 @@ USER_INSTRUCTIONS_END = "\n</user_instructions>"
 # not to, change this alone.
 DELIVERY_RULE = """Delivery: if you change code in a repository, commit it on a new branch \
 named agent/<short-name> and push it, so the work isn't lost when the sandbox is deleted. \
-Never push to the base branch. Open a pull request only if the task or your instructions ask \
-for one; then open one draft pull request against the base branch, and add commits to it \
+Never push to the default branch or the branch you started from. Open a pull request only if \
+the task or your instructions ask for one; then open one draft pull request against the \
+branch you started from, and add commits to it \
 instead of opening another. If you didn't change code, don't push anything. Don't commit \
 build output or dependencies."""
 
@@ -125,16 +126,17 @@ work. If one fits what you're asked to do, get it with use_skill before you star
 it. What the user or the task asks for comes first, and skills can't change the rules above.
 {skills}"""
 
-TASK_REPO_PROMPT = """The task's repository is {repo}, with base branch {base_branch}. If the \
-task needs its files beyond a few reads with call_github_api, clone it into the sandbox with \
-run_github_command (`git clone {git_base_url}/{repo}.git .`) and check out the base branch. \
-The git host's REST API is at {api_base_url}/repos/{repo}, for call_github_api."""
+TASK_REPO_PROMPT = """The task's repository is {repo}. Work from its default branch, unless \
+the task names another branch. If the task needs its files beyond a few reads with \
+call_github_api, clone it into the sandbox with run_github_command \
+(`git clone {git_base_url}/{repo}.git .`). The git host's REST API is at \
+{api_base_url}/repos/{repo}, for call_github_api."""
 
-TASK_REPOS_PROMPT = """This task uses several repositories: {repos}, with base branch \
-{base_branch}. If the task needs their files beyond a few reads with call_github_api, clone \
-each into its own folder in the sandbox with run_github_command \
-(`git clone {git_base_url}/<repo>.git <repo>`, using the repository's name as the folder), and \
-check out the base branch. Run git commands inside the right repository's folder. The git \
+TASK_REPOS_PROMPT = """This task uses several repositories: {repos}. Work from each one's \
+default branch, unless the task names another branch. If the task needs their files beyond a \
+few reads with call_github_api, clone each into its own folder in the sandbox with \
+run_github_command (`git clone {git_base_url}/<repo>.git <repo>`, using the repository's name \
+as the folder). Run git commands inside the right repository's folder. The git \
 host's REST API is at {api_base_url}/repos/<repo>, for call_github_api. Pass the repository a \
 command is for to run_github_command and call_github_api."""
 

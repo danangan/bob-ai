@@ -47,7 +47,6 @@ def do_run(run: RunInput, agent: Agent, run_store: RunStore):
             run.id,
             run.instruction,
             run.repo,
-            run.base_branch,
             lambda: run_store.get_task_model(run.task_id),
             repos=run.repos,
             system_prompt=run.system_prompt,

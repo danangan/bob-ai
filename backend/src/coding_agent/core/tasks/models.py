@@ -33,7 +33,6 @@ class TaskRequest(BaseModel):
     repos: list[RepoName] = Field(
         default_factory=list, description="The repositories to work on"
     )
-    base_branch: str = "main"
     system_prompt: (
         Annotated[
             str,

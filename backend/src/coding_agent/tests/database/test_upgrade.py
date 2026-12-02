@@ -334,7 +334,8 @@ def test_upgrade_from_version_2_keeps_everything(path, backup):
     request = TaskRequest(instruction="Hi", system_prompt="Be brief")
     general = tasks.get_task(tasks.create_task(request))
     assert general
-    assert (general["repo"], general["base_branch"]) == (None, None)
+    assert general["repo"] is None
+    assert "base_branch" not in general
 
 
 def get_instances(path):

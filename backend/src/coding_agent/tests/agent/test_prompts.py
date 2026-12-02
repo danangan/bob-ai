@@ -116,7 +116,6 @@ def test_every_task_prompt_starts_with_the_base_rules(
         "id",
         "Fix",
         repo,
-        repo and "dev",
         system_prompt=custom,
         on_log=logs.append,
         repos=repos,
@@ -135,11 +134,12 @@ def test_every_task_prompt_starts_with_the_base_rules(
     assert (VMProvider.instructions in system) == (not sandbox_off)
     assert ("jira_shop_get_issue" in system) == extras
     assert ("- review-code: Use it for reviews" in system) == extras
-    assert ("base branch dev" in system) == bool(repos)
+    assert ("default branch, unless the task names another branch" in system) == bool(repos)
+    assert "base branch" not in system
 
     provider = WorkspaceSandboxProvider.instructions if sandbox_off else VMProvider.instructions
     parts = [BASE_PROMPT, instructions, TASK_RULES_PROMPT]
-    parts += ["base branch dev"] if repos else []
+    parts += ["default branch, unless the task names another branch"] if repos else []
     parts += [provider]
     parts += ["jira_shop_get_issue", "review-code"] if extras else []
     assert_in_order(system, [*parts, RESULTS_PROMPT])
@@ -171,7 +171,7 @@ def test_every_chat_prompt_starts_with_the_base_rules(
 
 
 def test_tasks_push_changes_to_an_agent_branch_by_default(agent, seen):
-    agent.start_task("id", "Fix", "owner/repo", "dev")
+    agent.start_task("id", "Fix", "owner/repo")
     system = seen["system"]
     assert (
         "commit it on a new branch named agent/<short-name> and push it" in system
@@ -181,7 +181,7 @@ def test_tasks_push_changes_to_an_agent_branch_by_default(agent, seen):
     assert "git clone https://github.com/owner/repo.git ." in system
     assert "https://api.github.com/repos/owner/repo, for call_github_api" in system
     assert "call create_sandbox first" not in system
-    assert seen["human"] == "Repository: owner/repo\nBase branch: dev\n\nTask:\nFix"
+    assert seen["human"] == "Repository: owner/repo\n\nTask:\nFix"
     assert GIT_TOOLS <= seen["tools"]
 
 
@@ -205,10 +205,13 @@ def test_custom_prompt_without_a_repo(agent, seen, tmp_path):
 
 
 def test_custom_prompt_with_a_repo(agent, seen):
-    agent.start_task("id", "Review it", "owner/repo", "dev", system_prompt=CUSTOM)
+    agent.start_task("id", "Review it", "owner/repo", system_prompt=CUSTOM)
     assert seen["system"].startswith(f"{BASE_PROMPT}\n\n{WRAPPED_CUSTOM}\n\n{TASK_RULES_PROMPT}")
     assert "git clone https://github.com/owner/repo.git" in seen["system"]
-    assert "The task's repository is owner/repo, with base branch dev." in seen["system"]
+    assert (
+        "The task's repository is owner/repo. Work from its default branch, unless the task "
+        "names another branch." in seen["system"]
+    )
     assert GIT_TOOLS <= seen["tools"]
 
 

@@ -22,7 +22,6 @@ class RunInput:
     instruction: str
     repo: str | None
     repos: list[str]
-    base_branch: str | None
     model: str | None
     system_prompt: str | None
 
@@ -63,7 +62,6 @@ class RunStore(TaskDatabase):
             instruction=task["instruction"],
             repo=task["repo"],
             repos=json.loads(task["repos"]),
-            base_branch=task["base_branch"],
             model=task["model"],
             system_prompt=task["system_prompt"],
         )
@@ -89,7 +87,7 @@ class RunStore(TaskDatabase):
     def get_run_input(self, run_id: str) -> RunInput | None:
         with self._connect() as conn:
             row = conn.execute(
-                "SELECT runs.id, task_id, instruction, repo, repos, base_branch, model,"
+                "SELECT runs.id, task_id, instruction, repo, repos, model,"
                 " system_prompt"
                 " FROM runs JOIN tasks ON tasks.id = task_id WHERE runs.id = ?",
                 (run_id,),

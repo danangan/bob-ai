@@ -202,9 +202,7 @@ class Agent:
             context_schema=AgentContext,
         )
 
-    def _create_task_prompt(
-        self, custom: str | None, repos: list[str], base_branch: str | None
-    ) -> list[str]:
+    def _create_task_prompt(self, custom: str | None, repos: list[str]) -> list[str]:
         if custom is None:
             instructions = TASK_PROMPT
         else:
@@ -213,16 +211,10 @@ class Agent:
         parts = [instructions, TASK_RULES_PROMPT]
         if len(repos) > 1:
             parts.append(
-                TASK_REPOS_PROMPT.format(
-                    repos=", ".join(repos), base_branch=base_branch, **self._base_urls
-                )
+                TASK_REPOS_PROMPT.format(repos=", ".join(repos), **self._base_urls)
             )
         elif repos:
-            parts.append(
-                TASK_REPO_PROMPT.format(
-                    repo=repos[0], base_branch=base_branch, **self._base_urls
-                )
-            )
+            parts.append(TASK_REPO_PROMPT.format(repo=repos[0], **self._base_urls))
         return parts
 
     def start_task(
@@ -230,7 +222,6 @@ class Agent:
         task_id: str,
         instruction: str,
         repo: str | None,
-        base_branch: str | None,
         model: str | None = None,
         system_prompt: str | None = None,
         on_log: OnLog = lambda log: None,
@@ -245,7 +236,7 @@ class Agent:
         integration_tools = self._get_integration_tools()
         skills = self._get_skills()
         full_prompt = _join_prompts(
-            self._create_task_prompt(system_prompt, repos, base_branch),
+            self._create_task_prompt(system_prompt, repos),
             sandbox_provider.instructions,
             integration_tools,
             skills,
@@ -262,14 +253,12 @@ class Agent:
         text = f"Task:\n{instruction}"
         if repos:
             label = "Repository" if len(repos) == 1 else "Repositories"
-            text = f"{label}: {', '.join(repos)}\nBase branch: {base_branch}\n\n{text}"
+            text = f"{label}: {', '.join(repos)}\n\n{text}"
         message = HumanMessage(text)
         on_log({"type": "system", "content": full_prompt})
         message_logger = MessageLogger(on_log)
         messages: list[BaseMessage] = [message]
-        with self._context(
-            task_id, repo or "", sandbox_provider, base_branch
-        ) as context:
+        with self._context(task_id, repo or "", sandbox_provider) as context:
             for state in agent.stream(
                 {"messages": messages},
                 context=context,
