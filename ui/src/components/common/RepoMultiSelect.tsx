@@ -27,10 +27,13 @@ interface Props {
 const matches = (value: string, search: string) =>
   value.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0
 
-/** Multi-select: picking a repository toggles it and keeps the list open. */
+/** Multi-select: picking a repository toggles it and keeps the list open. Selected
+ * repositories are listed first, in the order from when the list opened, so rows don't
+ * move while the user is picking. */
 export function RepoMultiSelect({ label = 'Repositories', value, onChange, compact = false }: Props) {
   const { data: repos, error, refresh } = usePolling(listRepos, null)
   const [open, setOpen] = useState(false)
+  const [pinned, setPinned] = useState<Set<string>>(new Set())
   const empty = repos?.length === 0
   const selected = new Set(value.map((r) => r.full_name))
 
@@ -41,6 +44,16 @@ export function RepoMultiSelect({ label = 'Repositories', value, onChange, compa
         : [...value, repo],
     )
   }
+
+  function changeOpen(open: boolean) {
+    if (open) setPinned(new Set(selected))
+    setOpen(open)
+  }
+
+  const ordered = [
+    ...(repos ?? []).filter((r) => pinned.has(r.full_name)),
+    ...(repos ?? []).filter((r) => !pinned.has(r.full_name)),
+  ]
 
   const summary =
     value.length === 0
@@ -56,7 +69,7 @@ export function RepoMultiSelect({ label = 'Repositories', value, onChange, compa
       <Label htmlFor="repos" className={cn(compact && 'sr-only')}>
         {label}
       </Label>
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={changeOpen}>
         <PopoverTrigger asChild>
           <Button
             id="repos"
@@ -66,6 +79,7 @@ export function RepoMultiSelect({ label = 'Repositories', value, onChange, compa
             role="combobox"
             aria-expanded={open}
             disabled={empty}
+            title={value.length > 1 ? value.map((r) => r.full_name).join('\n') : undefined}
             className={cn(
               'min-w-0 justify-between font-normal',
               compact ? 'text-muted-foreground max-w-64 justify-self-start' : 'border-control w-full',
@@ -86,7 +100,7 @@ export function RepoMultiSelect({ label = 'Repositories', value, onChange, compa
             <CommandList>
               <CommandEmpty>No matches.</CommandEmpty>
               <CommandGroup>
-                {(repos ?? []).map((repo) => (
+                {ordered.map((repo) => (
                   <CommandItem
                     key={repo.full_name}
                     value={repo.full_name}
@@ -106,21 +120,6 @@ export function RepoMultiSelect({ label = 'Repositories', value, onChange, compa
           </Command>
         </PopoverContent>
       </Popover>
-      {value.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {value.map((repo) => (
-            <button
-              key={repo.full_name}
-              type="button"
-              onClick={() => toggle(repo)}
-              className="bg-muted hover:bg-destructive/10 hover:text-destructive rounded-md px-2 py-0.5 font-mono text-xs"
-              title={`Remove ${repo.full_name}`}
-            >
-              {repo.full_name} ×
-            </button>
-          ))}
-        </div>
-      )}
       {error && (
         <div
           className={cn('text-destructive flex items-center justify-between gap-2', compact ? 'text-xs' : 'text-sm')}
