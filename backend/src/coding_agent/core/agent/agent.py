@@ -268,7 +268,8 @@ class Agent:
         )
         text = f"Task:\n{instruction}"
         if repos:
-            text = f"Repositories: {', '.join(repos)}\nBase branch: {base_branch}\n\n{text}"
+            label = "Repository" if len(repos) == 1 else "Repositories"
+            text = f"{label}: {', '.join(repos)}\nBase branch: {base_branch}\n\n{text}"
         message = HumanMessage(text)
         on_log({"type": "system", "content": full_prompt})
         message_logger = MessageLogger(on_log)
