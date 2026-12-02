@@ -8,9 +8,16 @@ interface Props {
   onRetried: () => Promise<void>
   label?: string
   pendingLabel?: string
+  variant?: 'default' | 'outline'
 }
 
-export function RetryTaskButton({ id, onRetried, label = 'Retry', pendingLabel = 'Retrying…' }: Props) {
+export function RetryTaskButton({
+  id,
+  onRetried,
+  label = 'Retry',
+  pendingLabel = 'Retrying…',
+  variant = 'outline',
+}: Props) {
   const { pending: retrying, error, run } = useAction()
 
   const retry = () =>
@@ -21,7 +28,7 @@ export function RetryTaskButton({ id, onRetried, label = 'Retry', pendingLabel =
 
   return (
     <div className="flex items-center gap-3">
-      <Button variant="outline" size="sm" disabled={retrying} onClick={retry}>
+      <Button variant={variant} size="sm" disabled={retrying} onClick={retry}>
         <RotateCcw /> {retrying ? pendingLabel : label}
       </Button>
       {error && (

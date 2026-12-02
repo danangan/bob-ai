@@ -1,8 +1,8 @@
-import { Pencil } from 'lucide-react'
+import { CalendarClock, FolderGit2, Pencil, Sparkles } from 'lucide-react'
 import { useCallback, useEffect, type ReactNode } from 'react'
-import { deleteTask, getTask, isActive, listModels, type Task } from '@/api'
-import { DeleteButton } from '@/components/common/DeleteButton'
+import { getTask, isActive, listModels, type Task } from '@/api'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
+import { RelativeTime } from '@/components/common/RelativeTime'
 import { PageLayout } from '@/components/page/PageLayout'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -14,22 +14,45 @@ import { CancelTaskButton } from './CancelTaskButton'
 import { RetryTaskButton } from './RetryTaskButton'
 import { RunList } from './RunList'
 import { StatusBadge } from './StatusBadge'
+import { TaskOptions } from './TaskOptions'
 
 const POLL_MS = 3000
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Fact({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
-    <div className="grid min-w-0 content-start gap-1">
-      <h2 className="text-muted-foreground text-sm">{label}</h2>
-      <div className="text-sm break-words">{children}</div>
+    <div className="flex min-w-0 items-start gap-2">
+      <span className="text-muted-foreground mt-0.5 shrink-0 [&_svg]:size-4" aria-hidden>
+        {icon}
+      </span>
+      <dl className="min-w-0">
+        <dt className="text-muted-foreground text-xs">{label}</dt>
+        <dd className="text-sm break-words">{children}</dd>
+      </dl>
     </div>
   )
 }
 
 function ModelName({ task }: { task: Task }) {
   const { data: models } = usePolling(listModels, null)
-  if (task.model) return <span className="font-mono">{task.model}</span>
-  return <span className="font-mono">{models ? `${models.default} (default)` : 'Default'}</span>
+  if (task.model) return <>{task.model}</>
+  return <>{models ? `${models.default} (default)` : 'Default'}</>
+}
+
+/** One line under the title: what kind of task it is and when it last changed or runs next. */
+function Summary({ task }: { task: Task }) {
+  return (
+    <p className="text-muted-foreground text-sm">
+      {task.schedule ? describeCron(task.schedule) : 'One-time'}
+      {task.next_run_at && (
+        <>
+          {' · Next run '}
+          <RelativeTime value={task.next_run_at} />
+        </>
+      )}
+      {' · Updated '}
+      <RelativeTime value={task.updated_at} />
+    </p>
+  )
 }
 
 interface Props {
@@ -63,97 +86,98 @@ export function TaskDetail({ id, onChanged, onDeleted }: Props) {
   }
 
   const finished = task.status === 'failed' || task.status === 'cancelled' || task.status === 'success'
+  const running = task.status === 'pending' || task.status === 'running'
 
   return (
     <PageLayout>
       <section className="grid min-w-0 gap-5" aria-label="Details">
-        <div className="grid min-w-0 gap-1">
-          <p className="text-muted-foreground font-mono text-xs break-all">Task ID {task.id}</p>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="min-w-0 text-xl font-medium break-words">{taskTitle(task)}</h1>
-            <StatusBadge status={task.status} />
+        <header className="flex flex-wrap items-start gap-x-4 gap-y-3">
+          <div className="grid min-w-0 flex-1 basis-72 gap-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 className="min-w-0 text-xl font-semibold text-balance break-words">{taskTitle(task)}</h1>
+              <StatusBadge status={task.status} />
+            </div>
+            <Summary task={task} />
           </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {finished && (
+              <RetryTaskButton
+                key={`retry-${task.id}`}
+                id={task.id}
+                variant="default"
+                label={task.status === 'success' ? 'Run again' : 'Retry'}
+                pendingLabel={task.status === 'success' ? 'Starting…' : 'Retrying…'}
+                onRetried={handleChanged}
+              />
+            )}
+            {running && (
+              <CancelTaskButton
+                key={`cancel-${task.id}`}
+                id={task.id}
+                scheduled={task.schedule !== null}
+                onCancelled={handleChanged}
+              />
+            )}
+            <Button asChild variant="outline" size="sm">
+              <a href={editTaskHref(task.id)}>
+                <Pencil /> Edit
+              </a>
+            </Button>
+            <TaskOptions key={task.id} task={task} onDeleted={onDeleted} />
+          </div>
+        </header>
+
+        <div className="grid gap-1.5">
+          <h2 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">Instruction</h2>
+          <p className="border-border border-l-2 pl-4 text-sm leading-relaxed break-words whitespace-pre-wrap">
+            {task.instruction}
+          </p>
         </div>
-        <pre className="bg-muted rounded-2xl p-4 font-sans text-sm break-words whitespace-pre-wrap">
-          {task.instruction}
-        </pre>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {task.repos.length > 0 && (
-            <Field label="Repositories">
-              <ul className="grid gap-0.5 font-mono">
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Fact icon={<FolderGit2 />} label={task.repos.length > 1 ? 'Repositories' : 'Repository'}>
+            {task.repos.length > 0 ? (
+              <ul className="grid gap-0.5">
                 {task.repos.map((repo) => (
                   <li key={repo} className="break-all">
                     {repo}
                   </li>
                 ))}
               </ul>
-            </Field>
-          )}
-          <Field label="Model">
+            ) : (
+              <span className="text-muted-foreground">None</span>
+            )}
+          </Fact>
+          <Fact icon={<Sparkles />} label="Model">
             <ModelName task={task} />
-          </Field>
+          </Fact>
           {task.schedule && (
-            <Field label="Schedule">
-              {describeCron(task.schedule)} ({task.timezone})
-            </Field>
-          )}
-          {task.next_run_at && (
-            <Field label="Next run">{new Date(task.next_run_at).toLocaleString()}</Field>
+            <Fact icon={<CalendarClock />} label="Schedule">
+              {describeCron(task.schedule)}
+              <span className="text-muted-foreground"> ({task.timezone})</span>
+            </Fact>
           )}
         </div>
+
         {task.system_prompt && (
-          <details>
-            <summary className="text-muted-foreground cursor-pointer text-sm">System prompt</summary>
-            <pre className="bg-muted mt-2 rounded-2xl p-4 font-sans text-sm break-words whitespace-pre-wrap">
+          <details className="group">
+            <summary className="text-muted-foreground hover:text-foreground w-fit cursor-pointer text-sm">
+              Custom system prompt
+            </summary>
+            <p className="bg-muted mt-2 rounded-xl p-4 text-sm break-words whitespace-pre-wrap">
               {task.system_prompt}
-            </pre>
+            </p>
           </details>
         )}
-        <p className="text-muted-foreground text-xs">
-          Created {new Date(task.created_at).toLocaleString()} · Updated{' '}
-          {new Date(task.updated_at).toLocaleString()}
-        </p>
-        <div className="flex flex-wrap items-start gap-2">
-          <Button asChild variant="outline" size="sm">
-            <a href={editTaskHref(task.id)}>
-              <Pencil /> Edit
-            </a>
-          </Button>
-          {finished && (
-            <RetryTaskButton
-              key={`retry-${task.id}`}
-              id={task.id}
-              label={task.status === 'success' ? 'Run again' : 'Retry'}
-              pendingLabel={task.status === 'success' ? 'Starting…' : 'Retrying…'}
-              onRetried={handleChanged}
-            />
-          )}
-          {(task.status === 'pending' || task.status === 'running') && (
-            <CancelTaskButton
-              key={`cancel-${task.id}`}
-              id={task.id}
-              scheduled={task.schedule !== null}
-              onCancelled={handleChanged}
-            />
-          )}
-          <DeleteButton
-            key={task.id}
-            title="Delete this task?"
-            description="This can't be undone. It also deletes the task's schedule, runs and logs. Any branch or pull request it created stays on GitHub."
-            disabledReason={
-              task.status === 'running' || task.status === 'cancelling'
-                ? "A running task can't be deleted"
-                : undefined
-            }
-            onDelete={() => deleteTask(task.id)}
-            onDeleted={onDeleted}
-          />
-        </div>
         {error && <ErrorAlert>Refresh failed: {error}</ErrorAlert>}
       </section>
-      <section className="grid min-w-0 gap-2 border-t pt-6">
-        <h2 className="text-base font-medium">Runs</h2>
-        <RunList key={task.id} taskId={task.id} polling={isActive(task.status) || task.schedule !== null} />
+
+      <section className="grid min-w-0 gap-3 border-t pt-6" aria-labelledby="runs-heading">
+        <RunList
+          key={task.id}
+          taskId={task.id}
+          polling={isActive(task.status) || task.schedule !== null}
+        />
       </section>
     </PageLayout>
   )

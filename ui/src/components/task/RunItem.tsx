@@ -1,24 +1,34 @@
-import { useState } from 'react'
+import { ChevronRight } from 'lucide-react'
+import { useId, useState } from 'react'
 import type { Run } from '@/api'
-import { formatDuration } from '@/lib/duration'
 import { Linkify } from '@/components/common/Linkify'
 import { Markdown } from '@/components/common/Markdown'
-import { RunActivity } from './RunActivity'
-import { RunReceipt } from './RunReceipt'
-import { RunLogs } from './RunLogs'
+import { RelativeTime } from '@/components/common/RelativeTime'
 import { SegmentedControl } from '@/components/common/SegmentedControl'
 import { StatusBadge } from '@/components/task/StatusBadge'
+import { formatDuration } from '@/lib/duration'
+import { cn } from '@/lib/utils'
+import { RunActivity } from './RunActivity'
+import { RunLogs } from './RunLogs'
+import { RunReceipt } from './RunReceipt'
 
 type Tab = 'activity' | 'result' | 'logs'
 
 interface Props {
   run: Run
   active: boolean
+  defaultOpen: boolean
 }
 
-export function RunItem({ run, active }: Props) {
+const firstLine = (text: string) => text.trim().split('\n', 1)[0].replace(/[*_`#]/g, '')
+
+export function RunItem({ run, active, defaultOpen }: Props) {
+  // Follows defaultOpen, such as when a newer run starts, until the user toggles it
+  const [toggled, setToggled] = useState<boolean | null>(null)
+  const open = toggled ?? defaultOpen
   // undefined until the user opens or closes a tab
   const [selected, setSelected] = useState<Tab | null>()
+  const detailsId = useId()
   const failed = run.status === 'failed'
 
   const tabs: { value: Tab; label: string }[] = [{ value: 'logs', label: 'Logs' }]
@@ -30,46 +40,64 @@ export function RunItem({ run, active }: Props) {
   const tab = selected === undefined || ended ? defaultTab : selected
 
   return (
-    <li className="bg-card grid min-w-0 gap-4 rounded-2xl p-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <li className="bg-card min-w-0 rounded-xl border">
+      <button
+        type="button"
+        className="hover:bg-accent/50 focus-visible:ring-ring/50 flex w-full min-w-0 items-center gap-3 rounded-xl px-4 py-3 text-left focus-visible:ring-3 focus-visible:outline-none"
+        aria-expanded={open}
+        aria-controls={detailsId}
+        onClick={() => setToggled(!open)}
+      >
+        <ChevronRight
+          className={cn('text-muted-foreground size-4 shrink-0 transition-transform', open && 'rotate-90')}
+          aria-hidden
+        />
         <StatusBadge status={run.status} />
-        <span className="text-muted-foreground font-mono text-xs break-all">{run.id}</span>
-      </div>
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt className="text-muted-foreground">Started</dt>
-        <dd>{new Date(run.started_at).toLocaleString()}</dd>
-        {run.finished_at && (
-          <>
-            <dt className="text-muted-foreground">Completed</dt>
-            <dd>
-              {new Date(run.finished_at).toLocaleString()}{' '}
-              <span className="text-muted-foreground">
-                ({formatDuration(run.started_at, run.finished_at)})
-              </span>
-            </dd>
-          </>
-        )}
-      </dl>
-      <SegmentedControl
-        label="Run details"
-        options={tabs}
-        value={tab}
-        onChange={(clicked) => setSelected(clicked === tab ? null : clicked)}
-      />
-      {run.result && tab === 'result' && <RunReceipt run={run} />}
-      {run.result &&
-        tab === 'result' &&
-        (failed ? (
-          <pre className="bg-destructive/10 text-destructive rounded-xl p-4 text-sm break-words whitespace-pre-wrap">
-            <Linkify text={run.result} />
-          </pre>
-        ) : (
-          <div className="bg-muted min-w-0 rounded-xl p-4">
-            <Markdown text={run.result} />
-          </div>
-        ))}
-      {tab === 'activity' && <RunActivity run={run} />}
-      {tab === 'logs' && <RunLogs id={run.id} active={active} />}
+        <span className="min-w-0 flex-1 truncate text-sm">
+          {run.result && !open ? (
+            <span className="text-muted-foreground">{firstLine(run.result)}</span>
+          ) : (
+            <span className="text-muted-foreground">
+              Started <RelativeTime value={run.started_at} />
+            </span>
+          )}
+        </span>
+        <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+          {run.finished_at ? formatDuration(run.started_at, run.finished_at) : 'Running'}
+        </span>
+        <span className="text-muted-foreground hidden shrink-0 font-mono text-xs sm:inline" title={run.id}>
+          {run.id.slice(0, 8)}
+        </span>
+      </button>
+      {open && (
+        <div id={detailsId} className="grid min-w-0 gap-4 border-t px-4 pt-3 pb-4">
+          <p className="text-muted-foreground text-xs">
+            Started {new Date(run.started_at).toLocaleString()}
+            {run.finished_at && ` · Finished ${new Date(run.finished_at).toLocaleString()}`}
+            <span className="font-mono"> · {run.id}</span>
+          </p>
+          <SegmentedControl
+            label="Run details"
+            options={tabs}
+            value={tab}
+            onChange={(clicked) => setSelected(clicked === tab ? null : clicked)}
+          />
+          {run.result && tab === 'result' && <RunReceipt run={run} />}
+          {run.result &&
+            tab === 'result' &&
+            (failed ? (
+              <pre className="bg-destructive/10 text-destructive rounded-xl p-4 text-sm break-words whitespace-pre-wrap">
+                <Linkify text={run.result} />
+              </pre>
+            ) : (
+              <div className="bg-muted min-w-0 rounded-xl p-4">
+                <Markdown text={run.result} />
+              </div>
+            ))}
+          {tab === 'activity' && <RunActivity run={run} />}
+          {tab === 'logs' && <RunLogs id={run.id} active={active} />}
+        </div>
+      )}
     </li>
   )
 }
