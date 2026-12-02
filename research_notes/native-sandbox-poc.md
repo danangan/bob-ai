@@ -28,6 +28,10 @@ helper binary. This is the main integration constraint, not the pyobjc binding.
 
 ## What's still needed to make it a real provider
 
+Updated 2026-12-02 against commit db54c7e. Already done: `SandboxConfig` has `kernel`,
+`initrd` and `rootfs`, and `main.py` picks the native provider when both paths exist,
+falling back to Lima. Everything below is still open.
+
 1. Entitled host: run the VM lifecycle in the signed Tauri app (or a signed helper) that
    holds the virtualization entitlement.
 2. Guest assets: an arm64 Linux kernel (`vmlinuz`), initrd, and a root filesystem image
