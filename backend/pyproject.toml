@@ -22,6 +22,10 @@ dependencies = [
     "requests>=2.34.2",
 ]
 
+[project.optional-dependencies]
+# macOS-only native sandbox PoC (Virtualization.framework via pyobjc)
+native = ["pyobjc-framework-Virtualization>=13.1"]
+
 [project.scripts]
 api = "coding_agent.main:api"
 worker = "coding_agent.main:worker"
