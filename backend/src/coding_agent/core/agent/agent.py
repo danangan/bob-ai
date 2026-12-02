@@ -194,6 +194,8 @@ class Agent:
         self, custom: str | None, repo: str | None, base_branch: str | None
     ) -> str:
         if custom is None:
+            if repo is None:
+                return SANDBOX_PROMPT
             return TASK_PROMPT.format(**self._base_urls)
         # Not formatted, since it can have braces
         parts = [custom, SANDBOX_PROMPT]

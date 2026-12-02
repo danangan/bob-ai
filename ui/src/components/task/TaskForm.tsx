@@ -49,8 +49,7 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
   const [schedule, setSchedule] = useState(DEFAULT_SCHEDULE)
   const { pending: submitting, error, run } = useAction()
 
-  const hasPrompt = systemPrompt.trim() !== ''
-  const canSubmit = instruction.trim() !== '' && (repo !== null || hasPrompt)
+  const canSubmit = instruction.trim() !== ''
 
   function selectRepo(repo: Repository) {
     setRepo(repo)
@@ -99,11 +98,11 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
     >
       <div className="grid min-w-0 gap-2">
         <RepoSelect
-          label={hasPrompt ? 'Repository (optional)' : 'Repository'}
+          label="Repository (optional)"
           value={repo}
           onChange={selectRepo}
         />
-        {repo && hasPrompt && (
+        {repo && (
           <Button
             type="button"
             variant="ghost"
@@ -122,7 +121,7 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
           value={baseBranch}
           onChange={(e) => setBaseBranch(e.target.value)}
           placeholder={repo?.default_branch}
-          disabled={!repo && hasPrompt}
+          disabled={!repo}
         />
       </div>
       <div className="grid gap-2">

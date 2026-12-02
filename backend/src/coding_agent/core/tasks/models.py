@@ -6,7 +6,6 @@ from pydantic import (
     BaseModel,
     Field,
     StringConstraints,
-    model_validator,
 )
 
 from ..git.models import RepoName
@@ -53,13 +52,6 @@ class TaskRequest(BaseModel):
     timezone: Timezone = Field(
         default="UTC", description="IANA time zone of the schedule"
     )
-
-    @model_validator(mode="after")
-    def _check_repo(self):
-        if self.repo is None and self.system_prompt is None:
-            raise ValueError("Choose a repository, or enter a system prompt")
-        return self
-
 
 class RunStatus(StrEnum):
     RUNNING = "running"

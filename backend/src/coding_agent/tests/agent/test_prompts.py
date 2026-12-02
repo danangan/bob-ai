@@ -1,7 +1,6 @@
 import pytest
 from langchain.messages import AIMessage, HumanMessage
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from pydantic import ValidationError
 
 from coding_agent.core.agent.agent import Agent
 from coding_agent.core.sandbox.workspace import WorkspaceSandboxProvider
@@ -91,18 +90,19 @@ def test_chat_agent_is_a_senior_engineer(agent, seen, repo):
     assert ("pull" in seen["system"]) == (repo is not None)
 
 
-def test_repo_is_only_optional_with_a_system_prompt(client, task_store):
+def test_a_task_does_not_need_a_repository(client, task_store):
     def create(**body):
         response = client.post("/tasks", json={"instruction": "Fix", **body})
         return response.status_code
 
-    assert create() == create(system_prompt=" ") == 422
+    assert create(system_prompt=" ") == 422
     assert create(system_prompt="a" * 20_001) == 422
     assert task_store.tasks == []
-    assert create(repo="o/r") == create(system_prompt="Be brief") == 202
+    assert create() == 202
+    assert create(repo="o/r") == 202
+    assert create(system_prompt="Be brief") == 202
     assert create(repo="o/r", system_prompt="Be brief") == 202
-    with pytest.raises(ValidationError, match="Choose a repository, or enter a"):
-        TaskRequest(instruction="Fix")
+    TaskRequest(instruction="Fix")
 
 
 def test_tasks_without_a_repo_can_be_searched(tmp_path):
