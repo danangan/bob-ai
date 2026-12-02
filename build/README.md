@@ -1,0 +1,27 @@
+# macOS packaging
+
+Builds [loom.code](../ui/README.md) and packages the `.app` into a DMG and a PKG for Apple silicon Macs.
+
+```sh
+cd build
+uv run package                              # build, then write dist/*.dmg and dist/*.pkg
+uv run package --formats pkg                # only the installer
+uv run package --skip-build                 # package the last .app without rebuilding
+uv run package --sign-identity "Developer ID Application: ... (TEAMID)"
+uv run package --installer-identity "Developer ID Installer: ... (TEAMID)"
+```
+
+Output goes to `build/dist`. Requires Node.js, Rust, uv, and Xcode command line tools (`hdiutil`, `pkgbuild`, `productbuild`). Missing npm and Python dependencies are installed with `npm ci` and `uv sync --locked`; pass `--no-install` to fail instead.
+
+`--skip-build` reuses `ui/src-tauri/target/release/bundle/macos/<product>.app`; `--app` accepts a different bundle. Version and product name come from [package.json](../ui/package.json) and [tauri.conf.json](../ui/src-tauri/tauri.conf.json).
+
+## Signing
+
+`--sign-identity` signs the app and DMG with a Developer ID Application certificate, and `--installer-identity` signs the PKG with a Developer ID Installer certificate (default: `--sign-identity`). Without an identity the app is signed ad hoc, so the bundle verifies locally but still needs a Developer ID for distribution.
+
+For distribution outside the App Store, notarize after signing:
+
+```sh
+xcrun notarytool submit dist/loom.code-0.1.0-arm64.dmg --keychain-profile <profile> --wait
+xcrun stapler staple dist/loom.code-0.1.0-arm64.dmg
+```

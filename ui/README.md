@@ -23,6 +23,12 @@ npm run app:build   # output: src-tauri/target/release/bundle
 
 This also packages the backend with PyInstaller, for the current platform only. To add a LangChain provider, include its package in [build-sidecar.sh](scripts/build-sidecar.sh).
 
+To build and package the app as a macOS DMG and PKG, see [build](../build/README.md):
+
+```sh
+cd ../build && uv run package
+```
+
 The built app needs Lima, unless the sandbox is off. It doesn't include `.env`. On macOS, put it in `~/Library/Application Support/com.loom-code.desktop/`. Set `LOOM_CODE_ENV_FILE` to use a different `.env`. The background service uses its value from when the service was turned on. After changing `.env`, restart the service.
 
 ## Chat
