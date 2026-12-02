@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { createChat, listModels, type Repository } from '@/api'
-import { Logo } from '@/components/app/Logo'
+import { LogoMark } from '@/components/app/Logo'
 import { ModelSelect } from '@/components/common/ModelSelect'
 import { RepoMultiSelect } from '@/components/common/RepoMultiSelect'
 import { PageLayout } from '@/components/page/PageLayout'
@@ -28,7 +28,7 @@ export function NewChat({ onCreated }: { onCreated: (id: string) => void }) {
     <PageLayout title="New chat">
       <div className="m-auto grid w-full max-w-2xl gap-6 py-6">
         <div className="grid justify-items-center gap-3 text-center">
-          <Logo className="size-10 rounded-xl" />
+          <LogoMark className="size-12" />
           <p className="text-2xl font-medium">What can I help with?</p>
         </div>
         <div className="grid gap-2">

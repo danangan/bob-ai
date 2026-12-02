@@ -49,7 +49,6 @@ export function MenuDrawer(props: SidebarProps) {
         </DialogContent>
       </Dialog>
       <Logo />
-      Coding Agent
     </header>
   )
 }

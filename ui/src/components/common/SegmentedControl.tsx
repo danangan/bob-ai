@@ -23,8 +23,13 @@ export function SegmentedControl<T extends string>({ label, options, value, fill
           key={option.value}
           type="button"
           size="sm"
-          variant={option.value === value ? 'default' : 'ghost'}
-          className={cn(fill && 'flex-1')}
+          variant="ghost"
+          className={cn(
+            fill && 'flex-1',
+            // Neutral, so coral stays for primary actions
+            option.value === value &&
+              'bg-background text-foreground hover:bg-background dark:bg-input dark:hover:bg-input shadow-sm',
+          )}
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
         >

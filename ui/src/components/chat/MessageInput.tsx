@@ -48,7 +48,7 @@ export function MessageInput({ onSend, disabled = false, onStop, replyState = 'i
 
   const stopping = replyState === 'stopping' || stop.pending
   const filled =
-    'bg-brand text-background hover:bg-brand/85 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100'
+    'bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100'
 
   return (
     <form className="flex flex-col gap-2" onSubmit={submit}>
