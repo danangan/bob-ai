@@ -22,6 +22,8 @@ class ChatStoreProtocol(Protocol):
 
     def update_model(self, chat_id: str, model: str) -> bool: ...
 
+    def cancel_reply(self, chat_id: str) -> bool: ...
+
     def delete_chat(self, chat_id: str) -> bool: ...
 
 
@@ -71,6 +73,14 @@ def create_chat_router(
             ) from e
         if not found:
             raise HTTPException(status.HTTP_404_NOT_FOUND)
+
+    @router.post("/{chat_id}/cancel", status_code=status.HTTP_202_ACCEPTED)
+    def cancel_reply(chat_id: str):
+        check_changed(
+            chat_store.cancel_reply(chat_id),
+            lambda: chat_store.get_chat(chat_id) is not None,
+            "Only a reply that hasn't started can be cancelled",
+        )
 
     @router.post("/bulk-delete")
     def delete_chats(request: BulkDeleteRequest) -> BulkDeleteResult:

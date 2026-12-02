@@ -413,3 +413,22 @@ def test_chat_model_can_be_updated(client):
     assert response.status_code == 200
     assert response.json()["model"] == "model-b"
     assert client.patch("/chats/missing/model?model=model-b").status_code == 404
+
+
+def test_pending_reply_can_be_cancelled(client, chat_store):
+    chat_id = client.post("/chats", json={"message": "Hi"}).json()["id"]
+    assert client.post(f"/chats/{chat_id}/cancel").status_code == 202
+    chat = client.get(f"/chats/{chat_id}").json()
+    assert chat["messages"][1]["status"] == "cancelled"
+    # A new message can be sent after cancelling
+    assert client.post(f"/chats/{chat_id}/messages", json={"message": "Again"}).status_code == 202
+
+
+def test_running_reply_cannot_be_cancelled(client, chat_store):
+    chat_id = client.post("/chats", json={"message": "Hi"}).json()["id"]
+    assert chat_store.claim_reply() is not None
+    assert client.post(f"/chats/{chat_id}/cancel").status_code == 409
+
+
+def test_cancelling_a_missing_chat_returns_404(client):
+    assert client.post("/chats/missing/cancel").status_code == 404

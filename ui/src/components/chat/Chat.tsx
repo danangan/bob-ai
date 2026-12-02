@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { deleteChat, getChat, isActive, listModels, sendMessage, updateChatModel } from '@/api'
+import { cancelChat, deleteChat, getChat, isActive, listModels, sendMessage, updateChatModel } from '@/api'
 import { DeleteButton } from '@/components/common/DeleteButton'
 import { ModelSelect } from '@/components/common/ModelSelect'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { PageLayout } from '@/components/page/PageLayout'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Button } from '@/components/ui/button'
 import { usePolling } from '@/hooks/usePolling'
 import { ChatMessage } from './ChatMessage'
 import { MessageInput } from './MessageInput'
@@ -44,6 +45,11 @@ export function Chat({ id, onSent, onDeleted }: Props) {
     onSent()
   }
 
+  async function cancel() {
+    await cancelChat(id)
+    await refresh()
+  }
+
   return (
     <PageLayout
       title={<span className="line-clamp-1 break-all">{chat.title}</span>}
@@ -77,6 +83,11 @@ export function Chat({ id, onSent, onDeleted }: Props) {
       footer={
         <div className="grid gap-3">
           {error && <ErrorAlert>Refresh failed: {error}</ErrorAlert>}
+          {last.status === 'pending' && (
+            <Button variant="outline" size="sm" className="justify-self-start" onClick={cancel}>
+              Stop
+            </Button>
+          )}
           <MessageInput onSend={send} disabled={isActive(last.status)} />
         </div>
       }

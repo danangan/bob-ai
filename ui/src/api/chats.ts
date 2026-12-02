@@ -1,7 +1,7 @@
 import { request } from './client'
 import { type Filters, type Page, bulkDelete, pageQuery } from './shared'
 
-export type ReplyStatus = 'pending' | 'running' | 'success' | 'failed'
+export type ReplyStatus = 'pending' | 'running' | 'success' | 'failed' | 'cancelled'
 
 export interface ChatMessage {
   id: number
@@ -49,6 +49,9 @@ export const updateChatModel = (id: string, model: string) =>
 
 export const sendMessage = (id: string, message: string) =>
   request<void>(`${chatPath(id)}/messages`, { method: 'POST', body: JSON.stringify({ message }) })
+
+export const cancelChat = (id: string) =>
+  request<void>(`${chatPath(id)}/cancel`, { method: 'POST' })
 
 export const deleteChat = (id: string) => request<void>(chatPath(id), { method: 'DELETE' })
 

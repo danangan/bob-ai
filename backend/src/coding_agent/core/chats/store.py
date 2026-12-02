@@ -193,6 +193,18 @@ class ChatStore(SQLiteStore):
             new_messages=[dict(m) for m in new_messages],
         )
 
+    def cancel_reply(self, chat_id: str) -> bool:
+        """Cancels a reply that hasn't started yet. Returns False if there's none, or
+        it's already running. A running reply can't be stopped safely mid-step."""
+        with self._connect() as conn:
+            cur = conn.execute(
+                "UPDATE chat_messages SET status = ? WHERE id = ("
+                "SELECT id FROM chat_messages WHERE chat_id = ? AND status = ?"
+                " ORDER BY id LIMIT 1)",
+                (ReplyStatus.CANCELLED, chat_id, ReplyStatus.PENDING),
+            )
+        return cur.rowcount > 0
+
     def add_step(self, reply_id: int, step: str):
         with self._connect() as conn:
             conn.execute(
