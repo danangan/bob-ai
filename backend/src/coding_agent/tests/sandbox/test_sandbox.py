@@ -152,6 +152,17 @@ def test_sandbox_setting_api(client, user_config_store):
     assert not user_config_store.get().sandbox.enabled
 
 
+def test_saving_the_sandbox_setting_keeps_the_native_paths(client, user_config_store):
+    user_config_store.save_sandbox(
+        SandboxConfig(enabled=True, kernel="/k", initrd="/i", rootfs="/r")
+    )
+    assert client.put("/config/sandbox", json={"enabled": False}).status_code == 204
+    assert client.get("/config").json()["sandbox"] == {"enabled": False}
+    assert user_config_store.get().sandbox == SandboxConfig(
+        enabled=False, kernel="/k", initrd="/i", rootfs="/r"
+    )
+
+
 def test_other_host_names_are_rejected(client, user_config_store):
     response = client.put(
         "/config/sandbox",

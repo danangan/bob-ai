@@ -64,10 +64,13 @@ class GitHubConfig(GitHubConfigPublic):
     app_private_key: PrivateKey
 
 
-class SandboxConfig(BaseModel):
+class SandboxConfigPublic(BaseModel):
     enabled: bool = Field(
         description="Runs tasks in a VM. Otherwise, they run directly on this computer."
     )
+
+
+class SandboxConfig(SandboxConfigPublic):
     kernel: str | None = Field(
         default=None, description="Path to a Linux kernel for the native macOS sandbox"
     )
@@ -82,7 +85,7 @@ class SandboxConfig(BaseModel):
 class UserConfigPublic(BaseModel):
     llm: LLMConfigPublic | None
     github: GitHubConfigPublic | None
-    sandbox: SandboxConfig
+    sandbox: SandboxConfigPublic
 
 
 class UserConfig(BaseModel):

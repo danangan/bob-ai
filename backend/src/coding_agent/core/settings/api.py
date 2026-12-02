@@ -8,6 +8,7 @@ from .models import (
     LLMConfig,
     LLMConfigUpdate,
     SandboxConfig,
+    SandboxConfigPublic,
     UserConfig,
     UserConfigPublic,
 )
@@ -63,7 +64,9 @@ def create_config_router(user_config_store: UserConfigStoreProtocol) -> APIRoute
         )
 
     @router.put("/sandbox", status_code=status.HTTP_204_NO_CONTENT)
-    def update_sandbox_config(sandbox: SandboxConfig):
-        user_config_store.save_sandbox(sandbox)
+    def update_sandbox_config(update: SandboxConfigPublic):
+        # Keeps the native sandbox's paths, which the API doesn't expose
+        current = user_config_store.get().sandbox
+        user_config_store.save_sandbox(current.model_copy(update=update.model_dump()))
 
     return router
