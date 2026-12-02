@@ -169,3 +169,26 @@ def test_runs_can_be_filtered_and_sorted(tasks, runs):
 
 def test_runs_api_rejects_bad_order(client, task_store):
     assert client.get("/tasks/id/runs?order=sideways").status_code == 422
+
+
+def test_run_reports_generic_results(tasks, runs):
+    task_id = tasks.create_task(REQUEST)
+    run = runs.start_next_run()
+    result = (
+        "Here is the summary.\n```results\n"
+        '[{"title": "Pull request", "value": "https://github.com/o/r/pull/12"},'
+        ' {"title": "Answer", "value": "42"}]\n```'
+    )
+    runs.finish_run(run.id, RunStatus.SUCCESS, result)
+    item = runs.list_runs(task_id, 1)["items"][0]
+    assert item["results"] == [
+        {"title": "Pull request", "value": "https://github.com/o/r/pull/12"},
+        {"title": "Answer", "value": "42"},
+    ]
+
+
+def test_run_without_results_block_reports_empty(tasks, runs):
+    task_id = tasks.create_task(REQUEST)
+    run = runs.start_next_run()
+    runs.finish_run(run.id, RunStatus.SUCCESS, "Just text")
+    assert runs.list_runs(task_id, 1)["items"][0]["results"] == []

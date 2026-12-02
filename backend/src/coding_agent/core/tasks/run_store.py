@@ -120,6 +120,7 @@ class RunStore(TaskDatabase):
         )
         for run in page["items"]:
             run["pr_url"] = _find_pr_url(run["result"])
+            run["results"] = _find_results(run["result"])
         return page
 
     def finish_run(self, run_id: str, status: RunStatus, result: str):
@@ -208,3 +209,27 @@ def _find_pr_url(result: str | None) -> str | None:
         return None
     match = _PR_URL.search(result)
     return match.group(0) if match else None
+
+
+_RESULTS_BLOCK = re.compile(r"```results\s*\n(.*?)```", re.DOTALL)
+
+
+def _find_results(result: str | None) -> list[dict]:
+    """The generic outcomes the agent reported in a ```results block. Each has a title and
+    value. Returns [] when absent or malformed, so the UI falls back to the plain text."""
+    if not result:
+        return []
+    match = _RESULTS_BLOCK.search(result)
+    if not match:
+        return []
+    try:
+        data = json.loads(match.group(1))
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(data, list):
+        return []
+    return [
+        {"title": str(item["title"]), "value": str(item["value"])}
+        for item in data
+        if isinstance(item, dict) and "title" in item and "value" in item
+    ]

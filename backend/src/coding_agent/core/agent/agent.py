@@ -33,6 +33,7 @@ from .prompts import (
     CHAT_REPO_PROMPT,
     CHAT_REPOS_PROMPT,
     INTEGRATION_PROMPT,
+    RESULTS_PROMPT,
     SANDBOX_PROMPT,
     SKILL_PROMPT,
     TASK_PROMPT,
@@ -205,9 +206,9 @@ class Agent:
         many = len(repos) > 1
         if custom is None:
             if not repos:
-                return SANDBOX_PROMPT
-            if many:
-                return "\n\n".join(
+                prompt = SANDBOX_PROMPT
+            elif many:
+                prompt = "\n\n".join(
                     [
                         TASK_PROMPT.format(**self._base_urls),
                         TASK_REPOS_PROMPT.format(
@@ -217,22 +218,25 @@ class Agent:
                         ),
                     ]
                 )
-            return TASK_PROMPT.format(**self._base_urls)
-        # Not formatted, since it can have braces
-        parts = [custom, SANDBOX_PROMPT]
-        if many:
-            parts.append(
-                TASK_REPOS_PROMPT.format(
-                    repos=", ".join(repos), base_branch=base_branch, **self._base_urls
+            else:
+                prompt = TASK_PROMPT.format(**self._base_urls)
+        else:
+            # Not formatted, since it can have braces
+            parts = [custom, SANDBOX_PROMPT]
+            if many:
+                parts.append(
+                    TASK_REPOS_PROMPT.format(
+                        repos=", ".join(repos), base_branch=base_branch, **self._base_urls
+                    )
                 )
-            )
-        elif repo:
-            parts.append(
-                TASK_REPO_PROMPT.format(
-                    repo=repo, base_branch=base_branch, **self._base_urls
+            elif repo:
+                parts.append(
+                    TASK_REPO_PROMPT.format(
+                        repo=repo, base_branch=base_branch, **self._base_urls
+                    )
                 )
-            )
-        return "\n\n".join(parts)
+            prompt = "\n\n".join(parts)
+        return prompt + "\n\n" + RESULTS_PROMPT
 
     def start_task(
         self,

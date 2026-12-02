@@ -26,6 +26,18 @@ about your tools and what to ask for.
 SANDBOX_PROMPT = """To run commands or read web pages, call create_sandbox first. Your \
 last message is saved as the task's result."""
 
+# Appended to every task prompt. A task can be anything, not only coding, so the result is
+# a generic list of labelled outcomes the UI renders. Only report what actually happened.
+RESULTS_PROMPT = """End your final message with a summary of the concrete outcomes, as a \
+fenced code block tagged `results` holding a JSON array of objects with `title` and `value`. \
+For example:
+```results
+[{"title": "Pull request", "value": "https://github.com/owner/repo/pull/12"}]
+```
+Use a short title and the actual value (a link, a number, a name, a short answer). Include \
+only outcomes you actually produced; if there are none, use an empty array `[]`. Write any \
+explanation as normal text before the block."""
+
 TASK_REPO_PROMPT = """To use the repository, clone it into the sandbox with \
 run_github_command (`git clone {git_base_url}/{repo}.git .`) and check out the base branch, \
 {base_branch}. The git host's REST API is at {api_base_url}/repos/{repo}, for \
