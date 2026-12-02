@@ -29,6 +29,8 @@ export interface Run {
   id: string
   status: RunStatus
   result: string | null
+  /** The pull request the agent reported, if any. */
+  pr_url: string | null
   started_at: string
   finished_at: string | null
 }

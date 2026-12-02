@@ -135,3 +135,18 @@ def test_runs_api(client, task_store):
     assert task_store.run_pages == [("id", 10, 0), ("id", 5, 10)]
     assert client.get("/tasks/id/runs?limit=0").status_code == 422
     assert client.get("/tasks/id/runs?offset=-1").status_code == 422
+
+
+def test_run_reports_the_pr_url_it_found(tasks, runs):
+    task_id = tasks.create_task(REQUEST)
+    run = runs.start_next_run()
+    runs.finish_run(run.id, RunStatus.SUCCESS, "Done https://github.com/o/r/pull/12 thanks")
+    item = runs.list_runs(task_id, 1)["items"][0]
+    assert item["pr_url"] == "https://github.com/o/r/pull/12"
+
+
+def test_run_without_a_pr_url_reports_none(tasks, runs):
+    task_id = tasks.create_task(REQUEST)
+    run = runs.start_next_run()
+    runs.finish_run(run.id, RunStatus.SUCCESS, "Just a summary")
+    assert runs.list_runs(task_id, 1)["items"][0]["pr_url"] is None

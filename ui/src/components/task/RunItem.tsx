@@ -4,6 +4,7 @@ import { formatDuration } from '@/lib/duration'
 import { Linkify } from '@/components/common/Linkify'
 import { Markdown } from '@/components/common/Markdown'
 import { RunActivity } from './RunActivity'
+import { RunReceipt } from './RunReceipt'
 import { RunLogs } from './RunLogs'
 import { SegmentedControl } from '@/components/common/SegmentedControl'
 import { StatusBadge } from '@/components/task/StatusBadge'
@@ -55,6 +56,7 @@ export function RunItem({ run, active }: Props) {
         value={tab}
         onChange={(clicked) => setSelected(clicked === tab ? null : clicked)}
       />
+      {run.result && tab === 'result' && <RunReceipt run={run} />}
       {run.result &&
         tab === 'result' &&
         (failed ? (

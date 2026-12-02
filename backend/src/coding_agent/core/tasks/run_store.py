@@ -1,4 +1,5 @@
 import json
+import re
 import sqlite3
 import uuid
 from dataclasses import dataclass
@@ -95,7 +96,7 @@ class RunStore(TaskDatabase):
 
     def list_runs(self, task_id: str, limit: int, offset: int = 0) -> dict:
         """Returns a page of runs, newest first, and the total number of runs."""
-        return self._get_page(
+        page = self._get_page(
             "id, status, result, started_at, finished_at",
             "runs WHERE task_id = ?",
             "started_at DESC, rowid DESC",
@@ -103,6 +104,9 @@ class RunStore(TaskDatabase):
             offset,
             (task_id,),
         )
+        for run in page["items"]:
+            run["pr_url"] = _find_pr_url(run["result"])
+        return page
 
     def finish_run(self, run_id: str, status: RunStatus, result: str):
         """Does nothing if the run has already ended."""
@@ -178,3 +182,15 @@ class RunStore(TaskDatabase):
                 (run_id, after),
             ).fetchall()
         return [json.loads(row["log"]) | {"seq": row["seq"]} for row in rows]
+
+
+_PR_URL = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+")
+
+
+def _find_pr_url(result: str | None) -> str | None:
+    """The pull request the agent reported, if any. Other receipt data (branch, changed
+    files, checks) isn't captured yet, so the UI marks it 'Not reported'."""
+    if not result:
+        return None
+    match = _PR_URL.search(result)
+    return match.group(0) if match else None
