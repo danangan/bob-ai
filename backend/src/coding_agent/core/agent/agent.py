@@ -10,7 +10,7 @@ from langchain.agents.middleware import (
     SummarizationMiddleware,
     TodoListMiddleware,
 )
-from langchain.chat_models import init_chat_model
+from langchain.chat_models import BaseChatModel, init_chat_model
 from langchain.messages import HumanMessage, ToolCall
 from langchain.tools import BaseTool
 from langchain_core.globals import set_debug
@@ -66,6 +66,44 @@ def _join_prompts(
     return "\n\n".join(part for part in parts if part).strip()
 
 
+class DynamicChatModel(BaseChatModel):
+    def __init__(self, resolver, get_llm_config, session_id=None):
+        super().__init__()
+        self.resolver = resolver
+        self.get_llm_config = get_llm_config
+        self.session_id = session_id
+        self._cache = {}
+
+    def _build(self, name):
+        llm = self.get_llm_config()
+        default_headers = None
+        if self.session_id is not None and "opencode" in (llm.api_url or "").lower():
+            default_headers = {"x-opencode-session": self.session_id}
+        return init_chat_model(
+            model_provider="openai",
+            model=name,
+            base_url=llm.api_url,
+            api_key=llm.api_key.get_secret_value(),
+            default_headers=default_headers,
+        )
+
+    def _resolve(self):
+        name = self.resolver()
+        if name not in self._cache:
+            self._cache[name] = self._build(name)
+        return self._cache[name]
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        return self._resolve()._generate(messages, stop=stop, run_manager=run_manager, **kwargs)
+
+    def _stream(self, messages, stop=None, run_manager=None, **kwargs):
+        return self._resolve()._stream(messages, stop=stop, run_manager=run_manager, **kwargs)
+
+    @property
+    def _llm_type(self):
+        return "dynamic"
+
+
 class Agent:
     def __init__(
         self,
@@ -104,14 +142,23 @@ class Agent:
         skills: Sequence[Skill],
         has_repo: bool = True,
         summarization: type[SummarizationMiddleware] = TaskSummarizationMiddleware,
+        session_id: str | None = None,
     ):
-        llm = self._get_llm_config()
-        model = init_chat_model(
-            model_provider="openai",
-            model=model_name,
-            base_url=llm.api_url,
-            api_key=llm.api_key.get_secret_value(),
-        )
+        if callable(model_name):
+            model = DynamicChatModel(model_name, self._get_llm_config, session_id=session_id)
+        else:
+            llm = self._get_llm_config()
+            default_headers = None
+            # It's a hack to only inject this session id to opencode api
+            if session_id is not None and "opencode" in (llm.api_url or "").lower():
+                default_headers = {"x-opencode-session": session_id}
+            model = init_chat_model(
+                model_provider="openai",
+                model=model_name,
+                base_url=llm.api_url,
+                api_key=llm.api_key.get_secret_value(),
+                default_headers=default_headers,
+            )
 
         middleware: list[AgentMiddleware[Any, Any]] = [
             TodoListMiddleware(),
@@ -180,6 +227,7 @@ class Agent:
             integration_tools,
             skills,
             has_repo=repo is not None,
+            session_id=task_id,
         )
         text = f"Task:\n{instruction}"
         if repo:
@@ -228,6 +276,7 @@ class Agent:
             has_repo=repo is not None,
             # Unlike a task, a chat's first message isn't always the most important
             summarization=SummarizationMiddleware,
+            session_id=chat_id,
         )
         with self._context(chat_id, repo or "", sandbox_provider) as context:
             for mode, chunk in agent.stream(
