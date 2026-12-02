@@ -5,8 +5,7 @@ from pydantic import PositiveInt, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(
-    os.environ.get("LOOM_CODE_ENV_FILE")
-    or Path(__file__).resolve().parents[3] / ".env"
+    os.environ.get("LOOM_CODE_ENV_FILE") or Path(__file__).resolve().parents[3] / ".env"
 )
 
 

@@ -60,7 +60,9 @@ def ensure_sandbox(context: AgentContext) -> None:
     """Creates the sandbox on first use, once, even with parallel tool calls."""
     with context.sandbox_lock:
         if context.closed:
-            raise SandboxClosedError("The sandbox is stopped, since this work has ended")
+            raise SandboxClosedError(
+                "The sandbox is stopped, since this work has ended"
+            )
         if context.sandbox_ready:
             return
         # Set first, so a sandbox that fails to start is still cleaned up
@@ -88,9 +90,7 @@ def run_github_command(
         )
 
     return _format(
-        runtime.context.sandbox_provider.run_command(
-            runtime.context.task_id, command
-        )
+        runtime.context.sandbox_provider.run_command(runtime.context.task_id, command)
     )
 
 

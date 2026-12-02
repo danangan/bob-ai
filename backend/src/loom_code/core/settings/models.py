@@ -81,7 +81,8 @@ class SandboxConfig(SandboxConfigPublic):
         default=None, description="Optional initrd for the native macOS sandbox"
     )
     rootfs: str | None = Field(
-        default=None, description="Path to a Linux root filesystem image for the native sandbox"
+        default=None,
+        description="Path to a Linux root filesystem image for the native sandbox",
     )
 
 

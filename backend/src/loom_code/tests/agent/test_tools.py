@@ -6,7 +6,9 @@ def auth(args):
 
 
 def test_credentials_are_added_to_each_git_in_a_chain():
-    command = "git clone https://github.com/o/r.git . && git checkout main && git remote -v"
+    command = (
+        "git clone https://github.com/o/r.git . && git checkout main && git remote -v"
+    )
     result = _add_creds(command, auth)
     assert result.count("-c 'http.extraheader=AUTH: basic tok'") == 3
     # Operators stay unquoted so the shell still chains the commands

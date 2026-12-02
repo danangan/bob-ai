@@ -99,7 +99,9 @@ def _create_skill_extractor(
     config: Config, user_config_store: UserConfigStore, llm_client: LLMClient
 ) -> SkillExtractor:
     return SkillExtractor(
-        user_config_store.get_llm, llm_client.get_default_model, config.llm_context_window
+        user_config_store.get_llm,
+        llm_client.get_default_model,
+        config.llm_context_window,
     )
 
 

@@ -38,7 +38,9 @@ def clean_title(text: str) -> str:
     return line[:MAX_TITLE_CHARS].strip()
 
 
-def _write_title(reply: PendingReply, content: str, agent: Agent, chat_store: ChatStore):
+def _write_title(
+    reply: PendingReply, content: str, agent: Agent, chat_store: ChatStore
+):
     """After the chat's first successful reply, replaces the title from the first message
     with one from the LLM, unless the user renamed the chat."""
     try:
@@ -56,7 +58,7 @@ def _write_title(reply: PendingReply, content: str, agent: Agent, chat_store: Ch
         title = clean_title(agent.write_title(message, content, chat["model"]))
         if title:
             chat_store.replace_title(reply.chat_id, default_title(message), title)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.warning(
             "Couldn't write a title for chat %s: %s",
             reply.chat_id,

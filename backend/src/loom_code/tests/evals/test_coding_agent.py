@@ -53,6 +53,4 @@ def test_loom_code(golden: Golden, gitea: GiteaTestContainer, agent: Agent):
     fixture = _fixture(golden)
     repo = seed_repo(gitea, FIXTURES_DIR / fixture, f"{fixture}-{uuid.uuid4().hex[:8]}")
     outcome = run_task(agent, gitea, repo, golden.input)
-    assert_test(
-        golden=golden, metrics=[*LOOM_CODE_METRICS, PullRequestCheck(outcome)]
-    )
+    assert_test(golden=golden, metrics=[*LOOM_CODE_METRICS, PullRequestCheck(outcome)])

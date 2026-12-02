@@ -50,7 +50,13 @@ def test_message_details():
             "input_tokens": 10,
             "output_tokens": 2,
         },
-        {"type": "tool", "content": "oops", "name": "run", "tool_call_id": "a", "failed": True},
+        {
+            "type": "tool",
+            "content": "oops",
+            "name": "run",
+            "tool_call_id": "a",
+            "failed": True,
+        },
     ]
 
 

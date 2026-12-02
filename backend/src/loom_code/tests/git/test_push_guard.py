@@ -89,7 +89,10 @@ def test_branches_are_only_looked_up_for_pushes():
     def fail():
         raise AssertionError("Not a push")
 
-    assert refused_push("git clone https://github.com/o/r.git . && git status", fail) is None
+    assert (
+        refused_push("git clone https://github.com/o/r.git . && git status", fail)
+        is None
+    )
 
 
 class Helper:

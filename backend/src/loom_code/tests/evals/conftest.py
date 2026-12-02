@@ -6,8 +6,8 @@ from harness import OWNER
 from settings import AgentLLMSettings
 
 from loom_code.core.agent.agent import Agent
-from loom_code.core.llm import LLMClient
 from loom_code.core.config import Config
+from loom_code.core.llm import LLMClient
 from loom_code.core.sandbox.lima import LimaSandboxProvider
 from loom_code.core.settings.store import UserConfigStore, open_user_config_store
 from loom_code.tests.utils.test_container import GiteaTestContainer

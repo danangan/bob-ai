@@ -13,9 +13,9 @@ from langchain.agents.middleware import (
 from langchain.chat_models import BaseChatModel, init_chat_model
 from langchain.messages import HumanMessage, SystemMessage, ToolCall
 from langchain.tools import BaseTool
-from pydantic import PrivateAttr
 from langchain_core.globals import set_debug
 from langchain_core.messages import BaseMessage
+from pydantic import PrivateAttr
 
 from ..security.redaction import redact_log
 from ..settings.models import LLMConfig
@@ -108,10 +108,14 @@ class DynamicChatModel(BaseChatModel):
         return self._resolve().bind_tools(tools, **kwargs)
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
-        return self._resolve()._generate(messages, stop=stop, run_manager=run_manager, **kwargs)
+        return self._resolve()._generate(
+            messages, stop=stop, run_manager=run_manager, **kwargs
+        )
 
     def _stream(self, messages, stop=None, run_manager=None, **kwargs):
-        return self._resolve()._stream(messages, stop=stop, run_manager=run_manager, **kwargs)
+        return self._resolve()._stream(
+            messages, stop=stop, run_manager=run_manager, **kwargs
+        )
 
     @property
     def _llm_type(self):
@@ -148,10 +152,14 @@ class Agent:
         self._get_integration_tools = get_integration_tools
         self._get_skills = get_skills
 
-    def _resolver(self, model: str | Callable[[], str | None] | None) -> Callable[[], str]:
+    def _resolver(
+        self, model: str | Callable[[], str | None] | None
+    ) -> Callable[[], str]:
         """The task's or chat's model, read on each call, or else the LLM server's
         default. Resolved late, since the server may only be reachable when it runs."""
-        return lambda: (model() if callable(model) else model) or self._get_default_model()
+        return lambda: (
+            (model() if callable(model) else model) or self._get_default_model()
+        )
 
     def _create_agent(
         self,
@@ -212,7 +220,9 @@ class Agent:
             instructions = TASK_PROMPT
         else:
             # Not formatted, since it can have braces
-            instructions = USER_INSTRUCTIONS_START + custom.strip() + USER_INSTRUCTIONS_END
+            instructions = (
+                USER_INSTRUCTIONS_START + custom.strip() + USER_INSTRUCTIONS_END
+            )
         parts = [instructions, TASK_RULES_PROMPT]
         if len(repos) > 1:
             parts.append(
@@ -344,7 +354,9 @@ class Agent:
             max_retries=0,
         )
         transcript = f"<user>\n{message}\n</user>\n\n<assistant>\n{reply}\n</assistant>"
-        answer = chat_model.invoke([SystemMessage(TITLE_PROMPT), HumanMessage(transcript)])
+        answer = chat_model.invoke(
+            [SystemMessage(TITLE_PROMPT), HumanMessage(transcript)]
+        )
         return str(answer.text)
 
     @contextmanager

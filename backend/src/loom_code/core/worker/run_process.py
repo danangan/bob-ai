@@ -43,7 +43,9 @@ def execute_run(
     """Waits for the command, which must save the run's result, and kills it if the
     run is cancelled or takes longer than timeout_minutes. The command must also stop
     when its stdin closes, which happens if this process dies."""
-    deadline = None if timeout_minutes is None else time.monotonic() + timeout_minutes * 60
+    deadline = (
+        None if timeout_minutes is None else time.monotonic() + timeout_minutes * 60
+    )
     timed_out = False
     process = subprocess.Popen(
         command,

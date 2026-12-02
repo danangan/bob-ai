@@ -82,7 +82,10 @@ def test_a_chat_needs_the_llm_server(client, llm_client):
     llm_client.error = "Connection error."
     response = client.post("/chats", json={"message": "Hi"})
     assert response.status_code == 503
-    assert response.json()["detail"] == "Can't reach the LLM provider. Please check your settings."
+    assert (
+        response.json()["detail"]
+        == "Can't reach the LLM provider. Please check your settings."
+    )
 
 
 def test_list_models_reports_upstream_failure_without_a_default(client, llm_client):

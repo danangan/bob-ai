@@ -22,7 +22,12 @@ def _to_log(message: BaseMessage) -> dict:
             for call in message.tool_calls
         ] + [
             # args is the text that couldn't be parsed
-            {"id": call["id"], "name": call["name"], "args": call["args"], "error": call["error"]}
+            {
+                "id": call["id"],
+                "name": call["name"],
+                "args": call["args"],
+                "error": call["error"],
+            }
             for call in message.invalid_tool_calls
         ]
         if usage := message.usage_metadata:

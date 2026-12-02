@@ -94,8 +94,7 @@ def test_base_is_only_built_for_the_first_sandbox(lima):
     # Only its own folder is shared
     workspace = Path.home() / ".loom-code/sandbox/second"
     assert lima.calls("clone")[1] == (
-        f"clone --tty=false --mount-only={workspace}:w {base} "
-        "loom-code-sandbox-second"
+        f"clone --tty=false --mount-only={workspace}:w {base} loom-code-sandbox-second"
     )
 
     provider.stop("first")

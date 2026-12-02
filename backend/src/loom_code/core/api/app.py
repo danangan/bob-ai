@@ -91,7 +91,9 @@ def create_app(
             models = llm_client.list_models()
         except LLMUnavailableError as e:
             problem = (
-                "not_configured" if isinstance(e, LLMNotConfiguredError) else "unreachable"
+                "not_configured"
+                if isinstance(e, LLMNotConfiguredError)
+                else "unreachable"
             )
             return ModelList(
                 default=None,

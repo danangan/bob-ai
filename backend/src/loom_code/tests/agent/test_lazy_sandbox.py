@@ -36,7 +36,9 @@ def context_for(provider):
 def test_parallel_calls_create_one_sandbox():
     provider = Provider(delay=0.05)
     with context_for(provider) as context:
-        threads = [threading.Thread(target=ensure_sandbox, args=(context,)) for _ in range(8)]
+        threads = [
+            threading.Thread(target=ensure_sandbox, args=(context,)) for _ in range(8)
+        ]
         for t in threads:
             t.start()
         for t in threads:

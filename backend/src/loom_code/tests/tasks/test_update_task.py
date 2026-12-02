@@ -51,15 +51,19 @@ def test_every_field_is_replaced(store):
 def test_optional_fields_can_be_cleared(store):
     task_id = store.create_task(TaskRequest.model_validate(EDIT))
     task = update(store, task_id, instruction="Fix it")
-    assert task | {
-        "title": None,
-        "system_prompt": None,
-        "repo": None,
-        "repos": [],
-        "schedule": None,
-        "timezone": None,
-        "next_run_at": None,
-    } == task
+    assert (
+        task
+        | {
+            "title": None,
+            "system_prompt": None,
+            "repo": None,
+            "repos": [],
+            "schedule": None,
+            "timezone": None,
+            "next_run_at": None,
+        }
+        == task
+    )
 
 
 def test_changing_the_schedule_changes_the_next_run(store):
@@ -117,7 +121,9 @@ def test_the_api_replaces_the_task(client, task_store):
 
 def test_the_api_records_the_default_model(client, task_store):
     task_store.statuses["task-id"] = TaskStatus.SUCCESS
-    assert client.patch("/tasks/task-id", json={"instruction": "Fix"}).status_code == 200
+    assert (
+        client.patch("/tasks/task-id", json={"instruction": "Fix"}).status_code == 200
+    )
     assert task_store.updates["task-id"].model == "default-model"
 
 

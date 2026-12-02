@@ -41,7 +41,17 @@ class FakeAgent:
         self._reply = reply
         self._title = title
 
-    def reply(self, chat_id, messages, repo, base_branch, model, on_step, is_stopping=lambda: False, repos=None):
+    def reply(
+        self,
+        chat_id,
+        messages,
+        repo,
+        base_branch,
+        model,
+        on_step,
+        is_stopping=lambda: False,
+        repos=None,
+    ):
         self.calls.append((messages, repo, base_branch, model))
         on_step("run_command ls")
         return [*messages, AIMessage(self._reply())]
@@ -334,7 +344,10 @@ def test_real_agent_keeps_tool_results_and_files_between_replies(
     assert chat_store.get_chat(chat_id)["title"] == "Saving a file"
     title_prompt, transcript = model.seen[2]
     assert title_prompt.text.startswith("You write titles for chats.")
-    assert transcript.text == "<user>\nSave a file\n</user>\n\n<assistant>\nSaved\n</assistant>"
+    assert (
+        transcript.text
+        == "<user>\nSave a file\n</user>\n\n<assistant>\nSaved\n</assistant>"
+    )
 
     chat_store.send_message(chat_id, "Is it there?")
     run_reply(chat_store.claim_reply(), agent, chat_store)
@@ -431,7 +444,10 @@ def test_pending_reply_can_be_cancelled(client, chat_store):
     chat = client.get(f"/chats/{chat_id}").json()
     assert chat["messages"][1]["status"] == "cancelled"
     # A new message can be sent after cancelling
-    assert client.post(f"/chats/{chat_id}/messages", json={"message": "Again"}).status_code == 202
+    assert (
+        client.post(f"/chats/{chat_id}/messages", json={"message": "Again"}).status_code
+        == 202
+    )
 
 
 def test_running_reply_is_marked_cancelling(client, chat_store):
@@ -486,7 +502,9 @@ def test_chat_can_be_renamed(client):
     for body in ({"title": "   "}, {"title": ""}, {"title": "x" * 81}, {}):
         assert client.patch(url, json=body).status_code == 422
     assert client.get(f"/chats/{chat_id}").json()["title"] == "x" * 80
-    assert client.patch("/chats/missing/title", json={"title": "New"}).status_code == 404
+    assert (
+        client.patch("/chats/missing/title", json={"title": "New"}).status_code == 404
+    )
 
 
 def test_title_is_written_after_the_first_successful_reply(chat_store):
@@ -518,7 +536,10 @@ def test_titles_are_capped(chat_store):
 def test_renaming_wins_over_the_written_title(client, chat_store):
     chat_id = create(chat_store, "Hi")
     reply = chat_store.claim_reply()
-    assert client.patch(f"/chats/{chat_id}/title", json={"title": "Mine"}).status_code == 200
+    assert (
+        client.patch(f"/chats/{chat_id}/title", json={"title": "Mine"}).status_code
+        == 200
+    )
     agent = FakeAgent(title=lambda: "Greeting the agent")
     run_reply(reply, agent, chat_store)
     assert len(agent.title_calls) == 1
@@ -537,5 +558,7 @@ def test_title_failures_are_ignored(chat_store, caplog):
         ReplyStatus.SUCCESS,
         "Hello",
     )
-    assert f"Couldn't write a title for chat {chat_id}: title model is down" in caplog.text
+    assert (
+        f"Couldn't write a title for chat {chat_id}: title model is down" in caplog.text
+    )
     assert chat_store.claim_reply() is None

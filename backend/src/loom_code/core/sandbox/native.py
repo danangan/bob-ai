@@ -40,7 +40,7 @@ def _virtualization():
     if platform.system() != "Darwin":
         raise NativeSandboxUnavailable("Virtualization.framework is macOS-only")
     try:
-        import Virtualization  # noqa: F401  (pyobjc-framework-Virtualization)
+        import Virtualization
         from Foundation import NSURL, NSObject  # noqa: F401
     except ImportError as e:
         raise NativeSandboxUnavailable(
@@ -79,8 +79,10 @@ def build_configuration(
     config.setBootLoader_(boot)
 
     # Root filesystem as a virtio block device.
-    attachment = vz.VZDiskImageStorageDeviceAttachment.alloc().initWithURLReadOnly_error_(
-        NSURL.fileURLWithPath_(str(rootfs)), False, None
+    attachment = (
+        vz.VZDiskImageStorageDeviceAttachment.alloc().initWithURLReadOnly_error_(
+            NSURL.fileURLWithPath_(str(rootfs)), False, None
+        )
     )
     block = vz.VZVirtioBlockDeviceConfiguration.alloc().initWithAttachment_(attachment)
     config.setStorageDevices_([block])

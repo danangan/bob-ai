@@ -96,7 +96,7 @@ def create_task_router(
         task_id: str,
         limit: int = Query(10, ge=1, le=100),
         offset: int = Query(0, ge=0),
-        run_status: RunStatus | None = Query(None, alias="status"),
+        run_status: Annotated[RunStatus | None, Query(alias="status")] = None,
         order: str = Query("desc", pattern="^(asc|desc)$"),
     ):
         if task_store.get_task(task_id) is None:

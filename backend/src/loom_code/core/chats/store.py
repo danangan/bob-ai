@@ -168,7 +168,7 @@ class ChatStore(SQLiteStore):
             return None
         return dict(chat) | {
             "repos": json.loads(chat["repos"]),
-            "messages": [dict(m) | {"steps": json.loads(m["steps"])} for m in messages]
+            "messages": [dict(m) | {"steps": json.loads(m["steps"])} for m in messages],
         }
 
     def delete_chat(self, chat_id: str) -> bool:
@@ -300,5 +300,10 @@ class ChatStore(SQLiteStore):
         with self._connect() as conn:
             conn.execute(
                 "UPDATE chat_messages SET status = ?, content = ? WHERE status IN (?, ?)",
-                (ReplyStatus.FAILED, reason, ReplyStatus.RUNNING, ReplyStatus.CANCELLING),
+                (
+                    ReplyStatus.FAILED,
+                    reason,
+                    ReplyStatus.RUNNING,
+                    ReplyStatus.CANCELLING,
+                ),
             )

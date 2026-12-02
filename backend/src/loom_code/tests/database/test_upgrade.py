@@ -8,7 +8,6 @@ from contextlib import closing
 import pytest
 
 from loom_code.core.database.upgrade import needs_upgrade, upgrade
-from loom_code.core.integrations.base import IntegrationStatus
 from loom_code.core.integrations.store import InstanceStore
 from loom_code.core.tasks.database import VERSION, OutdatedDatabaseError
 from loom_code.core.tasks.models import TaskRequest, TaskStatus

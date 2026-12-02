@@ -228,7 +228,12 @@ def test_a_run_past_its_timeout_is_killed_and_fails(tasks, runs, run, tmp_path):
 
     thread = Thread(
         target=execute_run,
-        args=(run.id, [sys.executable, "-c", RUN_COMMAND, str(pid_file)], runs, discard),
+        args=(
+            run.id,
+            [sys.executable, "-c", RUN_COMMAND, str(pid_file)],
+            runs,
+            discard,
+        ),
         kwargs={"timeout_minutes": 0.02},
     )
     thread.start()

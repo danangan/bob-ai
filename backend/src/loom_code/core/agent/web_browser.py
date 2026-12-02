@@ -61,7 +61,11 @@ def _fetch(url: str) -> tuple[str, str, bytes]:
                     if len(body) >= MAX_PAGE_BYTES:
                         break
                 content_type = resp.headers.get("Content-Type", "")
-                return content_type.split(";")[0].strip().lower(), url, body[:MAX_PAGE_BYTES]
+                return (
+                    content_type.split(";")[0].strip().lower(),
+                    url,
+                    body[:MAX_PAGE_BYTES],
+                )
     raise PageError("the page redirected too many times")
 
 

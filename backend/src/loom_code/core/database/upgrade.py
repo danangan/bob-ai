@@ -1,13 +1,11 @@
 """Upgrades the database to the VERSION in tasks/database.py. Each version's SQL is kept as it was then, so it
 doesn't use the current schema."""
 
-import json
 import os
 import sqlite3
 import tempfile
 from contextlib import closing
 from pathlib import Path
-from uuid import uuid4
 
 from ..tasks.database import VERSION
 from .sqlite import BUSY_TIMEOUT_SECONDS

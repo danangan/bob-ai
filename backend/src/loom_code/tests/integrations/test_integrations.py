@@ -313,7 +313,12 @@ def test_integration_api(client, variable_store):
             static[field["key"]] = "my-value"
 
     url = "/integrations/jira/instances"
-    body = {"name": "Web shop", "status": "enabled", "secrets": secrets, "static": static}
+    body = {
+        "name": "Web shop",
+        "status": "enabled",
+        "secrets": secrets,
+        "static": static,
+    }
     response = client.post(url, json=body)
     assert response.status_code == 201
     instance_url = f"/integration-instances/{response.json()['id']}"

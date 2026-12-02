@@ -58,7 +58,9 @@ def _split_git(args: list[str]) -> tuple[list[str], list[str]]:
     return config, args[i:]
 
 
-def _push_problem(args: list[str], protected: Callable[[], Collection[str]]) -> str | None:
+def _push_problem(
+    args: list[str], protected: Callable[[], Collection[str]]
+) -> str | None:
     positional: list[str] = []
     i = 0
     while i < len(args):
