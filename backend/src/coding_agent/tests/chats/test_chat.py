@@ -461,6 +461,23 @@ def test_a_cancelling_reply_keeps_partial_work(chat_store):
     assert (last_msg["status"], last_msg["content"]) == ("cancelled", "Partial answer")
 
 
+def test_a_reply_stopped_before_the_model_answered_has_no_content(chat_store):
+    class StoppedAgent(FakeAgent):
+        def reply(self, chat_id, messages, *args, **kwargs):
+            return messages
+
+    chat_id = create(chat_store, "Take your time")
+    reply = chat_store.claim_reply()
+    assert chat_store.cancel_reply(chat_id)
+    run_reply(reply, StoppedAgent(), chat_store)
+    last_msg = chat_store.get_chat(chat_id)["messages"][-1]
+    assert (last_msg["role"], last_msg["status"], last_msg["content"]) == (
+        "assistant",
+        "cancelled",
+        "",
+    )
+
+
 def test_chat_can_be_renamed(client):
     chat_id = client.post("/chats", json={"message": "Hi"}).json()["id"]
     url = f"/chats/{chat_id}/title"

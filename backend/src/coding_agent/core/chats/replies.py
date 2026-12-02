@@ -79,7 +79,9 @@ def run_reply(reply: PendingReply, agent: Agent, chat_store: ChatStore):
             is_stopping=lambda: chat_store.is_reply_cancelling(reply.id),
             repos=reply.repos,
         )
-        content = str(messages[-1].text)
+        # Stopped before the model answered: the last message is still the user's
+        last = messages[-1]
+        content = str(last.text) if isinstance(last, AIMessage) else ""
         if chat_store.is_reply_cancelling(reply.id):
             chat_store.cancel_running_reply(reply.id, content)
             return
