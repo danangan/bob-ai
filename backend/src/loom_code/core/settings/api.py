@@ -49,17 +49,39 @@ def create_config_router(user_config_store: UserConfigStoreProtocol) -> APIRoute
 
     @router.put("/github", status_code=status.HTTP_204_NO_CONTENT)
     def update_github_config(update: GitHubConfigUpdate):
-        private_key = update.app_private_key
-        if private_key is None:
-            saved = user_config_store.get().github
-            if saved is None:
+        saved = user_config_store.get().github
+        if update.auth_type == "token":
+            token = update.api_token
+            if token is None and saved is not None and saved.auth_type == "token":
+                token = saved.api_token
+            if token is None:
                 raise HTTPException(
-                    status.HTTP_422_UNPROCESSABLE_CONTENT, "Enter the private key"
+                    status.HTTP_422_UNPROCESSABLE_CONTENT, "Enter the API token"
                 )
+            user_config_store.save_github(
+                GitHubConfig(auth_type="token", api_token=token)
+            )
+            return
+
+        private_key = update.app_private_key
+        if private_key is None and saved is not None and saved.auth_type == "app":
             private_key = saved.app_private_key
+        if private_key is None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Enter the private key"
+            )
+        client_id = update.app_client_id
+        if client_id is None and saved is not None and saved.auth_type == "app":
+            client_id = saved.app_client_id
+        if client_id is None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Enter the Client ID"
+            )
         user_config_store.save_github(
             GitHubConfig(
-                app_client_id=update.app_client_id, app_private_key=private_key
+                auth_type="app",
+                app_client_id=client_id,
+                app_private_key=private_key,
             )
         )
 

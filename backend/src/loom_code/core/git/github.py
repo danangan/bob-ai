@@ -32,7 +32,8 @@ def check_api_url(url: str) -> str:
 
 
 class GitHubHelper:
-    """Implements GitHelperProtocol with GitHub App installation tokens."""
+    """Implements GitHelperProtocol with a GitHub App installation token or a personal
+    access token."""
 
     def __init__(
         self,
@@ -48,10 +49,11 @@ class GitHubHelper:
             f"user.email={author_email}",
         ]
         # (client id, repo) -> installation id
-        self._installation_ids: dict[tuple[str, str], int] = {}
+        self._installation_ids: dict[tuple[str | None, str], int] = {}
 
     def _create_jwt(self):
         config = self._get_config()
+        assert config.app_private_key is not None
         payload = {
             # Issued at time
             "iat": int(time.time()),
@@ -97,33 +99,54 @@ class GitHubHelper:
             "POST", f"{BASE_URL}/app/installations/{installation_id}/access_tokens"
         )["token"]
 
-    def list_repositories(self) -> list[Repository]:
+    def _list_app_repositories(self) -> list[Repository]:
         """Lists the repos the agent can push to, across all installations of the app."""
+        return [
+            Repository.model_validate(repo)
+            for installations in self._get_pages(
+                f"{BASE_URL}/app/installations", self._create_jwt()
+            )
+            for installation in installations
+            if not installation["suspended_at"]
+            for page in self._get_pages(
+                f"{BASE_URL}/installation/repositories",
+                self._create_installation_token(installation["id"]),
+            )
+            for repo in page["repositories"]
+            if not (repo["archived"] or repo["disabled"])
+        ]
+
+    def _list_token_repositories(self, token: str) -> list[Repository]:
+        """Lists the repos the token's user can access, including organization repos."""
+        return [
+            Repository.model_validate(repo)
+            for page in self._get_pages(f"{BASE_URL}/user/repos", token)
+            for repo in page
+            if not (repo["archived"] or repo["disabled"])
+        ]
+
+    def list_repositories(self) -> list[Repository]:
         try:
-            repos = [
-                Repository.model_validate(repo)
-                for installations in self._get_pages(
-                    f"{BASE_URL}/app/installations", self._create_jwt()
+            config = self._get_config()
+            if config.auth_type == "token":
+                assert config.api_token is not None
+                repos = self._list_token_repositories(
+                    config.api_token.get_secret_value()
                 )
-                for installation in installations
-                if not installation["suspended_at"]
-                for page in self._get_pages(
-                    f"{BASE_URL}/installation/repositories",
-                    self._create_installation_token(installation["id"]),
-                )
-                for repo in page["repositories"]
-                if not (repo["archived"] or repo["disabled"])
-            ]
+            else:
+                repos = self._list_app_repositories()
         except requests.RequestException as e:
             raise GitHubUnavailableError(str(e)) from e
         except NotConfiguredError as e:
             raise GitHubUnavailableError(str(e)) from e
         return sorted(repos, key=lambda repo: repo.full_name.lower())
 
-    # This is the token used for git cli operation
-    def get_installation_access_token(self, repo: str) -> str:
+    def _token(self, config: GitHubConfig, repo: str) -> str:
+        if config.auth_type == "token":
+            assert config.api_token is not None
+            return config.api_token.get_secret_value()
         # Works for both user and org owned repos
-        key = (self._get_config().app_client_id, repo)
+        key = (config.app_client_id, repo)
         if key not in self._installation_ids:
             installation = self._requests(
                 "GET", f"{BASE_URL}/repos/{repo}/installation"
@@ -132,8 +155,12 @@ class GitHubHelper:
 
         return self._create_installation_token(self._installation_ids[key])
 
+    # This is the token used for git cli operation
+    def get_access_token(self, repo: str) -> str:
+        return self._token(self._get_config(), repo)
+
     def auth_command(self, repo: str, args: list[str]) -> list[str]:
-        token = self.get_installation_access_token(repo)
+        token = self.get_access_token(repo)
         basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
         return [
             args[0],
@@ -148,7 +175,7 @@ class GitHubHelper:
             method,
             check_api_url(url),
             headers={
-                "Authorization": f"Bearer {self.get_installation_access_token(repo)}",
+                "Authorization": f"Bearer {self.get_access_token(repo)}",
                 "Accept": "application/vnd.github+json",
             },
             json=payload,

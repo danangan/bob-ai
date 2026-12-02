@@ -4,6 +4,7 @@ import stat
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from pydantic import SecretStr
 
 from loom_code.core.database.system_data import SystemDataStore
 from loom_code.core.security.encryption import (
@@ -71,6 +72,15 @@ def test_database_has_no_plaintext_secrets(user_config_store, tmp_path, private_
     assert b"PRIVATE KEY" not in data
     assert private_key.splitlines()[1].encode() not in data
     assert b"http://llm/v1" in data
+
+
+def test_database_has_no_plaintext_api_token(user_config_store, tmp_path):
+    user_config_store.save_github(
+        GitHubConfig(auth_type="token", api_token="ghp_plaintext")
+    )
+    data = (tmp_path / "test.db").read_bytes()
+    assert b"ghp_plaintext" not in data
+    assert user_config_store.get_github().api_token == SecretStr("ghp_plaintext")
 
 
 @pytest.mark.parametrize("lost", ["key", "salt"])

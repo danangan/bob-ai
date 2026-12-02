@@ -88,7 +88,7 @@ def test_api_never_returns_secrets(client, github):
     assert client.put("/config/github", json=github).status_code == 204
     assert client.get("/config").json() == {
         "llm": {"api_url": "http://llm/v1"},
-        "github": {"app_client_id": "client-id"},
+        "github": {"auth_type": "app", "app_client_id": "client-id"},
         "sandbox": {"enabled": True},
     }
 
@@ -125,6 +125,31 @@ def test_private_key_is_kept_if_omitted(client, user_config_store, github):
     assert saved.app_private_key.get_secret_value() == github["app_private_key"]
 
 
+def test_api_token_is_saved_and_kept_if_omitted(client, user_config_store):
+    token = {"auth_type": "token", "api_token": " ghp_secret "}
+    assert client.put("/config/github", json=token).status_code == 204
+    saved = user_config_store.get_github()
+    assert saved.auth_type == "token"
+    assert saved.app_client_id is None
+    assert saved.api_token == SecretStr("ghp_secret")
+
+    assert client.put("/config/github", json={"auth_type": "token"}).status_code == 204
+    assert user_config_store.get_github().api_token == SecretStr("ghp_secret")
+    assert client.get("/config").json()["github"] == {
+        "auth_type": "token",
+        "app_client_id": None,
+    }
+
+
+def test_switching_auth_type_needs_its_secret(client, github):
+    client.put("/config/github", json=github)
+    assert client.put("/config/github", json={"auth_type": "token"}).status_code == 422
+
+    client.put("/config/github", json={"auth_type": "token", "api_token": "ghp_x"})
+    app = {"auth_type": "app", "app_client_id": "client-id"}
+    assert client.put("/config/github", json=app).status_code == 422
+
+
 @pytest.mark.parametrize(
     ("path", "body"),
     [
@@ -132,6 +157,7 @@ def test_private_key_is_kept_if_omitted(client, user_config_store, github):
         ("llm", LLM | {"api_key": ""}),
         ("github", {"app_client_id": " ", "app_private_key": None}),
         ("github", {"app_client_id": "id", "app_private_key": "not a key"}),
+        ("github", {"auth_type": "token", "api_token": " "}),
     ],
 )
 def test_invalid_settings_are_rejected(client, user_config_store, path, body):

@@ -2,6 +2,15 @@
 
 The FastAPI server and worker behind loom.code, built with LangChain. The agent takes chats and tasks on GitHub repositories (answering questions, reviewing, planning or changing code) and runs its commands in a sandbox VM. Changes go to an `agent/` branch, with a pull request when asked.
 
+## GitHub authentication
+
+Settings supports either a GitHub App or a personal access token (classic or fine-grained):
+
+- **GitHub App**: client ID and private key. The app's installation tokens are created automatically and cover every repository the app is installed on.
+- **API token**: a classic token with the `repo` scope, or a fine-grained token with Contents, Pull requests, and Issues write access to the repositories it should use.
+
+The token is used for both the REST API and `git` over HTTPS, and is stored encrypted like the other secrets.
+
 ## Local Gitea (for evals)
 
 ```sh

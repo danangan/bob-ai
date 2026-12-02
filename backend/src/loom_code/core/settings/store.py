@@ -9,8 +9,8 @@ from .models import GitHubConfig, LLMConfig, SandboxConfig, UserConfig
 
 logger = logging.getLogger(__name__)
 
-# Section -> its encrypted field
-SECRET_FIELDS = {"llm": "api_key", "github": "app_private_key"}
+# Section -> its encrypted fields
+SECRET_FIELDS = {"llm": ("api_key",), "github": ("app_private_key", "api_token")}
 
 
 class NotConfiguredError(Exception):
@@ -37,18 +37,24 @@ class UserConfigStore(SQLiteStore):
         with self._connect() as conn:
             row = conn.execute("SELECT config FROM user_config").fetchone()
         config = json.loads(row["config"]) if row else {}
-        for section, field in SECRET_FIELDS.items():
+        for section, fields in SECRET_FIELDS.items():
             if section not in config:
                 continue
-            try:
-                config[section][field] = self._cipher.decrypt(config[section][field])
-            except DecryptionError:
-                logger.warning(
-                    "Could not decrypt %s.%s, enter it again in Settings",
-                    section,
-                    field,
-                )
-                del config[section]
+            for field in fields:
+                if config[section].get(field) is None:
+                    continue
+                try:
+                    config[section][field] = self._cipher.decrypt(
+                        config[section][field]
+                    )
+                except DecryptionError:
+                    logger.warning(
+                        "Could not decrypt %s.%s, enter it again in Settings",
+                        section,
+                        field,
+                    )
+                    del config[section]
+                    break
         return UserConfig.model_validate(config)
 
     def get_llm(self) -> LLMConfig:
@@ -58,7 +64,7 @@ class UserConfigStore(SQLiteStore):
 
     def get_github(self) -> GitHubConfig:
         if (github := self.get().github) is None:
-            raise NotConfiguredError("Set up the GitHub App in Settings")
+            raise NotConfiguredError("Set up GitHub in Settings")
         return github
 
     def save_llm(self, llm: LLMConfig):
@@ -72,8 +78,9 @@ class UserConfigStore(SQLiteStore):
 
     def _save(self, section: str, config: LLMConfig | GitHubConfig | SandboxConfig):
         values = config.model_dump()
-        if field := SECRET_FIELDS.get(section):
-            values[field] = self._cipher.encrypt(values[field].get_secret_value())
+        for field in SECRET_FIELDS.get(section, ()):
+            if values[field] is not None:
+                values[field] = self._cipher.encrypt(values[field].get_secret_value())
         # One statement, so saving one section can't overwrite a change to another
         with self._connect() as conn:
             conn.execute(

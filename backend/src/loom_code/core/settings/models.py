@@ -7,6 +7,7 @@ from pydantic import (
     Field,
     SecretStr,
     StringConstraints,
+    model_validator,
 )
 
 
@@ -28,6 +29,16 @@ def _check_private_key(key: SecretStr) -> SecretStr:
 
 
 ApiKey = Annotated[SecretStr, Field(min_length=1)]
+
+
+def _strip_api_token(token: SecretStr) -> SecretStr:
+    value = token.get_secret_value().strip()
+    if not value:
+        raise ValueError("must not be empty")
+    return SecretStr(value)
+
+
+ApiToken = Annotated[SecretStr, AfterValidator(_strip_api_token)]
 
 
 PrivateKey = Annotated[SecretStr, AfterValidator(_check_private_key)]
@@ -52,19 +63,37 @@ class LLMConfig(LLMConfigPublic):
 
 
 class GitHubConfigPublic(BaseModel):
-    app_client_id: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1)
-    ]
+    auth_type: Literal["app", "token"] = Field(
+        default="app", description="A GitHub App or a personal access token"
+    )
+    app_client_id: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] | None
+    ) = None
 
 
 class GitHubConfigUpdate(GitHubConfigPublic):
     app_private_key: PrivateKey | None = Field(
         default=None, description="Keeps the saved key if omitted"
     )
+    api_token: ApiToken | None = Field(
+        default=None, description="Keeps the saved token if omitted"
+    )
 
 
 class GitHubConfig(GitHubConfigPublic):
-    app_private_key: PrivateKey
+    app_private_key: PrivateKey | None = None
+    api_token: ApiToken | None = None
+
+    @model_validator(mode="after")
+    def _check_credentials(self) -> GitHubConfig:
+        if self.auth_type == "app":
+            if self.app_client_id is None:
+                raise ValueError("The Client ID is required for a GitHub App")
+            if self.app_private_key is None:
+                raise ValueError("The private key is required for a GitHub App")
+        elif self.api_token is None:
+            raise ValueError("The API token is required")
+        return self
 
 
 class SandboxConfigPublic(BaseModel):

@@ -1,3 +1,4 @@
+import base64
 import json
 
 import jwt
@@ -9,6 +10,7 @@ from loom_code.core.settings.models import GitHubConfig
 
 INSTALLATIONS = f"{BASE_URL}/app/installations"
 REPOSITORIES = f"{BASE_URL}/installation/repositories"
+USER_REPOSITORIES = f"{BASE_URL}/user/repos"
 
 
 def repo(name: str, branch: str = "main", **flags) -> dict:
@@ -30,8 +32,11 @@ def response(body, next_url: str | None = None, status: int = 200):
 
 
 @pytest.fixture
-def github(monkeypatch, user_config_store):
+def github(monkeypatch, user_config_store, private_key):
     monkeypatch.setattr(GitHubHelper, "_create_jwt", lambda self: "jwt")
+    user_config_store.save_github(
+        GitHubConfig(app_client_id="app", app_private_key=private_key)
+    )
     return GitHubHelper(user_config_store.get_github, "name", "email")
 
 
@@ -77,6 +82,57 @@ def test_wraps_github_errors(github, monkeypatch):
         github.list_repositories()
 
 
+def test_lists_repos_with_a_token(monkeypatch, user_config_store):
+    user_config_store.save_github(
+        GitHubConfig(auth_type="token", api_token="ghp_token")
+    )
+    github = GitHubHelper(user_config_store.get_github, "name", "email")
+    responses = {
+        f"{USER_REPOSITORIES}?per_page=100": response(
+            [repo("org/zeta"), repo("org/old", archived=True)],
+            next_url=f"{USER_REPOSITORIES}?page=2",
+        ),
+        f"{USER_REPOSITORIES}?page=2": response(
+            [repo("me/Beta", "master"), repo("me/off", disabled=True)]
+        ),
+    }
+
+    def fake_request(method, url, headers, **kwargs):
+        assert headers["Authorization"] == "Bearer ghp_token"
+        return responses.pop(url)
+
+    monkeypatch.setattr(requests, "request", fake_request)
+
+    repos = [(r.full_name, r.default_branch) for r in github.list_repositories()]
+    assert repos == [("me/Beta", "master"), ("org/zeta", "main")]
+    assert not responses
+
+
+def test_token_authenticates_git_and_the_api(monkeypatch, user_config_store):
+    user_config_store.save_github(
+        GitHubConfig(auth_type="token", api_token="ghp_token")
+    )
+    github = GitHubHelper(user_config_store.get_github, "name", "email")
+    seen = []
+
+    def fake_request(method, url, headers, **kwargs):
+        seen.append((method, url, headers["Authorization"]))
+        return response({"default_branch": "main"})
+
+    monkeypatch.setattr(requests, "request", fake_request)
+
+    command = github.auth_command("owner/repo", ["git", "push", "origin", "agent/x"])
+    basic = base64.b64encode(b"x-access-token:ghp_token").decode()
+    assert command[2] == (
+        f"http.https://github.com/.extraheader=AUTHORIZATION: basic {basic}"
+    )
+    assert github.request(
+        "owner/repo", "GET", f"{BASE_URL}/repos/owner/repo", None
+    ) == {"default_branch": "main"}
+    # No installation lookup, which only a GitHub App needs
+    assert seen == [("GET", f"{BASE_URL}/repos/owner/repo", "Bearer ghp_token")]
+
+
 def test_reports_missing_settings(user_config_store):
     github = GitHubHelper(user_config_store.get_github, "name", "email")
     with pytest.raises(GitHubUnavailableError, match="Settings"):
@@ -104,7 +160,7 @@ def test_uses_new_settings_without_a_restart(
         user_config_store.save_github(
             GitHubConfig(app_client_id=client_id, app_private_key=private_key)
         )
-        tokens.append(github.get_installation_access_token("owner/repo"))
+        tokens.append(github.get_access_token("owner/repo"))
 
     # Installation ids are cached, but not across apps
     assert issuers == ["app-1", "app-2"]
