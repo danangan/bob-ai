@@ -44,13 +44,13 @@ def test_message_details():
             "content": "Checking",
             "reasoning": "Hmm",
             "tool_calls": [
-                {"name": "run", "args": {"command": "ls"}},
-                {"name": "run", "args": "{bad", "error": "not JSON"},
+                {"id": "a", "name": "run", "args": {"command": "ls"}},
+                {"id": "b", "name": "run", "args": "{bad", "error": "not JSON"},
             ],
             "input_tokens": 10,
             "output_tokens": 2,
         },
-        {"type": "tool", "content": "oops", "name": "run", "failed": True},
+        {"type": "tool", "content": "oops", "name": "run", "tool_call_id": "a", "failed": True},
     ]
 
 

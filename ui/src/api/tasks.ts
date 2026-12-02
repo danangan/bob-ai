@@ -55,7 +55,9 @@ export interface RunLog {
   // Only for 'ai'
   reasoning?: string
   // args is text if it couldn't be parsed
-  tool_calls?: { name: string | null; args: Record<string, unknown> | string | null; error?: string | null }[]
+  tool_calls?: { id?: string | null; name: string | null; args: Record<string, unknown> | string | null; error?: string | null }[]
+  /** Only for 'tool': the call this result answers. */
+  tool_call_id?: string | null
   input_tokens?: number
   output_tokens?: number
   // Only for 'tool'

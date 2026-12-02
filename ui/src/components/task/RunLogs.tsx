@@ -17,6 +17,21 @@ export function RunLogs({ id, active }: Props) {
   const setExpanded = (expanded: boolean) => setAll(({ count }) => ({ expanded, count: count + 1 }))
   const { data: logs, error } = useRunLogs(id, active)
 
+  // P1.7: pair each tool result with its call. Results that have a matching call are
+  // shown under it, not as a separate row. Failures stay visible.
+  const results: Record<string, NonNullable<typeof logs>[number]> = {}
+  const paired = new Set<number>()
+  const callIds = new Set<string>()
+  for (const log of logs ?? []) {
+    for (const call of log.tool_calls ?? []) if (call.id) callIds.add(call.id)
+  }
+  for (const log of logs ?? []) {
+    if (log.type === 'tool' && log.tool_call_id && callIds.has(log.tool_call_id)) {
+      results[log.tool_call_id] = log
+      paired.add(log.seq)
+    }
+  }
+
   return (
     <>
       {error && (
@@ -37,8 +52,8 @@ export function RunLogs({ id, active }: Props) {
             </Button>
           </div>
           <ol className="bg-muted min-w-0 divide-y rounded-xl px-4">
-            {logs.map((log) => (
-              <RunLogEntry key={`${log.seq}:${all.count}`} log={log} expanded={all.expanded} />
+            {logs.filter((log) => !paired.has(log.seq)).map((log) => (
+              <RunLogEntry key={`${log.seq}:${all.count}`} log={log} expanded={all.expanded} results={results} />
             ))}
           </ol>
         </>

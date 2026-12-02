@@ -18,10 +18,11 @@ def _to_log(message: BaseMessage) -> dict:
             if block["type"] == "reasoning"
         )
         log["tool_calls"] = [
-            {"name": call["name"], "args": call["args"]} for call in message.tool_calls
+            {"id": call["id"], "name": call["name"], "args": call["args"]}
+            for call in message.tool_calls
         ] + [
             # args is the text that couldn't be parsed
-            {"name": call["name"], "args": call["args"], "error": call["error"]}
+            {"id": call["id"], "name": call["name"], "args": call["args"], "error": call["error"]}
             for call in message.invalid_tool_calls
         ]
         if usage := message.usage_metadata:
@@ -29,6 +30,7 @@ def _to_log(message: BaseMessage) -> dict:
             log["output_tokens"] = usage["output_tokens"]
     elif isinstance(message, ToolMessage):
         log["name"] = message.name
+        log["tool_call_id"] = message.tool_call_id
         log["failed"] = message.status == "error"
     return log
 
