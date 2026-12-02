@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { getTask } from '@/api'
+import { getTask, type ModelList } from '@/api'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { PageLayout } from '@/components/page/PageLayout'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -7,12 +7,14 @@ import { usePolling } from '@/hooks/usePolling'
 import { TaskForm } from './TaskForm'
 
 interface Props {
+  models: ModelList
+  refreshModels: () => Promise<void>
   id: string
   onSaved: () => void
   onCancel: () => void
 }
 
-export function TaskEdit({ id, onSaved, onCancel }: Props) {
+export function TaskEdit({ models, refreshModels, id, onSaved, onCancel }: Props) {
   const fetcher = useCallback(() => getTask(id), [id])
   // Loaded once, so polling doesn't overwrite what the user types
   const { data: task, error } = usePolling(fetcher, null)
@@ -25,5 +27,14 @@ export function TaskEdit({ id, onSaved, onCancel }: Props) {
     )
   }
 
-  return <TaskForm key={task.id} task={task} onSaved={onSaved} onCancel={onCancel} />
+  return (
+    <TaskForm
+      key={task.id}
+      models={models}
+      refreshModels={refreshModels}
+      task={task}
+      onSaved={onSaved}
+      onCancel={onCancel}
+    />
+  )
 }

@@ -1,6 +1,7 @@
 import { listChats, listTasks } from '@/api'
 import { Chat } from '@/components/chat/Chat'
 import { ChatHistory } from '@/components/chat/ChatHistory'
+import { LlmGate } from '@/components/app/LlmGate'
 import { NewChat } from '@/components/chat/NewChat'
 import { Settings } from '@/components/settings/Settings'
 import { Skills } from '@/components/skills/Skills'
@@ -42,7 +43,17 @@ function App() {
     if (route.section === 'chat') {
       switch (route.view) {
         case 'new':
-          return <NewChat onCreated={(id) => openChat(detailHref('chat', id))} />
+          return (
+            <LlmGate title="New chat">
+              {(models, refreshModels) => (
+                <NewChat
+                  models={models}
+                  refreshModels={refreshModels}
+                  onCreated={(id) => openChat(detailHref('chat', id))}
+                />
+              )}
+            </LlmGate>
+          )
         case 'history':
           return <ChatHistory onDeleted={chats.refresh} />
         case 'detail':
@@ -59,17 +70,32 @@ function App() {
 
     switch (route.view) {
       case 'new':
-        return <TaskForm onSaved={(id) => openTask(detailHref('task', id))} />
+        return (
+          <LlmGate title="New task">
+            {(models, refreshModels) => (
+              <TaskForm
+                models={models}
+                refreshModels={refreshModels}
+                onSaved={(id) => openTask(detailHref('task', id))}
+              />
+            )}
+          </LlmGate>
+        )
       case 'history':
         return <TaskHistory onDeleted={tasks.refresh} />
       case 'edit':
         return (
-          <TaskEdit
-            key={route.id}
-            id={route.id}
-            onSaved={() => openTask(detailHref('task', route.id))}
-            onCancel={() => openTask(detailHref('task', route.id))}
-          />
+          <LlmGate key={route.id} title="Edit task">
+            {(models, refreshModels) => (
+              <TaskEdit
+                models={models}
+                refreshModels={refreshModels}
+                id={route.id}
+                onSaved={() => openTask(detailHref('task', route.id))}
+                onCancel={() => openTask(detailHref('task', route.id))}
+              />
+            )}
+          </LlmGate>
         )
       case 'detail':
         return (

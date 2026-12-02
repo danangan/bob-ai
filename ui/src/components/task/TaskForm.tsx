@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { createTask, listModels, updateTask, type Repository, type Task, type TaskRequest } from '@/api'
+import { createTask, updateTask, type ModelList, type Repository, type Task, type TaskRequest } from '@/api'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { PageLayout } from '@/components/page/PageLayout'
 import { SidePanel } from '@/components/page/SidePanel'
@@ -8,9 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useAction } from '@/hooks/useAction'
-import { usePolling } from '@/hooks/usePolling'
 import { fromCron, toCron, type Schedule } from '@/lib/schedule'
-import { modelProblem } from '@/lib/models'
 import { ModelSelect } from '@/components/common/ModelSelect'
 import { RepoMultiSelect } from '@/components/common/RepoMultiSelect'
 import { SchedulePicker } from './SchedulePicker'
@@ -75,21 +73,23 @@ function initialValues(task: Task): Values {
 }
 
 interface Props {
+  /** From LlmGate, so the LLM server is set up and answering */
+  models: ModelList
+  refreshModels: () => Promise<void>
   /** Edits this task instead of creating one. */
   task?: Task
   onSaved: (id: string) => void
   onCancel?: () => void
 }
 
-export function TaskForm({ task, onSaved, onCancel }: Props) {
+export function TaskForm({ models, refreshModels, task, onSaved, onCancel }: Props) {
   const [initial] = useState(() => (task ? initialValues(task) : null))
   const [title, setTitle] = useState(initial?.title ?? '')
   const [instruction, setInstruction] = useState(initial?.instruction ?? '')
   const [systemPrompt, setSystemPrompt] = useState(initial?.systemPrompt ?? '')
   const [repos, setRepos] = useState<Repository[]>(initial?.repos ?? [])
-  const { data: models, error: modelsError, refresh: refreshModels } = usePolling(listModels, null)
   const [selectedModel, setSelectedModel] = useState<string | null>(initial?.model ?? null)
-  const model = selectedModel ?? models?.default ?? undefined
+  const model = selectedModel ?? models.default ?? undefined
   const [type, setType] = useState<TaskType>(initial?.cron ? 'scheduled' : 'one-time')
   const [schedule, setSchedule] = useState(
     () => (initial?.cron && fromCron(initial.cron, DEFAULT_SCHEDULE)) || DEFAULT_SCHEDULE,
@@ -111,11 +111,8 @@ export function TaskForm({ task, onSaved, onCancel }: Props) {
     timezone,
   })
   const unchanged = initial !== null && JSON.stringify(request) === JSON.stringify(toRequest(initial))
-  // An edited task keeps its model, so only a new one needs the LLM server now
-  const llmProblem = task ? null : modelProblem(models)
   const disabledReason =
-    llmProblem ??
-    (instruction.trim() === '' ? 'Add an instruction first.' : unchanged ? 'No changes to save yet.' : null)
+    instruction.trim() === '' ? 'Add an instruction first.' : unchanged ? 'No changes to save yet.' : null
   const canSubmit = disabledReason === null
 
   function changeSchedule(next: Schedule) {
@@ -139,7 +136,7 @@ export function TaskForm({ task, onSaved, onCancel }: Props) {
           models={models}
           value={model ?? ''}
           onChange={setSelectedModel}
-          error={modelsError}
+          error={null}
           onRetry={refreshModels}
         />
       }
