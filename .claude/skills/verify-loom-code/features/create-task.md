@@ -1,6 +1,6 @@
 # Create a task
 
-A user can give the agent one-time or scheduled work. By default, it works on a GitHub repository and opens a pull request. With their own system prompt, it can do anything else, and the repository is optional. **In this setup, tasks with a repository can't be created in the form, since they need GitHub.**
+A user can give the agent one-time or scheduled work, with an optional timeout under `Advanced`. The agent works out what the task needs: an answer, a review, a plan or a change, which it pushes to an `agent/` branch. Repositories are optional, and a system prompt can replace the default instructions. **In this setup, tasks with a repository can't be created in the form, since they need GitHub.**
 
 ## Sub-features
 

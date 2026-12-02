@@ -1,6 +1,6 @@
-# BOB AI - Production grade coding Agent Setup 
+# loom.code backend
 
-loom.code built using Langchain and FastApi. User request a coding task on a repository, agent will built the solution and will create a pull request as a result.
+The FastAPI server and worker behind loom.code, built with LangChain. The agent takes chats and tasks on GitHub repositories (answering questions, reviewing, planning or changing code) and runs its commands in a sandbox VM. Changes go to an `agent/` branch, with a pull request when asked.
 
 ## Local Gitea (for evals)
 
