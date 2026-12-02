@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend lint, format, type check and tests
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install Lima (required by sandbox tests)
+        run: brew install lima
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check src
+
+      - name: Format check
+        run: uv run ruff format --check src
+
+      - name: Type check
+        # Baseline records known diagnostics; new ones fail the build.
+        run: uv run ty check src --baseline .ty.baseline.json
+
+      - name: Tests
+        run: uv run pytest -q
+
+  ui:
+    name: UI lint, type check and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      # `build` runs `tsc -b` (type check) then Vite's production build.
+      - name: Type check and build
+        run: npm run build
+
+  bundle:
+    name: Bundle the desktop app
+    needs: [backend, ui]
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Install UI dependencies
+        run: npm ci
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: uv sync --locked
+
+      # beforeBuildCommand builds the frontend and the PyInstaller sidecar, then Tauri
+      # produces the .app and bundle.
+      - name: Build and bundle
+        run: npm run app:build
+
+      - name: Upload bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: loom-code-macos
+          path: |
+            ui/src-tauri/target/release/bundle/**
+          if-no-files-found: error
