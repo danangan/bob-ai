@@ -2,6 +2,7 @@ import base64
 import time
 from collections.abc import Callable, Iterator
 from typing import Any
+from urllib.parse import urlsplit
 
 import jwt
 import requests
@@ -15,6 +16,19 @@ BASE_URL = "https://api.github.com"
 
 class GitHubUnavailableError(Exception):
     pass
+
+
+class ForeignURLError(ValueError):
+    pass
+
+
+def check_api_url(url: str) -> str:
+    """The model chooses the URL, so this keeps the token from being sent anywhere
+    but the API, e.g. by a prompt injection."""
+    parts, base = urlsplit(url), urlsplit(BASE_URL)
+    if (parts.scheme, parts.netloc) != (base.scheme, base.netloc) or parts.username:
+        raise ForeignURLError(f"Only {BASE_URL} URLs are allowed, not {url}")
+    return url
 
 
 class GitHubHelper:
@@ -132,13 +146,14 @@ class GitHubHelper:
     def request(self, repo: str, method: str, url: str, payload: dict | None) -> dict:
         resp = requests.request(
             method,
-            url,
+            check_api_url(url),
             headers={
                 "Authorization": f"Bearer {self.get_installation_access_token(repo)}",
                 "Accept": "application/vnd.github+json",
             },
             json=payload,
             timeout=30,
+            allow_redirects=False,
         )
         resp.raise_for_status()
         return resp.json()

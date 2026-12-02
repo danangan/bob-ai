@@ -5,6 +5,7 @@ import requests
 from langchain.chat_models import BaseChatModel
 from langchain.tools import BaseTool, ToolRuntime, tool
 
+from ..git.github import ForeignURLError
 from .calculator import calculator
 from .context import AgentContext
 from .web_browser import create_web_browser
@@ -91,6 +92,8 @@ def call_github_api(
         )
     except requests.HTTPError as e:
         return {"error": str(e), "response": e.response.text}
+    except ForeignURLError as e:
+        return {"error": str(e)}
 
 
 @tool
