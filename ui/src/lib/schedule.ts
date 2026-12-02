@@ -31,9 +31,30 @@ export function toCron({ frequency, minute, time, weekdays, monthDay }: Schedule
   }
 }
 
+const CRON = /^(\d+) (\*|\d+) (\*|\d+|L) \* (\*|[0-6](?:,[0-6])*)$/
+
+/** Returns null for schedules the form can't create, such as some from the API. */
+export function fromCron(cron: string, defaults: Schedule): Schedule | null {
+  const match = cron.match(CRON)
+  if (!match) return null
+  const [, minute, hour, monthDay, weekdays] = match
+  if (hour === '*') {
+    return monthDay === '*' && weekdays === '*'
+      ? { ...defaults, frequency: 'hourly', minute: Number(minute) }
+      : null
+  }
+  const time = `${pad(hour)}:${pad(minute)}`
+  if (monthDay === '*' && weekdays === '*') return { ...defaults, frequency: 'daily', time }
+  if (monthDay === '*') {
+    return { ...defaults, frequency: 'weekly', time, weekdays: weekdays.split(',').map(Number) }
+  }
+  if (weekdays !== '*' || (monthDay !== LAST_DAY && Number(monthDay) > 28)) return null
+  return { ...defaults, frequency: 'monthly', time, monthDay }
+}
+
 /** Returns schedules the form can't create, such as ones from the API, as cron. */
 export function describeCron(cron: string): string {
-  const match = cron.match(/^(\d+) (\*|\d+) (\*|\d+|L) \* (\*|[0-6](?:,[0-6])*)$/)
+  const match = cron.match(CRON)
   if (!match) return cron
   const [, minute, hour, monthDay, weekdays] = match
   if (hour === '*') {

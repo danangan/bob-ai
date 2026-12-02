@@ -33,7 +33,7 @@ Only describe user paths, stable handles, required state, commands and proof, no
 
 - [Chat](./chat.md): new chats, follow-up messages, tool steps, failures, history and deletion.
 - [Create a task](./create-task.md): one-time and scheduled tasks with a system prompt, and choosing a model. **Choosing a repository needs GitHub, so that step fails.**
-- [Manage tasks](./manage-tasks.md): history, results, logs, failures, cancelling, retrying, schedules and deletion.
+- [Manage tasks](./manage-tasks.md): the task page, history, results, logs, failures, editing, cancelling, retrying, schedules and deletion.
 - [Secrets and variables](./variables.md): adding, replacing and deleting them, without showing secrets.
 - [Integrations](./integrations.md): exploring them, adding several instances of Jira with their own secrets and variables, their tools in chats and tasks, errors, editing, disabling and deleting.
 - [Upgrade a database](./upgrade.md): data from an older version, interrupted and queued work, and the backup.

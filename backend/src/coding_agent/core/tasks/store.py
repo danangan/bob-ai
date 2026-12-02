@@ -18,31 +18,31 @@ class TaskStore(TaskDatabase):
     def create_task(self, task: TaskRequest) -> str:
         task_id = str(uuid.uuid4())
         created_at = now()
+        fields = _editable_fields(task) | {
+            "id": task_id,
+            "queued": task.schedule is None,
+            "created_at": created_at,
+            "updated_at": created_at,
+        }
         with self._connect() as conn:
             conn.execute(
-                "INSERT INTO tasks (id, title, instruction, system_prompt, repo, repos, base_branch, model,"
-                " queued, schedule, timezone, next_run_at, created_at, updated_at)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    task_id,
-                    task.title,
-                    task.instruction,
-                    task.system_prompt,
-                    task.repo,
-                    json.dumps(task.repos),
-                    task.base_branch if task.repo else None,
-                    task.model,
-                    task.schedule is None,
-                    task.schedule,
-                    task.timezone if task.schedule else None,
-                    to_text(next_run(task.schedule, task.timezone))
-                    if task.schedule
-                    else None,
-                    created_at,
-                    created_at,
-                ),
+                f"INSERT INTO tasks ({', '.join(fields)})"
+                f" VALUES ({', '.join('?' * len(fields))})",
+                tuple(fields.values()),
             )
         return task_id
+
+    def update_task(self, task_id: str, task: TaskRequest) -> bool:
+        """Replaces what the task's next run does. A run in progress continues, and
+        then the new schedule decides the next one. Returns False if it doesn't exist."""
+        fields = _editable_fields(task) | {"updated_at": now()}
+        with self._connect() as conn:
+            cur = conn.execute(
+                f"UPDATE tasks SET {', '.join(f'{name} = ?' for name in fields)}"
+                " WHERE id = ?",
+                (*fields.values(), task_id),
+            )
+        return cur.rowcount > 0
 
     def get_task(self, task_id: str) -> dict | None:
         with self._connect() as conn:
@@ -50,14 +50,6 @@ class TaskStore(TaskDatabase):
                 f"SELECT {COLUMNS} FROM tasks WHERE id = ?", (task_id,)
             ).fetchone()
         return _parse_repos(dict(row)) if row else None
-
-    def update_model(self, task_id: str, model: str) -> bool:
-        with self._connect() as conn:
-            cur = conn.execute(
-                "UPDATE tasks SET model = ?, updated_at = ? WHERE id = ?",
-                (model, now(), task_id),
-            )
-        return cur.rowcount > 0
 
     def list_tasks(
         self,
@@ -138,6 +130,23 @@ class TaskStore(TaskDatabase):
             )
             conn.execute("DELETE FROM runs WHERE task_id = ?", (task_id,))
         return True
+
+
+def _editable_fields(task: TaskRequest) -> dict:
+    return {
+        "title": task.title,
+        "instruction": task.instruction,
+        "system_prompt": task.system_prompt,
+        "repo": task.repo,
+        "repos": json.dumps(task.repos),
+        "base_branch": task.base_branch if task.repo else None,
+        "model": task.model,
+        "schedule": task.schedule,
+        "timezone": task.timezone if task.schedule else None,
+        "next_run_at": to_text(next_run(task.schedule, task.timezone))
+        if task.schedule
+        else None,
+    }
 
 
 def _parse_repos(task: dict) -> dict:

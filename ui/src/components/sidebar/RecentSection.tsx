@@ -22,7 +22,7 @@ interface Props {
 export function RecentSection({ section, label, route, items = [], error }: Props) {
   const [open, setOpen] = useState(true)
   const contentId = useId()
-  const selectedId = route.section === section && route.view === 'detail' ? route.id : null
+  const selectedId = route.section === section && (route.view === 'detail' || route.view === 'edit') ? route.id : null
 
   if (items.length === 0 && !error) return null
 

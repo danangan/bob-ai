@@ -25,7 +25,7 @@ class TaskStoreProtocol(Protocol):
 
     def retry_task(self, task_id: str) -> bool: ...
 
-    def update_model(self, task_id: str, model: str) -> bool: ...
+    def update_task(self, task_id: str, task: TaskRequest) -> bool: ...
 
     def cancel_task(self, task_id: str) -> bool: ...
 
@@ -54,13 +54,16 @@ def create_task_router(
 ) -> APIRouter:
     router = APIRouter()
 
+    def with_model(task: TaskRequest) -> TaskRequest:
+        # Record the default now so a later config change doesn't affect queued tasks
+        if task.model is None:
+            return task.model_copy(update={"model": get_default_model()})
+        return task
+
     # A task takes minutes, so a worker runs it and the client polls GET /tasks/{id}
     @router.post("/tasks", status_code=status.HTTP_202_ACCEPTED)
     def create_task(task: TaskRequest):
-        # Record the default now so a later config change doesn't affect queued tasks
-        if task.model is None:
-            task = task.model_copy(update={"model": get_default_model()})
-        return {"id": task_store.create_task(task)}
+        return {"id": task_store.create_task(with_model(task))}
 
     @router.get("/tasks")
     def list_tasks(
@@ -81,13 +84,11 @@ def create_task_router(
             raise HTTPException(status.HTTP_404_NOT_FOUND)
         return task
 
-    @router.patch("/tasks/{task_id}/model")
-    def update_task_model(task_id: str, model: str):
-        check_changed(
-            task_store.update_model(task_id, model),
-            lambda: task_store.get_task(task_id) is not None,
-            "Task not found",
-        )
+    # Allowed while running, since a run copies the task when it starts
+    @router.patch("/tasks/{task_id}")
+    def update_task(task_id: str, task: TaskRequest):
+        if not task_store.update_task(task_id, with_model(task)):
+            raise HTTPException(status.HTTP_404_NOT_FOUND)
         return task_store.get_task(task_id)
 
     @router.get("/tasks/{task_id}/runs")

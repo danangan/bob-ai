@@ -6,6 +6,7 @@ import { Settings } from '@/components/settings/Settings'
 import { Skills } from '@/components/skills/Skills'
 import { Sidebar } from '@/components/sidebar/Sidebar'
 import { TaskDetail } from '@/components/task/TaskDetail'
+import { TaskEdit } from '@/components/task/TaskEdit'
 import { TaskForm } from '@/components/task/TaskForm'
 import { TaskHistory } from '@/components/task/TaskHistory'
 import { detailHref, newHref, useHashRoute } from '@/hooks/useHashRoute'
@@ -58,9 +59,18 @@ function App() {
 
     switch (route.view) {
       case 'new':
-        return <TaskForm onCreated={(id) => openTask(detailHref('task', id))} />
+        return <TaskForm onSaved={(id) => openTask(detailHref('task', id))} />
       case 'history':
         return <TaskHistory onDeleted={tasks.refresh} />
+      case 'edit':
+        return (
+          <TaskEdit
+            key={route.id}
+            id={route.id}
+            onSaved={() => openTask(detailHref('task', route.id))}
+            onCancel={() => openTask(detailHref('task', route.id))}
+          />
+        )
       case 'detail':
         return (
           <TaskDetail

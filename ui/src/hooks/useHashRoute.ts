@@ -13,6 +13,7 @@ export interface VariableTarget {
 export type Route =
   | { section: Section; view: 'new' | 'history' }
   | { section: Section; view: 'detail'; id: string }
+  | { section: 'task'; view: 'edit'; id: string }
   | { section: 'skills' }
   | {
       section: 'settings'
@@ -38,6 +39,7 @@ export const historyHref = (section: Section) => PATHS[section]
 export const newHref = (section: Section) => `${PATHS[section]}/new`
 export const detailHref = (section: Section, id: string) =>
   `${PATHS[section]}/${encodeURIComponent(id)}`
+export const editTaskHref = (id: string) => `${detailHref('task', id)}/edit`
 
 function parse(hash: string): Route {
   if (hash === skillsHref) return { section: 'skills' }
@@ -56,6 +58,8 @@ function parse(hash: string): Route {
   const section = match[1] === 'chats' ? 'chat' : 'task'
   if (!match[2]) return { section, view: 'history' }
   if (match[2] === 'new') return { section, view: 'new' }
+  const edit = section === 'task' && match[2].match(/^(.+)\/edit$/)
+  if (edit) return { section, view: 'edit', id: decodeURIComponent(edit[1]) }
   return { section, view: 'detail', id: decodeURIComponent(match[2]) }
 }
 

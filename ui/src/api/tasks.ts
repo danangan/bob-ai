@@ -78,8 +78,9 @@ export const listTasks = (limit: number, offset: number, filters: Filters = {}) 
 
 export const getTask = (id: string) => request<Task>(`/tasks/${encodeURIComponent(id)}`)
 
-export const updateTaskModel = (id: string, model: string) =>
-  request<Task>(`/tasks/${encodeURIComponent(id)}/model?model=${encodeURIComponent(model)}`, { method: 'PATCH' })
+/** Replaces the task's fields. Takes effect from its next run. */
+export const updateTask = (id: string, task: TaskRequest) =>
+  request<Task>(`/tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(task) })
 
 export const listRuns = (
   taskId: string,

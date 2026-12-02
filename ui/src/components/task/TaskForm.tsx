@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { createTask, listModels, type Repository } from '@/api'
+import { createTask, listModels, updateTask, type Repository, type Task, type TaskRequest } from '@/api'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { PageLayout } from '@/components/page/PageLayout'
 import { SidePanel } from '@/components/page/SidePanel'
@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useAction } from '@/hooks/useAction'
 import { usePolling } from '@/hooks/usePolling'
-import { toCron, type Schedule } from '@/lib/schedule'
+import { fromCron, toCron, type Schedule } from '@/lib/schedule'
 import { ModelSelect } from '@/components/common/ModelSelect'
 import { RepoMultiSelect } from '@/components/common/RepoMultiSelect'
 import { SchedulePicker } from './SchedulePicker'
@@ -34,22 +34,89 @@ const DEFAULT_SCHEDULE: Schedule = {
 const MAX_TITLE_CHARS = 80
 const MAX_PROMPT_CHARS = 20_000
 
-const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
+const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
-export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
-  const [title, setTitle] = useState('')
-  const [instruction, setInstruction] = useState('')
-  const [systemPrompt, setSystemPrompt] = useState('')
-  const [repos, setRepos] = useState<Repository[]>([])
-  const [baseBranch, setBaseBranch] = useState('main')
+interface Values {
+  title: string
+  instruction: string
+  systemPrompt: string
+  repos: Repository[]
+  baseBranch: string
+  model: string | undefined
+  cron: string | null
+  timezone: string
+}
+
+function toRequest(values: Values): TaskRequest {
+  const { repos } = values
+  return {
+    title: values.title.trim() || undefined,
+    instruction: values.instruction.trim(),
+    system_prompt: values.systemPrompt.trim() || undefined,
+    ...(repos.length > 0 && {
+      repo: repos[0].full_name,
+      repos: repos.map((r) => r.full_name),
+      base_branch: values.baseBranch.trim() || repos[0].default_branch,
+    }),
+    model: values.model,
+    ...(values.cron && { schedule: values.cron, timezone: values.timezone }),
+  }
+}
+
+function initialValues(task: Task): Values {
+  const baseBranch = task.base_branch ?? 'main'
+  return {
+    title: task.title ?? '',
+    instruction: task.instruction,
+    systemPrompt: task.system_prompt ?? '',
+    repos: task.repos.map((full_name) => ({ full_name, default_branch: baseBranch })),
+    baseBranch,
+    model: task.model ?? undefined,
+    cron: task.schedule,
+    timezone: task.timezone ?? browserTimezone,
+  }
+}
+
+interface Props {
+  /** Edits this task instead of creating one. */
+  task?: Task
+  onSaved: (id: string) => void
+  onCancel?: () => void
+}
+
+export function TaskForm({ task, onSaved, onCancel }: Props) {
+  const [initial] = useState(() => (task ? initialValues(task) : null))
+  const [title, setTitle] = useState(initial?.title ?? '')
+  const [instruction, setInstruction] = useState(initial?.instruction ?? '')
+  const [systemPrompt, setSystemPrompt] = useState(initial?.systemPrompt ?? '')
+  const [repos, setRepos] = useState<Repository[]>(initial?.repos ?? [])
+  const [baseBranch, setBaseBranch] = useState(initial?.baseBranch ?? 'main')
   const { data: models, error: modelsError, refresh: refreshModels } = usePolling(listModels, null)
-  const [selectedModel, setSelectedModel] = useState<string | null>(null)
+  const [selectedModel, setSelectedModel] = useState<string | null>(initial?.model ?? null)
   const model = selectedModel ?? models?.default
-  const [type, setType] = useState<TaskType>('one-time')
-  const [schedule, setSchedule] = useState(DEFAULT_SCHEDULE)
+  const [type, setType] = useState<TaskType>(initial?.cron ? 'scheduled' : 'one-time')
+  const [schedule, setSchedule] = useState(
+    () => (initial?.cron && fromCron(initial.cron, DEFAULT_SCHEDULE)) || DEFAULT_SCHEDULE,
+  )
+  // A schedule from the API that the picker can't show, until the user picks another
+  const [customCron, setCustomCron] = useState(
+    initial?.cron && !fromCron(initial.cron, DEFAULT_SCHEDULE) ? initial.cron : null,
+  )
+  const timezone = initial?.timezone ?? browserTimezone
   const { pending: submitting, error, run } = useAction()
 
-  const canSubmit = instruction.trim() !== ''
+  const request = toRequest({
+    title,
+    instruction,
+    systemPrompt,
+    repos,
+    baseBranch,
+    model,
+    cron: type === 'scheduled' ? (customCron ?? toCron(schedule)) : null,
+    timezone,
+  })
+  const unchanged = initial !== null && JSON.stringify(request) === JSON.stringify(toRequest(initial))
+  const canSubmit = instruction.trim() !== '' && !unchanged
   const repo = repos[0] ?? null
 
   function selectRepos(next: Repository[]) {
@@ -57,23 +124,16 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
     if (next[0]) setBaseBranch(next[0].default_branch)
   }
 
+  function changeSchedule(next: Schedule) {
+    setCustomCron(null)
+    setSchedule(next)
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!canSubmit) return
     await run(async () => {
-      const { id } = await createTask({
-        title: title.trim() || undefined,
-        instruction: instruction.trim(),
-        system_prompt: systemPrompt.trim() || undefined,
-        ...(repos.length > 0 && {
-          repo: repos[0].full_name,
-          repos: repos.map((r) => r.full_name),
-          base_branch: baseBranch.trim() || repos[0].default_branch,
-        }),
-        model,
-        ...(type === 'scheduled' && { schedule: toCron(schedule), timezone }),
-      })
-      onCreated(id)
+      onSaved(task ? (await updateTask(task.id, request)).id : (await createTask(request)).id)
     })
   }
 
@@ -93,8 +153,13 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
         <div className="grid gap-3">
           {error && <ErrorAlert>{error}</ErrorAlert>}
           <Button type="submit" size="lg" disabled={submitting || !canSubmit}>
-            {submitting ? 'Submitting…' : 'Create task'}
+            {task ? (submitting ? 'Saving…' : 'Save changes') : submitting ? 'Submitting…' : 'Create task'}
           </Button>
+          {onCancel && (
+            <Button type="button" variant="outline" size="lg" disabled={submitting} onClick={onCancel}>
+              Cancel
+            </Button>
+          )}
         </div>
       }
     >
@@ -122,7 +187,15 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
         <SegmentedControl label="Type" options={TYPES} value={type} onChange={setType} fill />
       </div>
       {type === 'scheduled' && (
-        <SchedulePicker value={schedule} timezone={timezone} onChange={setSchedule} />
+        <>
+          {customCron && (
+            <p className="text-muted-foreground text-sm">
+              Current schedule: <span className="font-mono">{customCron}</span> ({timezone}). Choosing
+              another replaces it.
+            </p>
+          )}
+          <SchedulePicker value={schedule} timezone={timezone} onChange={changeSchedule} />
+        </>
       )}
     </SidePanel>
   )
@@ -130,8 +203,12 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
   return (
     <form className="h-full" onSubmit={submit}>
       <PageLayout
-        title="New task"
-        subtitle="By default, the agent works on the repo and opens a pull request."
+        title={task ? 'Edit task' : 'New task'}
+        subtitle={
+          task
+            ? 'Changes apply to the next run.'
+            : 'By default, the agent works on the repo and opens a pull request.'
+        }
         panel={panel}
       >
         <div className="grid gap-2">
@@ -155,7 +232,7 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
             required
           />
         </div>
-        <details>
+        <details open={Boolean(initial?.systemPrompt) || undefined}>
           <summary className="cursor-pointer text-sm font-medium">Advanced</summary>
           <div className="mt-4 grid gap-2">
             <Label htmlFor="system-prompt">System prompt (optional)</Label>

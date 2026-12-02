@@ -6,9 +6,11 @@ import { useAction } from '@/hooks/useAction'
 interface Props {
   id: string
   onRetried: () => Promise<void>
+  label?: string
+  pendingLabel?: string
 }
 
-export function RetryTaskButton({ id, onRetried }: Props) {
+export function RetryTaskButton({ id, onRetried, label = 'Retry', pendingLabel = 'Retrying…' }: Props) {
   const { pending: retrying, error, run } = useAction()
 
   const retry = () =>
@@ -20,7 +22,7 @@ export function RetryTaskButton({ id, onRetried }: Props) {
   return (
     <div className="flex items-center gap-3">
       <Button variant="outline" size="sm" disabled={retrying} onClick={retry}>
-        <RotateCcw /> {retrying ? 'Retrying…' : 'Retry'}
+        <RotateCcw /> {retrying ? pendingLabel : label}
       </Button>
       {error && (
         <span className="text-destructive text-sm" role="alert">
