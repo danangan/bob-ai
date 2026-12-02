@@ -29,8 +29,8 @@ export function VariableForm({ target, variables, onSaved }: Props) {
 
   return (
     <SettingsCard
-      title="Add or replace"
-      description="Integrations can use these. Changes apply right away."
+      title="Add a secret"
+      description="Integrations use these. To replace one, save it again with the same name. Changes apply right away."
       onSave={save}
       unsavedKey={name}
     >

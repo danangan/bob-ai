@@ -33,7 +33,11 @@ export function Skills() {
       {skills && (
         <section className="grid gap-3">
           <h2 className="text-muted-foreground text-sm">Saved skills</h2>
-          {skills.length === 0 && <p className="text-muted-foreground text-sm">No skills yet.</p>}
+          {skills.length === 0 && (
+            <p className="text-muted-foreground text-sm">
+              No skills yet. Add one above to teach the agent how you like a kind of work done.
+            </p>
+          )}
           {skills.map((skill) => (
             <SkillCard key={skill.name} skill={skill} onChanged={refresh} />
           ))}

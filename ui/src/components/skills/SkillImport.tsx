@@ -53,8 +53,8 @@ export function SkillImport({ onExtracted }: { onExtracted: (result: ExtractionR
       <CardHeader>
         <CardTitle>Add skills</CardTitle>
         <CardDescription>
-          The LLM finds the skills, and you review them before they're saved. Only the text of these
-          files is used, not any scripts or other files they mention.
+          The agent reads your files and suggests skills, and you review each one before it's
+          saved. Only the text is used, not any scripts or other files it mentions.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -79,7 +79,7 @@ export function SkillImport({ onExtracted }: { onExtracted: (result: ExtractionR
                 type="file"
                 accept=".md,.mdc,.markdown,.txt"
                 multiple
-                className="h-auto py-2"
+                className="file:bg-secondary file:text-secondary-foreground h-auto py-1.5 file:mr-3 file:h-7 file:rounded-md file:px-3 file:text-sm file:font-medium"
                 disabled={pending}
                 onChange={(e) => setFiles([...(e.target.files ?? [])])}
                 required

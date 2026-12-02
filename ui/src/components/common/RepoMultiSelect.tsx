@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/command'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { settingsPageHref } from '@/hooks/useHashRoute'
 import { usePolling } from '@/hooks/usePolling'
 import { cn } from '@/lib/utils'
 
@@ -23,6 +24,9 @@ interface Props {
   /** Hides the label and sizes the trigger to its content, e.g. for a toolbar. */
   compact?: boolean
 }
+
+// The API's message when the GitHub App isn't set up, which Retry can't fix
+const GITHUB_NOT_SET_UP = /Set up the GitHub App/
 
 const matches = (value: string, search: string) =>
   value.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0
@@ -120,16 +124,25 @@ export function RepoMultiSelect({ label = 'Repositories', value, onChange, compa
           </Command>
         </PopoverContent>
       </Popover>
-      {error && (
-        <div
-          className={cn('text-destructive flex items-center justify-between gap-2', compact ? 'text-xs' : 'text-sm')}
-          role="alert"
-        >
-          <span className="min-w-0 break-words">{error}</span>
-          <Button type="button" variant="outline" size="sm" onClick={refresh}>
-            Retry
-          </Button>
-        </div>
+      {error && GITHUB_NOT_SET_UP.test(error) ? (
+        <p className={cn('text-muted-foreground', compact ? 'px-2.5 text-xs' : 'text-sm')}>
+          Connect GitHub to choose repositories.{' '}
+          <a href={settingsPageHref('general')} className="text-foreground underline underline-offset-2">
+            Open settings
+          </a>
+        </p>
+      ) : (
+        error && (
+          <div
+            className={cn('text-destructive flex items-center justify-between gap-2', compact ? 'text-xs' : 'text-sm')}
+            role="alert"
+          >
+            <span className="min-w-0 break-words">{error}</span>
+            <Button type="button" variant="outline" size="sm" onClick={refresh}>
+              Retry
+            </Button>
+          </div>
+        )
       )}
     </div>
   )

@@ -63,12 +63,12 @@ export function SkillReview({ result, savedNames, onChanged, onClose }: Props) {
         </CardTitle>
         <CardDescription>
           The agent follows a skill's instructions, so read them before you save it. Compare them with
-          the source, since the LLM can make mistakes.
+          the source, since suggestions can be wrong.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form className="grid gap-5" onSubmit={submit}>
-          {skills.length === 0 && <p className="text-sm">The LLM didn't find any skills.</p>}
+          {skills.length === 0 && <p className="text-sm">No skills found in these files.</p>}
           {result.problems.length > 0 && (
             <ErrorAlert>
               <p>These files weren't used:</p>

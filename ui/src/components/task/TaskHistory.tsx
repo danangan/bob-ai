@@ -1,5 +1,6 @@
 import { deleteTasks, listTasks } from '@/api'
 import { describeCron } from '@/lib/schedule'
+import { RelativeTime } from '@/components/common/RelativeTime'
 import { HistoryList, type FilterSelect } from '@/components/history/HistoryList'
 import { StatusBadge } from '@/components/task/StatusBadge'
 import { STATUS_LABELS } from '@/lib/status'
@@ -44,16 +45,16 @@ export function TaskHistory({ onDeleted }: { onDeleted: () => void }) {
             <span className="truncate text-sm font-medium">{taskTitle(task)}</span>
             <StatusBadge status={task.status} />
           </div>
-          {task.repo && (
-            <span className="text-muted-foreground truncate text-xs">{task.repo}</span>
+          {task.title && (
+            <p className="text-muted-foreground truncate text-sm">{task.instruction}</p>
           )}
-          <p className="text-muted-foreground line-clamp-2 text-sm">{task.instruction}</p>
-          {task.schedule && (
-            <span className="text-muted-foreground text-xs">{describeCron(task.schedule)}</span>
-          )}
-          <time className="text-muted-foreground text-xs">
-            {new Date(task.created_at).toLocaleString()}
-          </time>
+          <span className="text-muted-foreground truncate text-xs">
+            {task.repos.length > 0 &&
+              `${task.repos[0]}${task.repos.length > 1 ? ` +${task.repos.length - 1}` : ''} · `}
+            {task.schedule ? describeCron(task.schedule) : 'One-time'}
+            {' · Created '}
+            <RelativeTime value={task.created_at} />
+          </span>
         </>
       )}
     />

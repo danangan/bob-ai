@@ -2,10 +2,12 @@ import { useCallback, useState, type ReactNode } from 'react'
 import { listAllIds, MAX_BATCH, type BulkDeleteResult, type Filters, type Page } from '@/api'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { Pagination } from '@/components/common/Pagination'
+import { Plus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAction } from '@/hooks/useAction'
-import { detailHref, type Section } from '@/hooks/useHashRoute'
+import { detailHref, newHref, type Section } from '@/hooks/useHashRoute'
 import { usePages } from '@/hooks/usePages'
 import { BulkActions } from './BulkActions'
 
@@ -83,11 +85,21 @@ export function HistoryResults<T extends { id: string }>({
     <>
       {error && <ErrorAlert>{error}</ErrorAlert>}
       {!items && !error && [0, 1, 2].map((i) => <Skeleton key={i} className="h-20" />)}
-      {items?.length === 0 && (
-        <p className="text-muted-foreground text-sm" role="status">
-          {Object.values(filters).some(Boolean) ? 'No matches.' : emptyText}
-        </p>
-      )}
+      {items?.length === 0 &&
+        (Object.values(filters).some(Boolean) ? (
+          <p className="text-muted-foreground text-sm" role="status">
+            No matches.
+          </p>
+        ) : (
+          <div className="grid justify-items-start gap-3 py-6" role="status">
+            <p className="text-muted-foreground text-sm">{emptyText}</p>
+            <Button asChild size="sm">
+              <a href={newHref(section)}>
+                <Plus /> {section === 'chat' ? 'New chat' : 'New task'}
+              </a>
+            </Button>
+          </div>
+        ))}
       {((items && items.length > 0) || selected.size > 0) && (
         <BulkActions
           section={section}
@@ -120,7 +132,7 @@ export function HistoryResults<T extends { id: string }>({
               </label>
               <a
                 href={detailHref(section, item.id)}
-                className="bg-card hover:bg-muted flex min-w-0 flex-1 flex-col gap-1.5 rounded-2xl p-4 transition-colors"
+                className="bg-card hover:bg-muted flex min-w-0 flex-1 flex-col gap-1 rounded-xl px-4 py-3 transition-colors"
               >
                 {renderItem(item)}
               </a>

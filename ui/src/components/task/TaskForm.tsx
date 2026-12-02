@@ -111,6 +111,8 @@ export function TaskForm({ task, onSaved, onCancel }: Props) {
   })
   const unchanged = initial !== null && JSON.stringify(request) === JSON.stringify(toRequest(initial))
   const canSubmit = instruction.trim() !== '' && !unchanged
+  const disabledReason =
+    instruction.trim() === '' ? 'Add an instruction first.' : unchanged ? 'No changes to save yet.' : null
 
   function changeSchedule(next: Schedule) {
     setCustomCron(null)
@@ -140,9 +142,19 @@ export function TaskForm({ task, onSaved, onCancel }: Props) {
       footer={
         <div className="grid gap-3">
           {error && <ErrorAlert>{error}</ErrorAlert>}
-          <Button type="submit" size="lg" disabled={submitting || !canSubmit}>
-            {task ? (submitting ? 'Saving…' : 'Save changes') : submitting ? 'Submitting…' : 'Create task'}
+          <Button
+            type="submit"
+            size="lg"
+            disabled={submitting || !canSubmit}
+            aria-describedby={disabledReason ? 'submit-reason' : undefined}
+          >
+            {task ? (submitting ? 'Saving…' : 'Save changes') : submitting ? 'Creating…' : 'Create task'}
           </Button>
+          {disabledReason && (
+            <p id="submit-reason" className="text-muted-foreground text-center text-xs">
+              {disabledReason}
+            </p>
+          )}
           {onCancel && (
             <Button type="button" variant="outline" size="lg" disabled={submitting} onClick={onCancel}>
               Cancel

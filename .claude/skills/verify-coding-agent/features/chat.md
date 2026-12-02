@@ -21,7 +21,7 @@ A user can chat with the agent, see the tools it used and any failures, copy, re
 
 - Choose `New chat` in the sidebar, then choose `Send` or press Enter.
 - Choose a chat under `Recent chats` in the sidebar.
-- Choose `History`, `Chat`, then a chat.
+- Choose `Chats`, then a chat.
 
 ## Driving it with verify.mjs
 
@@ -41,10 +41,10 @@ Steps:
 - **Check the saved data.** Run `v db "SELECT role, content, status, steps FROM chat_messages ORDER BY id"` and `v logs llm`. The database has eight messages. The assistant's statuses are `success`, `success`, `failed` and `failed`, and only the first reply has a step. The log has two `calc` requests, one `title`, one `plain` and two `fail`, all with `verify-model-2`.
 - **Stop a reply.** Run `v fill "Message" "Take your time [slow]"`, `v press Enter`, `v wait "Working…" 30`, `v click button "Chat options"`, `v wait "A chat can't be deleted during a reply"`, `v capture chat/delete-disabled`, `v press Escape`, `v click button "Stop"`, `v wait "Stopping…"`, `v capture chat/stopping`, `v wait "Retry" 150`, `v capture chat/stopped` and `v db "SELECT status FROM chat_messages ORDER BY id DESC LIMIT 1"`. During the reply, `Delete` is disabled and says why. `Send` turns into `Stop`, then `Stopping…`. `status` is `cancelled`.
 - **Rename it.** Run `v click button "Chat options"`, `v click button "Rename"`, `v fill "Title" "Calculator check"`, `v capture chat/rename`, `v click button "Save"`, `v wait "Calculator check"` and `v db "SELECT title FROM chats"`. The sidebar shows the new title. The chat page has no visible title. `title` is `Calculator check`.
-- **Reopen from history.** Choose `History`, `Chat`, then the chat. Run `v click link "Chat"`, `v open "Calculator check"`, `v wait "Stub reply: calculator returned 42"` and `v capture chat/history`. The saved messages are shown.
+- **Reopen from history.** Choose `Chats`, then the chat. Run `v click link "Chats"`, `v open "Calculator check"`, `v wait "Stub reply: calculator returned 42"` and `v capture chat/history`. The saved messages are shown.
 - **Reopen from recent chats.** Open a new chat, then the recent one. Run `v click link "New chat"`, `v click link "Calculator check"` and `v wait "Stub reply: calculator returned 42"`. The same chat opens.
 - **Delete it.** Choose `Chat options`, `Delete`, then confirm. Run `v click button "Chat options"`, `v click button "Delete"`, `v wait "Delete this chat?"`, `v capture chat/delete-confirm`, `v click button "Delete"` and `v wait "Choose a repository to let the agent work on it"`. The new chat page opens.
-- **Check it was deleted.** Open the history. Run `v click link "Chat"`, `v wait "No chats yet."`, `v capture chat/deleted` and `v db "SELECT (SELECT COUNT(*) FROM chats) AS chats, (SELECT COUNT(*) FROM chat_messages) AS messages"`. The history is empty and both counts are 0.
+- **Check it was deleted.** Open the history. Run `v click link "Chats"`, `v wait "No chats yet."`, `v capture chat/deleted` and `v db "SELECT (SELECT COUNT(*) FROM chats) AS chats, (SELECT COUNT(*) FROM chat_messages) AS messages"`. The history is empty and both counts are 0.
 
 ## Gotchas
 

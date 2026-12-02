@@ -1,4 +1,4 @@
-import { History, ListPlus, Settings, Sparkles, SquarePen } from 'lucide-react'
+import { ListChecks, ListPlus, MessagesSquare, Settings, Sparkles, SquarePen } from 'lucide-react'
 import type { ChatSummary, Task } from '@/api'
 import { StatusIcon } from '@/components/task/StatusIcon'
 import { historyHref, newHref, settingsPageHref, skillsHref, type Route } from '@/hooks/useHashRoute'
@@ -45,14 +45,12 @@ export function SidebarContent({
           <SidebarLink href={newHref('task')} active={newSection === 'task'}>
             <ListPlus /> New task
           </SidebarLink>
-          <SidebarMenu
-            label="History"
-            Icon={History}
-            links={[
-              { label: 'Chat', href: historyHref('chat'), active: historySection === 'chat' },
-              { label: 'Task', href: historyHref('task'), active: historySection === 'task' },
-            ]}
-          />
+          <SidebarLink href={historyHref('chat')} active={historySection === 'chat'}>
+            <MessagesSquare /> Chats
+          </SidebarLink>
+          <SidebarLink href={historyHref('task')} active={historySection === 'task'}>
+            <ListChecks /> Tasks
+          </SidebarLink>
           <SidebarLink href={skillsHref} active={route.section === 'skills'}>
             <Sparkles /> Skills
           </SidebarLink>

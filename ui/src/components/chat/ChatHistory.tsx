@@ -1,4 +1,5 @@
 import { deleteChats, listChats } from '@/api'
+import { RelativeTime } from '@/components/common/RelativeTime'
 import { HistoryList, type FilterSelect } from '@/components/history/HistoryList'
 
 const SELECTS: FilterSelect[] = [
@@ -29,10 +30,10 @@ export function ChatHistory({ onDeleted }: { onDeleted: () => void }) {
       renderItem={(chat) => (
         <>
           <span className="truncate text-sm font-medium">{chat.title}</span>
-          {chat.repo && <span className="text-muted-foreground truncate text-sm">{chat.repo}</span>}
-          <time className="text-muted-foreground text-xs">
-            {new Date(chat.updated_at).toLocaleString()}
-          </time>
+          <span className="text-muted-foreground truncate text-xs">
+            {chat.repo && `${chat.repo} · `}
+            <RelativeTime value={chat.updated_at} />
+          </span>
         </>
       )}
     />

@@ -22,6 +22,8 @@ interface Props {
 
 const firstLine = (text: string) => text.trim().split('\n', 1)[0].replace(/[*_`#]/g, '')
 
+const RESULTS_BLOCK = /```results\s*\n[\s\S]*?```/
+
 export function RunItem({ run, active, defaultOpen }: Props) {
   // Follows defaultOpen, such as when a newer run starts, until the user toggles it
   const [toggled, setToggled] = useState<boolean | null>(null)
@@ -30,6 +32,8 @@ export function RunItem({ run, active, defaultOpen }: Props) {
   const [selected, setSelected] = useState<Tab | null>()
   const detailsId = useId()
   const failed = run.status === 'failed'
+  // The receipt shows the parsed outcomes, so the raw block isn't repeated
+  const text = run.result && run.results.length > 0 ? run.result.replace(RESULTS_BLOCK, '').trim() : run.result
 
   const tabs: { value: Tab; label: string }[] = [{ value: 'logs', label: 'Logs' }]
   if (active) tabs.unshift({ value: 'activity', label: 'Activity' })
@@ -54,8 +58,8 @@ export function RunItem({ run, active, defaultOpen }: Props) {
         />
         <StatusBadge status={run.status} />
         <span className="min-w-0 flex-1 truncate text-sm">
-          {run.result && !open ? (
-            <span className="text-muted-foreground">{firstLine(run.result)}</span>
+          {text && !open ? (
+            <span className="text-muted-foreground">{firstLine(text)}</span>
           ) : (
             <span className="text-muted-foreground">
               Started <RelativeTime value={run.started_at} />
@@ -87,11 +91,11 @@ export function RunItem({ run, active, defaultOpen }: Props) {
             tab === 'result' &&
             (failed ? (
               <pre className="bg-destructive/10 text-destructive rounded-xl p-4 text-sm break-words whitespace-pre-wrap">
-                <Linkify text={run.result} />
+                <Linkify text={text ?? ''} />
               </pre>
             ) : (
               <div className="bg-muted min-w-0 rounded-xl p-4">
-                <Markdown text={run.result} />
+                <Markdown text={text ?? ''} />
               </div>
             ))}
           {tab === 'activity' && <RunActivity run={run} />}
