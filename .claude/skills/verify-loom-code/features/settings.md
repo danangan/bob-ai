@@ -28,8 +28,8 @@ Steps:
 - **Check the key is hidden.** Reload the page. Run `v reload`, `v wait "LLM server"`, `v capture settings/reloaded`, `v api GET /config` and `v db "SELECT config LIKE '%verify-key-2%' AS key_is_plaintext FROM user_config"`. The field only shows asterisks, the API doesn't return the key, and `key_is_plaintext` is 0.
 - **Use the new key.** Send a chat message. Run `v click link "New chat"`, `v fill "Message" "Check the key"`, `v click button "Send"`, `v wait "Stub reply: ok" 30`, `v capture settings/key-used` and `v logs llm`. The chat gets a reply. Its `/v1/chat/completions` request has `Bearer verify-key-2`.
 - **Change only the URL.** Enter another URL without a key and press Enter. Run `v click link "General"`, `v wait "LLM server"`, `v fill "API URL" "http://127.0.0.1:9/v1"`, `v press Enter`, `v capture settings/url-needs-key` and `v api GET /config`. The key field no longer has asterisks, and the API still has the original URL.
-- **See the sandbox warning.** Clear the checkbox, but don't save. Run `v click checkbox "Run tasks in a Lima VM"`, `v wait "The agent will run commands directly on this computer"` and `v capture settings/sandbox-warning`. The warning is shown.
-- **Discard the change.** Reload the page. Run `v reload`, `v wait "LLM server"`, `v gone "The agent will run commands directly on this computer"`, `v capture settings/sandbox-on` and `v api GET /config`. The checkbox is selected again, and the API still has the sandbox on.
+- **See the sandbox warning.** Clear the checkbox, but don't save. Run `v click checkbox "Enable sandbox mode"`, `v wait "Without the sandbox, the agent runs directly on your computer"` and `v capture settings/sandbox-warning`. The warning is shown.
+- **Discard the change.** Reload the page. Run `v reload`, `v wait "LLM server"`, `v gone "Without the sandbox, the agent runs directly on your computer"`, `v capture settings/sandbox-on` and `v api GET /config`. The checkbox is selected again, and the API still has the sandbox on.
 
 ## Gotchas
 

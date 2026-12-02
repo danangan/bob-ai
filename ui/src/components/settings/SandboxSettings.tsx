@@ -1,6 +1,7 @@
+import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { updateSandboxConfig, type SandboxConfig } from '@/api'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { SettingsCard } from './SettingsCard'
@@ -21,23 +22,41 @@ export function SandboxSettings({ saved, onSaved }: Props) {
   return (
     <SettingsCard
       title="Sandbox"
-      description="Where the agent runs commands. Changes apply to tasks that haven't started yet."
+      description="By default, your loom agent works inside a sandbox: an isolated virtual machine on this computer. Changes apply to tasks and replies that haven't started yet."
       onSave={save}
     >
-      <Label htmlFor="sandbox-enabled">
-        <Checkbox
-          id="sandbox-enabled"
-          checked={enabled}
-          onChange={(e) => setEnabled(e.target.checked)}
-        />
-        Run tasks in a Lima VM
-      </Label>
+      <div className="grid gap-1">
+        <Label htmlFor="sandbox-enabled">
+          <Checkbox
+            id="sandbox-enabled"
+            checked={enabled}
+            aria-describedby="sandbox-help"
+            onChange={(e) => setEnabled(e.target.checked)}
+          />
+          Enable sandbox mode
+        </Label>
+        <p id="sandbox-help" className="text-muted-foreground pl-6 text-sm">
+          Commands, installs and code from repositories run in the virtual machine, away from your
+          files and keys. It takes a moment to start.
+        </p>
+      </div>
       {!enabled && (
         <Alert variant="destructive">
+          <TriangleAlert />
+          <AlertTitle>Without the sandbox, the agent runs directly on your computer</AlertTitle>
           <AlertDescription>
-            The agent will run commands directly on this computer, starting in a folder in
-            ~/.loom-code/sandbox. It isn't limited to that folder: it can read, change or delete anything
-            you can, including your saved keys. Only use this with repositories and models you trust.
+            <ul className="list-disc space-y-1 pl-4">
+              <li>
+                It can read, change or delete any file you can, including SSH keys, cloud
+                credentials and saved tokens.
+              </li>
+              <li>Code from repositories, such as install scripts and tests, runs with your permissions.</li>
+              <li>
+                An instruction hidden in a repository, issue or web page could make it do something
+                you didn't intend.
+              </li>
+            </ul>
+            <p className="mt-2">Only turn it off for repositories and models you trust.</p>
           </AlertDescription>
         </Alert>
       )}
