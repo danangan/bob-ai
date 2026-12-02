@@ -377,7 +377,8 @@ def test_upgrade_from_version_3_keeps_everything(path, backup, status):
     upgrade(path)
 
     assert dump(backup) == before
-    with_repos = [(*row, "[]") for row in tasks_before]
+    # Added by the upgrade: repos, and the default 15-minute timeout
+    with_repos = [(*row, "[]", 15) for row in tasks_before]
     assert execute(path, "SELECT rowid, * FROM tasks") == with_repos
     assert execute(path, "SELECT * FROM runs") == runs_before
     assert execute(path, "PRAGMA integrity_check") == [("ok",)]

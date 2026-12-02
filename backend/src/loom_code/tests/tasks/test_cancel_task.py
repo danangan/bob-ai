@@ -217,3 +217,29 @@ def test_cancel_api_rejects_finished_and_missing_tasks(client, task_store):
     assert client.post("/tasks/id/cancel").status_code == 404
     task_store.statuses["id"] = TaskStatus.SUCCESS
     assert client.post("/tasks/id/cancel").status_code == 409
+
+
+def test_a_run_past_its_timeout_is_killed_and_fails(tasks, runs, run, tmp_path):
+    pid_file = tmp_path / "pid"
+    at_discard = []
+
+    def discard(id):
+        at_discard.append((id, group_members(group)))
+
+    thread = Thread(
+        target=execute_run,
+        args=(run.id, [sys.executable, "-c", RUN_COMMAND, str(pid_file)], runs, discard),
+        kwargs={"timeout_minutes": 0.02},
+    )
+    thread.start()
+    wait_until(lambda: pid_file.exists() and pid_file.read_text())
+    group = os.getpgid(int(pid_file.read_text()))
+    thread.join(10)
+    assert not thread.is_alive()
+    assert at_discard == [(run.id, [])]
+    saved = runs.list_runs(run.task_id, 1)["items"][0]
+    assert saved["status"] == TaskStatus.FAILED
+    assert saved["result"] == (
+        "Stopped after the 0.02-minute timeout. You can change it in the task's advanced"
+        " settings."
+    )

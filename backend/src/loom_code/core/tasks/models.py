@@ -18,6 +18,10 @@ CronSchedule = Annotated[str, AfterValidator(check_cron)]
 Timezone = Annotated[str, AfterValidator(check_timezone)]
 
 
+DEFAULT_TIMEOUT_MINUTES = 15
+MAX_TIMEOUT_MINUTES = 12 * 60
+
+
 class TaskRequest(BaseModel):
     title: (
         Annotated[
@@ -47,6 +51,12 @@ class TaskRequest(BaseModel):
         default=None,
         min_length=1,
         description="Defaults to the first model the LLM server lists",
+    )
+    timeout_minutes: int = Field(
+        default=DEFAULT_TIMEOUT_MINUTES,
+        ge=1,
+        le=MAX_TIMEOUT_MINUTES,
+        description="A run that takes longer is stopped and fails",
     )
     schedule: CronSchedule | None = Field(
         default=None,

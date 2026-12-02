@@ -1,4 +1,4 @@
-import { CalendarClock, FolderGit2, Pencil, Sparkles } from 'lucide-react'
+import { CalendarClock, FolderGit2, Pencil, Sparkles, Timer } from 'lucide-react'
 import { useCallback, useEffect, type ReactNode } from 'react'
 import { getTask, isActive, listModels, type Task } from '@/api'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
@@ -150,6 +150,9 @@ export function TaskDetail({ id, onChanged, onDeleted }: Props) {
           </Fact>
           <Fact icon={<Sparkles />} label="Model">
             <ModelName task={task} />
+          </Fact>
+          <Fact icon={<Timer />} label="Timeout">
+            {task.timeout_minutes} {task.timeout_minutes === 1 ? 'minute' : 'minutes'}
           </Fact>
           {task.schedule && (
             <Fact icon={<CalendarClock />} label="Schedule">

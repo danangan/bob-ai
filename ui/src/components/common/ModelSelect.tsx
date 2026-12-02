@@ -1,28 +1,21 @@
-import type { ModelList } from "@/api";
-import { Button } from "@/components/ui/button";
-import { settingsPageHref } from "@/hooks/useHashRoute";
-import { modelProblem } from "@/lib/models";
-import { cn } from "@/lib/utils";
-import { RemoteSelect } from "./RemoteSelect";
+import type { ModelList } from '@/api'
+import { Button } from '@/components/ui/button'
+import { settingsPageHref } from '@/hooks/useHashRoute'
+import { modelProblem } from '@/lib/models'
+import { cn } from '@/lib/utils'
+import { RemoteSelect } from './RemoteSelect'
 
 interface Props {
-  models: ModelList | null;
-  value: string;
-  onChange: (model: string) => void;
-  error: string | null;
-  onRetry: () => void;
-  compact?: boolean;
+  models: ModelList | null
+  value: string
+  onChange: (model: string) => void
+  error: string | null
+  onRetry: () => void
+  compact?: boolean
 }
 
-export function ModelSelect({
-  models,
-  value,
-  onChange,
-  error,
-  onRetry,
-  compact,
-}: Props) {
-  const problem = modelProblem(models);
+export function ModelSelect({ models, value, onChange, error, onRetry, compact }: Props) {
+  const problem = modelProblem(models)
   if (problem) {
     return (
       <div className="grid gap-2">
@@ -30,33 +23,26 @@ export function ModelSelect({
         <div
           role="alert"
           className={cn(
-            "flex flex-wrap items-center gap-x-2 gap-y-1",
-            compact ? "px-2.5 text-xs" : "text-sm",
-            models?.problem === "unreachable"
-              ? "text-destructive"
-              : "text-muted-foreground",
+            'flex flex-wrap items-center gap-x-2 gap-y-1',
+            compact ? 'px-2.5 text-xs' : 'text-sm',
+            models?.problem === 'unreachable' ? 'text-destructive' : 'text-muted-foreground',
           )}
         >
           <span>{problem}</span>
-          <a
-            href={settingsPageHref("general")}
-            className="text-foreground underline underline-offset-2"
-          >
+          <a href={settingsPageHref('general')} className="text-foreground underline underline-offset-2">
             Open settings
           </a>
-          {models?.problem === "unreachable" && (
+          {models?.problem === 'unreachable' && (
             <Button type="button" variant="ghost" size="xs" onClick={onRetry}>
               Retry
             </Button>
           )}
         </div>
       </div>
-    );
+    )
   }
 
-  const names = models
-    ? [...new Set([models.default, ...models.models].filter((m) => m !== null))]
-    : [];
+  const names = models ? [...new Set([models.default, ...models.models].filter((m) => m !== null))] : []
   return (
     <RemoteSelect
       id="model"
@@ -73,5 +59,5 @@ export function ModelSelect({
       onRetry={onRetry}
       compact={compact}
     />
-  );
+  )
 }

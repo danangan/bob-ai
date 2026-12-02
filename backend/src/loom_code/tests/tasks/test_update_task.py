@@ -150,3 +150,18 @@ def test_invalid_updates_are_rejected(client, task_store, change):
 
 def test_updating_a_missing_task_returns_404(client):
     assert client.patch("/tasks/missing", json=EDIT).status_code == 404
+
+
+def test_the_timeout_defaults_to_15_minutes_and_runs_carry_it(path, store):
+    task_id = store.create_task(ORIGINAL)
+    assert store.get_task(task_id)["timeout_minutes"] == 15
+    update(store, task_id, instruction="Fix the bug", timeout_minutes=90)
+    assert store.get_task(task_id)["timeout_minutes"] == 90
+    run = RunStore(path).start_next_run()
+    assert run.timeout_minutes == 90
+
+
+@pytest.mark.parametrize("minutes", [0, -1, 721])
+def test_the_timeout_must_be_1_to_720_minutes(minutes):
+    with pytest.raises(ValueError):
+        TaskRequest(instruction="Fix", timeout_minutes=minutes)

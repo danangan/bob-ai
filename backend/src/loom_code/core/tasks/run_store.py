@@ -24,6 +24,7 @@ class RunInput:
     repos: list[str]
     model: str | None
     system_prompt: str | None
+    timeout_minutes: int
 
 
 def _next_run_at(task: sqlite3.Row) -> str | None:
@@ -64,6 +65,7 @@ class RunStore(TaskDatabase):
             repos=json.loads(task["repos"]),
             model=task["model"],
             system_prompt=task["system_prompt"],
+            timeout_minutes=task["timeout_minutes"],
         )
 
     def get_task_model(self, task_id: str) -> str:
@@ -88,7 +90,7 @@ class RunStore(TaskDatabase):
         with self._connect() as conn:
             row = conn.execute(
                 "SELECT runs.id, task_id, instruction, repo, repos, model,"
-                " system_prompt"
+                " system_prompt, timeout_minutes"
                 " FROM runs JOIN tasks ON tasks.id = task_id WHERE runs.id = ?",
                 (run_id,),
             ).fetchone()

@@ -35,12 +35,17 @@ const MAX_PROMPT_CHARS = 20_000
 
 const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
+const DEFAULT_TIMEOUT_MINUTES = 15
+const MAX_TIMEOUT_MINUTES = 12 * 60
+
 interface Values {
   title: string
   instruction: string
   systemPrompt: string
   repos: Repository[]
   model: string | undefined
+  /** As typed, so the field can be empty while editing */
+  timeoutMinutes: string
   cron: string | null
   timezone: string
 }
@@ -56,6 +61,7 @@ function toRequest(values: Values): TaskRequest {
       repos: repos.map((r) => r.full_name),
     }),
     model: values.model,
+    timeout_minutes: Number(values.timeoutMinutes),
     ...(values.cron && { schedule: values.cron, timezone: values.timezone }),
   }
 }
@@ -67,6 +73,7 @@ function initialValues(task: Task): Values {
     systemPrompt: task.system_prompt ?? '',
     repos: task.repos.map((full_name) => ({ full_name, default_branch: '' })),
     model: task.model ?? undefined,
+    timeoutMinutes: String(task.timeout_minutes),
     cron: task.schedule,
     timezone: task.timezone ?? browserTimezone,
   }
@@ -89,6 +96,9 @@ export function TaskForm({ models, refreshModels, task, onSaved, onCancel }: Pro
   const [systemPrompt, setSystemPrompt] = useState(initial?.systemPrompt ?? '')
   const [repos, setRepos] = useState<Repository[]>(initial?.repos ?? [])
   const [selectedModel, setSelectedModel] = useState<string | null>(initial?.model ?? null)
+  const [timeoutMinutes, setTimeoutMinutes] = useState(
+    initial?.timeoutMinutes ?? String(DEFAULT_TIMEOUT_MINUTES),
+  )
   const model = selectedModel ?? models.default ?? undefined
   const [type, setType] = useState<TaskType>(initial?.cron ? 'scheduled' : 'one-time')
   const [schedule, setSchedule] = useState(
@@ -107,12 +117,21 @@ export function TaskForm({ models, refreshModels, task, onSaved, onCancel }: Pro
     systemPrompt,
     repos,
     model,
+    timeoutMinutes,
     cron: type === 'scheduled' ? (customCron ?? toCron(schedule)) : null,
     timezone,
   })
   const unchanged = initial !== null && JSON.stringify(request) === JSON.stringify(toRequest(initial))
+  const timeout = Number(timeoutMinutes)
+  const timeoutValid = /^\d+$/.test(timeoutMinutes) && timeout >= 1 && timeout <= MAX_TIMEOUT_MINUTES
   const disabledReason =
-    instruction.trim() === '' ? 'Add an instruction first.' : unchanged ? 'No changes to save yet.' : null
+    instruction.trim() === ''
+      ? 'Add an instruction first.'
+      : !timeoutValid
+        ? `Set a timeout from 1 to ${MAX_TIMEOUT_MINUTES} minutes.`
+        : unchanged
+          ? 'No changes to save yet.'
+          : null
   const canSubmit = disabledReason === null
 
   function changeSchedule(next: Schedule) {
@@ -223,9 +242,35 @@ export function TaskForm({ models, refreshModels, task, onSaved, onCancel }: Pro
             required
           />
         </div>
-        <details open={Boolean(initial?.systemPrompt) || undefined}>
+        <details
+          open={
+            Boolean(initial?.systemPrompt) ||
+            (initial !== null && initial.timeoutMinutes !== String(DEFAULT_TIMEOUT_MINUTES)) ||
+            undefined
+          }
+        >
           <summary className="cursor-pointer text-sm font-medium">Advanced</summary>
           <div className="mt-4 grid gap-2">
+            <Label htmlFor="timeout">Timeout (minutes)</Label>
+            <Input
+              id="timeout"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_TIMEOUT_MINUTES}
+              step={1}
+              value={timeoutMinutes}
+              onChange={(e) => setTimeoutMinutes(e.target.value)}
+              aria-describedby="timeout-help"
+              aria-invalid={!timeoutValid || undefined}
+              className="w-32"
+            />
+            <p id="timeout-help" className="text-muted-foreground text-sm">
+              A run that takes longer is stopped and marked as failed. {DEFAULT_TIMEOUT_MINUTES}{' '}
+              minutes by default, up to {MAX_TIMEOUT_MINUTES / 60} hours.
+            </p>
+          </div>
+          <div className="mt-6 grid gap-2">
             <Label htmlFor="system-prompt">System prompt (optional)</Label>
             <Textarea
               id="system-prompt"

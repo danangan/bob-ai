@@ -166,7 +166,11 @@ def worker():
         run_store,
         ChatStore(config.database_path),
         lambda run: execute_run(
-            run.id, _run_command(run.id), run_store, _discard_sandbox
+            run.id,
+            _run_command(run.id),
+            run_store,
+            _discard_sandbox,
+            run.timeout_minutes,
         ),
         _discard_sandbox,
     )

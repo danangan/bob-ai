@@ -5,6 +5,7 @@ import os
 import signal
 import sqlite3
 import subprocess
+import time
 from collections.abc import Callable
 
 from ..tasks.run_store import RunStore
@@ -37,10 +38,13 @@ def execute_run(
     command: list[str],
     run_store: RunStore,
     discard_sandbox: Callable[[str], None],
+    timeout_minutes: float | None = None,
 ):
     """Waits for the command, which must save the run's result, and kills it if the
-    run is cancelled. The command must also stop when its stdin closes, which happens
-    if this process dies."""
+    run is cancelled or takes longer than timeout_minutes. The command must also stop
+    when its stdin closes, which happens if this process dies."""
+    deadline = None if timeout_minutes is None else time.monotonic() + timeout_minutes * 60
+    timed_out = False
     process = subprocess.Popen(
         command,
         stdin=subprocess.PIPE,
@@ -51,6 +55,9 @@ def execute_run(
         # Not wait(), which would close stdin
         while process.poll() is None:
             if _is_cancelling(run_id, run_store):
+                break
+            if deadline is not None and time.monotonic() >= deadline:
+                timed_out = True
                 break
             try:
                 process.wait(POLL_SECONDS)
@@ -69,5 +76,8 @@ def execute_run(
             logger.exception("Failed to delete the sandbox of run %s", run_id)
     # Does nothing if it saved its result. There are no other unfinished runs.
     run_store.end_interrupted_runs(
-        f"The run's process stopped unexpectedly (exit code {process.returncode})"
+        f"Stopped after the {timeout_minutes:g}-minute timeout. You can change it in the"
+        " task's advanced settings."
+        if timed_out
+        else f"The run's process stopped unexpectedly (exit code {process.returncode})"
     )

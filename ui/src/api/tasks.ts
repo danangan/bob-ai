@@ -16,6 +16,7 @@ export interface Task {
   repo: string | null
   repos: string[]
   model: string | null
+  timeout_minutes: number
   status: TaskStatus
   /** Cron, or null for a one-time task. */
   schedule: string | null
@@ -45,6 +46,8 @@ export interface TaskRequest {
   repo?: string
   repos?: string[]
   model?: string
+  /** 1 to 720, 15 by default */
+  timeout_minutes?: number
   schedule?: string
   timezone?: string
 }

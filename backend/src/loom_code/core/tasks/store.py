@@ -7,7 +7,8 @@ from .models import RunStatus, TaskRequest, TaskStatus
 from .schedule import next_run
 
 COLUMNS = (
-    f"id, title, instruction, system_prompt, repo, repos, model, {STATUS} AS status,"
+    f"id, title, instruction, system_prompt, repo, repos, model, timeout_minutes,"
+    f" {STATUS} AS status,"
     " schedule, timezone, next_run_at, created_at, updated_at"
 )
 
@@ -142,6 +143,7 @@ def _editable_fields(task: TaskRequest) -> dict:
         # Unused: the agent works from each repository's default branch
         "base_branch": None,
         "model": task.model,
+        "timeout_minutes": task.timeout_minutes,
         "schedule": task.schedule,
         "timezone": task.timezone if task.schedule else None,
         "next_run_at": to_text(next_run(task.schedule, task.timezone))

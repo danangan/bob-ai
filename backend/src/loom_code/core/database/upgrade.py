@@ -43,6 +43,8 @@ def upgrade(path: Path):
                     _chat_cancelling(conn)
                 if _version(conn) < 7:
                     _task_repos(conn)
+                if _version(conn) < 8:
+                    _task_timeout(conn)
                 conn.execute(f"PRAGMA user_version = {VERSION}")
             conn.execute("COMMIT")
         except BaseException:
@@ -171,6 +173,14 @@ def _rename_plugins(conn: sqlite3.Connection):
         conn.execute("ALTER TABLE plugins RENAME TO integrations")
         conn.execute(
             "ALTER TABLE integrations RENAME COLUMN plugin_id TO integration_id"
+        )
+
+
+def _task_timeout(conn: sqlite3.Connection):
+    if "timeout_minutes" not in _columns(conn, "tasks"):
+        conn.execute(
+            "ALTER TABLE tasks ADD COLUMN timeout_minutes INTEGER NOT NULL DEFAULT 15"
+            " CHECK (timeout_minutes > 0)"
         )
 
 
