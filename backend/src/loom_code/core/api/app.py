@@ -9,7 +9,7 @@ from ..chats.api import ChatStoreProtocol, create_chat_router
 from ..git.github import GitHubUnavailableError
 from ..git.models import Repository
 from ..integrations.api import IntegrationManagerProtocol, create_integration_router
-from ..llm import LLMUnavailableError, resolve_default_model
+from ..llm import LLMNotConfiguredError, LLMUnavailableError, resolve_default_model
 from ..settings.api import UserConfigStoreProtocol, create_config_router
 from ..settings.models import ModelList
 from ..skills.api import SkillExtractorProtocol, SkillStoreProtocol, create_skill_router
@@ -74,12 +74,18 @@ def create_app(
 
     @router.get("/models")
     def list_models() -> ModelList:
+        # Also the health check: it reaches the LLM server with the saved key
         try:
             models = llm_client.list_models()
         except LLMUnavailableError as e:
-            # Not a 502, so the UI can still show the default
+            problem = (
+                "not_configured" if isinstance(e, LLMNotConfiguredError) else "unreachable"
+            )
             return ModelList(
-                default=default_model, models=[], error=f"Could not list models: {e}"
+                default=None,
+                models=[],
+                error=f"Could not list models: {e}",
+                problem=problem,
             )
         return ModelList(
             default=resolve_default_model(default_model, models), models=models

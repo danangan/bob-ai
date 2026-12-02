@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useAction } from '@/hooks/useAction'
 import { usePolling } from '@/hooks/usePolling'
 import { fromCron, toCron, type Schedule } from '@/lib/schedule'
+import { modelProblem } from '@/lib/models'
 import { ModelSelect } from '@/components/common/ModelSelect'
 import { RepoMultiSelect } from '@/components/common/RepoMultiSelect'
 import { SchedulePicker } from './SchedulePicker'
@@ -88,7 +89,7 @@ export function TaskForm({ task, onSaved, onCancel }: Props) {
   const [repos, setRepos] = useState<Repository[]>(initial?.repos ?? [])
   const { data: models, error: modelsError, refresh: refreshModels } = usePolling(listModels, null)
   const [selectedModel, setSelectedModel] = useState<string | null>(initial?.model ?? null)
-  const model = selectedModel ?? models?.default
+  const model = selectedModel ?? models?.default ?? undefined
   const [type, setType] = useState<TaskType>(initial?.cron ? 'scheduled' : 'one-time')
   const [schedule, setSchedule] = useState(
     () => (initial?.cron && fromCron(initial.cron, DEFAULT_SCHEDULE)) || DEFAULT_SCHEDULE,
@@ -110,9 +111,12 @@ export function TaskForm({ task, onSaved, onCancel }: Props) {
     timezone,
   })
   const unchanged = initial !== null && JSON.stringify(request) === JSON.stringify(toRequest(initial))
-  const canSubmit = instruction.trim() !== '' && !unchanged
+  // An edited task keeps its model, so only a new one needs the LLM server now
+  const llmProblem = task ? null : modelProblem(models)
   const disabledReason =
-    instruction.trim() === '' ? 'Add an instruction first.' : unchanged ? 'No changes to save yet.' : null
+    llmProblem ??
+    (instruction.trim() === '' ? 'Add an instruction first.' : unchanged ? 'No changes to save yet.' : null)
+  const canSubmit = disabledReason === null
 
   function changeSchedule(next: Schedule) {
     setCustomCron(null)

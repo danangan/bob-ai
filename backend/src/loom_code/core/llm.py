@@ -12,6 +12,10 @@ class LLMUnavailableError(Exception):
     pass
 
 
+class LLMNotConfiguredError(LLMUnavailableError):
+    pass
+
+
 def resolve_default_model(configured: str, models: list[str]) -> str:
     """Finds the served model for LLM_MODEL, which may omit a suffix such as `:Q4_K_M`."""
     if configured in models or not models:
@@ -39,7 +43,7 @@ class LLMClient:
             with self._create_client() as client:
                 return [model.id for model in client.models.list()]
         except NotConfiguredError as e:
-            raise LLMUnavailableError(str(e)) from e
+            raise LLMNotConfiguredError(str(e)) from e
         except OpenAIError as e:
             raise LLMUnavailableError(str(e)) from e
         except (AttributeError, ValueError) as e:

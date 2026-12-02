@@ -35,7 +35,7 @@ function Fact({ icon, label, children }: { icon: ReactNode; label: string; child
 function ModelName({ task }: { task: Task }) {
   const { data: models } = usePolling(listModels, null)
   if (task.model) return <>{task.model}</>
-  return <>{models ? `${models.default} (default)` : 'Default'}</>
+  return <>{models?.default ? `${models.default} (default)` : 'Default model'}</>
 }
 
 /** One line under the title: what kind of task it is and when it last changed or runs next. */

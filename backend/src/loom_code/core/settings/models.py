@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 import jwt
 from pydantic import (
@@ -11,9 +11,12 @@ from pydantic import (
 
 
 class ModelList(BaseModel):
-    default: str
+    """`default` is None when the LLM server can't be used, and `problem` says why."""
+
+    default: str | None
     models: list[str]
     error: str | None = None
+    problem: Literal["not_configured", "unreachable"] | None = None
 
 
 def _check_private_key(key: SecretStr) -> SecretStr:

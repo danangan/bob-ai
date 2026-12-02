@@ -1,9 +1,11 @@
 import { request } from './client'
 
 export interface ModelList {
-  default: string
+  /** null when the LLM server can't be used */
+  default: string | null
   models: string[]
   error: string | null
+  problem: 'not_configured' | 'unreachable' | null
 }
 
 export interface Repository {

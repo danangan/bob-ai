@@ -5,7 +5,12 @@ from threading import Thread
 import pytest
 
 from loom_code.core.agent.agent import Agent
-from loom_code.core.llm import LLMClient, LLMUnavailableError, resolve_default_model
+from loom_code.core.llm import (
+    LLMClient,
+    LLMNotConfiguredError,
+    LLMUnavailableError,
+    resolve_default_model,
+)
 from loom_code.core.sandbox.workspace import WorkspaceSandboxProvider
 from loom_code.core.settings.models import LLMConfig
 from loom_code.tests.conftest import DEFAULT_MODEL
@@ -47,6 +52,7 @@ def test_list_models(client):
         "default": DEFAULT_MODEL,
         "models": ["model-a", "model-b", DEFAULT_MODEL],
         "error": None,
+        "problem": None,
     }
 
 
@@ -81,14 +87,26 @@ def test_task_uses_configured_model_when_upstream_is_down(
     assert task_store.tasks[0].model == DEFAULT_MODEL
 
 
-def test_list_models_reports_upstream_failure(client, llm_client):
+def test_list_models_reports_upstream_failure_without_a_default(client, llm_client):
     llm_client.error = "Connection error."
     response = client.get("/models")
     assert response.status_code == 200
     assert response.json() == {
-        "default": DEFAULT_MODEL,
+        "default": None,
         "models": [],
         "error": "Could not list models: Connection error.",
+        "problem": "unreachable",
+    }
+
+
+def test_list_models_reports_a_missing_llm_server(client, llm_client):
+    llm_client.error = "Set up the LLM server in Settings"
+    llm_client.error_type = LLMNotConfiguredError
+    assert client.get("/models").json() == {
+        "default": None,
+        "models": [],
+        "error": "Could not list models: Set up the LLM server in Settings",
+        "problem": "not_configured",
     }
 
 
@@ -113,7 +131,7 @@ def test_llm_client_lists_upstream_models(upstream, base_path):
 
 def test_llm_client_uses_new_settings_without_a_restart(upstream, user_config_store):
     llm = LLMClient(user_config_store.get_llm)
-    with pytest.raises(LLMUnavailableError, match="Settings"):
+    with pytest.raises(LLMNotConfiguredError, match="Settings"):
         llm.list_models()
 
     for path in ("/a", "/b"):

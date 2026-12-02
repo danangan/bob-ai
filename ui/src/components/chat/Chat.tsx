@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { cancelChat, getChat, isActive, listModels, sendMessage, updateChatModel } from '@/api'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { ModelSelect } from '@/components/common/ModelSelect'
+import { modelProblem } from '@/lib/models'
 import { PageLayout } from '@/components/page/PageLayout'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePolling } from '@/hooks/usePolling'
@@ -65,7 +66,7 @@ export function Chat({ id, onSent, onDeleted }: Props) {
           {error && <ErrorAlert>Refresh failed: {error}</ErrorAlert>}
           <MessageInput
             onSend={send}
-            disabled={isActive(last.status)}
+            disabled={isActive(last.status) || modelProblem(models) !== null}
             onStop={cancel}
             replyState={replyState}
           />

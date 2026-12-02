@@ -121,11 +121,12 @@ class FakeTaskStore:
 
 class FakeLLMClient:
     error = None
+    error_type = LLMUnavailableError
     models = ("model-a", "model-b", DEFAULT_MODEL)
 
     def list_models(self):
         if self.error:
-            raise LLMUnavailableError(self.error)
+            raise self.error_type(self.error)
         return list(self.models)
 
 
