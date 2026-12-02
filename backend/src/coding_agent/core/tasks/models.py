@@ -6,6 +6,7 @@ from pydantic import (
     BaseModel,
     Field,
     StringConstraints,
+    model_validator,
 )
 
 from ..git.models import RepoName
@@ -28,6 +29,9 @@ class TaskRequest(BaseModel):
     instruction: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
     repo: RepoName | None = Field(
         default=None, description="Only optional with a system prompt"
+    )
+    repos: list[RepoName] = Field(
+        default_factory=list, description="The repositories to work on"
     )
     base_branch: str = "main"
     system_prompt: (
@@ -52,6 +56,15 @@ class TaskRequest(BaseModel):
     timezone: Timezone = Field(
         default="UTC", description="IANA time zone of the schedule"
     )
+
+    @model_validator(mode="after")
+    def _sync_repos(self):
+        if self.repos:
+            self.repo = self.repos[0]
+        elif self.repo:
+            self.repos = [self.repo]
+        return self
+
 
 class RunStatus(StrEnum):
     RUNNING = "running"

@@ -42,6 +42,7 @@ def run_reply(reply: PendingReply, agent: Agent, chat_store: ChatStore):
             lambda: chat_store.get_chat(reply.chat_id)["model"],
             on_step=lambda step: chat_store.add_step(reply.id, step),
             is_stopping=lambda: chat_store.is_reply_cancelling(reply.id),
+            repos=reply.repos,
         )
         if chat_store.is_reply_cancelling(reply.id):
             chat_store.cancel_running_reply(reply.id, str(messages[-1].text))

@@ -38,7 +38,7 @@ class FakeAgent:
         self.calls = []
         self._reply = reply
 
-    def reply(self, chat_id, messages, repo, base_branch, model, on_step, is_stopping=lambda: False):
+    def reply(self, chat_id, messages, repo, base_branch, model, on_step, is_stopping=lambda: False, repos=None):
         self.calls.append((messages, repo, base_branch, model))
         on_step("run_command ls")
         return [*messages, AIMessage(self._reply())]

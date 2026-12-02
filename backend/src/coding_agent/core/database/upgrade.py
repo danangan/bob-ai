@@ -41,6 +41,8 @@ def upgrade(path: Path):
                 _add_instances(conn)
                 if _version(conn) < 6:
                     _chat_cancelling(conn)
+                if _version(conn) < 7:
+                    _task_repos(conn)
                 conn.execute(f"PRAGMA user_version = {VERSION}")
             conn.execute("COMMIT")
         except BaseException:
@@ -169,6 +171,25 @@ def _rename_plugins(conn: sqlite3.Connection):
         conn.execute("ALTER TABLE plugins RENAME TO integrations")
         conn.execute(
             "ALTER TABLE integrations RENAME COLUMN plugin_id TO integration_id"
+        )
+
+
+def _task_repos(conn: sqlite3.Connection):
+    if "repos" not in _columns(conn, "tasks"):
+        conn.execute(
+            "ALTER TABLE tasks ADD COLUMN repos TEXT NOT NULL DEFAULT '[]'"
+            " CHECK (json_valid(repos))"
+        )
+    conn.execute(
+        "UPDATE tasks SET repos = json_array(repo) WHERE repo IS NOT NULL AND repos = '[]'"
+    )
+    if _columns(conn, "chats") and "repos" not in _columns(conn, "chats"):
+        conn.execute(
+            "ALTER TABLE chats ADD COLUMN repos TEXT NOT NULL DEFAULT '[]'"
+            " CHECK (json_valid(repos))"
+        )
+        conn.execute(
+            "UPDATE chats SET repos = json_array(repo) WHERE repo IS NOT NULL AND repos = '[]'"
         )
 
 

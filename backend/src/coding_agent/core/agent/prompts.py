@@ -32,6 +32,14 @@ run_github_command (`git clone {git_base_url}/{repo}.git .`) and check out the b
 call_github_api. Only commit, push, open a pull request, or change anything else on the git \
 host if the instructions or the task ask for it."""
 
+TASK_REPOS_PROMPT = """This task uses several repositories: {repos}. Clone each into its own \
+folder in the sandbox with run_github_command (`git clone {git_base_url}/<repo>.git <repo>`, \
+using the repository's name as the folder), and check out the base branch, {base_branch}. \
+Run git commands inside the right repository's folder. The git host's REST API is at \
+{api_base_url}/repos/<repo>, for call_github_api. Pass the repository a command is for to \
+run_github_command and call_github_api. Only commit, push, open a pull request, or change \
+anything else on the git host if the instructions or the task ask for it."""
+
 CHAT_PROMPT = """You are a senior software engineer and coding expert, chatting with a user. \
 Help with anything about software, such as questions, design, debugging, reviews and writing \
 code. Give clear, practical answers with their trade-offs, and say when you aren't sure. \
@@ -48,5 +56,16 @@ The chat is about the repository {repo}, with base branch {base_branch}. If you 
 files and they aren't in the folder yet, clone it with run_github_command \
 (`git clone {git_base_url}/{repo}.git .`) and check out the base branch. The git host's REST \
 API is at {api_base_url}/repos/{repo}, for call_github_api. Only commit, push, open a pull \
+request, or change anything else on the git host when the user asks you to. If they do, use \
+a new branch."""
+
+CHAT_REPOS_PROMPT = """
+
+The chat is about several repositories: {repos}, with base branch {base_branch}. If you need \
+their files and they aren't in the folder yet, clone each into its own folder with \
+run_github_command (`git clone {git_base_url}/<repo>.git <repo>`, using the repository's name \
+as the folder) and check out the base branch. Run git commands inside the right repository's \
+folder, and pass the repository a command is for to run_github_command and call_github_api. \
+The git host's REST API is at {api_base_url}/repos/<repo>. Only commit, push, open a pull \
 request, or change anything else on the git host when the user asks you to. If they do, use \
 a new branch."""

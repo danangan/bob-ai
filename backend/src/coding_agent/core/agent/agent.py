@@ -31,11 +31,13 @@ from .middleware import (
 from .prompts import (
     CHAT_PROMPT,
     CHAT_REPO_PROMPT,
+    CHAT_REPOS_PROMPT,
     INTEGRATION_PROMPT,
     SANDBOX_PROMPT,
     SKILL_PROMPT,
     TASK_PROMPT,
     TASK_REPO_PROMPT,
+    TASK_REPOS_PROMPT,
 )
 from .tools import create_tools
 
@@ -191,15 +193,38 @@ class Agent:
         )
 
     def _create_task_prompt(
-        self, custom: str | None, repo: str | None, base_branch: str | None
+        self,
+        custom: str | None,
+        repo: str | None,
+        base_branch: str | None,
+        repos: list[str] | None = None,
     ) -> str:
+        repos = repos or ([repo] if repo else [])
+        many = len(repos) > 1
         if custom is None:
-            if repo is None:
+            if not repos:
                 return SANDBOX_PROMPT
+            if many:
+                return "\n\n".join(
+                    [
+                        TASK_PROMPT.format(**self._base_urls),
+                        TASK_REPOS_PROMPT.format(
+                            repos=", ".join(repos),
+                            base_branch=base_branch,
+                            **self._base_urls,
+                        ),
+                    ]
+                )
             return TASK_PROMPT.format(**self._base_urls)
         # Not formatted, since it can have braces
         parts = [custom, SANDBOX_PROMPT]
-        if repo:
+        if many:
+            parts.append(
+                TASK_REPOS_PROMPT.format(
+                    repos=", ".join(repos), base_branch=base_branch, **self._base_urls
+                )
+            )
+        elif repo:
             parts.append(
                 TASK_REPO_PROMPT.format(
                     repo=repo, base_branch=base_branch, **self._base_urls
@@ -216,15 +241,17 @@ class Agent:
         model: str | None = None,
         system_prompt: str | None = None,
         on_log: OnLog = lambda log: None,
+        repos: list[str] | None = None,
     ) -> str:
         """`system_prompt` replaces the default, which needs a repo. Calls on_log with
         the whole system prompt and each message as it's added."""
+        repos = repos or ([repo] if repo else [])
         # Used for the whole task, even if the settings change
         sandbox_provider = self._get_sandbox_provider()
         integration_tools = self._get_integration_tools()
         skills = self._get_skills()
         full_prompt = _join_prompts(
-            self._create_task_prompt(system_prompt, repo, base_branch),
+            self._create_task_prompt(system_prompt, repo, base_branch, repos),
             sandbox_provider.instructions,
             integration_tools,
             skills,
@@ -234,12 +261,12 @@ class Agent:
             full_prompt,
             integration_tools,
             skills,
-            has_repo=repo is not None,
+            has_repo=bool(repos),
             session_id=task_id,
         )
         text = f"Task:\n{instruction}"
-        if repo:
-            text = f"Repository: {repo}\nBase branch: {base_branch}\n\n{text}"
+        if repos:
+            text = f"Repositories: {', '.join(repos)}\nBase branch: {base_branch}\n\n{text}"
         message = HumanMessage(text)
         on_log({"type": "system", "content": full_prompt})
         message_logger = MessageLogger(on_log)
@@ -264,15 +291,21 @@ class Agent:
         model: str,
         on_step: Callable[[str], None],
         is_stopping: Callable[[], bool] = lambda: False,
+        repos: list[str] | None = None,
     ) -> list[BaseMessage]:
         """Returns the messages with the reply added. They may have been summarized.
         Calls on_step with a description of each tool call. Stops at the next step if
         is_stopping becomes true, keeping the work done so far."""
+        repos = repos or ([repo] if repo else [])
         sandbox_provider = self._get_sandbox_provider()
         integration_tools = self._get_integration_tools()
         skills = self._get_skills()
         prompt = CHAT_PROMPT
-        if repo:
+        if len(repos) > 1:
+            prompt += CHAT_REPOS_PROMPT.format(
+                repos=", ".join(repos), base_branch=base_branch, **self._base_urls
+            )
+        elif repo:
             prompt += CHAT_REPO_PROMPT.format(
                 repo=repo, base_branch=base_branch, **self._base_urls
             )
@@ -283,7 +316,7 @@ class Agent:
             ),
             integration_tools,
             skills,
-            has_repo=repo is not None,
+            has_repo=bool(repos),
             # Unlike a task, a chat's first message isn't always the most important
             summarization=SummarizationMiddleware,
             session_id=chat_id,

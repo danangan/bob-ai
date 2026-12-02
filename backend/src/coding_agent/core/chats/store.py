@@ -18,6 +18,7 @@ class PendingReply:
     id: int
     chat_id: str
     repo: str | None
+    repos: list[str]
     base_branch: str | None
     model: str
     history: list[dict]
@@ -35,6 +36,7 @@ class ChatStore(SQLiteStore):
         id TEXT PRIMARY KEY,
         title TEXT NOT NULL,
         repo TEXT,
+        repos TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(repos)),
         base_branch TEXT,
         model TEXT NOT NULL,
         history TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(history)),
@@ -63,12 +65,13 @@ class ChatStore(SQLiteStore):
         title = request.message.splitlines()[0][:MAX_TITLE_CHARS]
         with self._connect() as conn:
             conn.execute(
-                "INSERT INTO chats (id, title, repo, base_branch, model, created_at,"
-                " updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO chats (id, title, repo, repos, base_branch, model, created_at,"
+                " updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     chat_id,
                     title,
                     request.repo,
+                    json.dumps(request.repos),
                     request.base_branch if request.repo else None,
                     model,
                     created_at,
@@ -133,7 +136,7 @@ class ChatStore(SQLiteStore):
     def get_chat(self, chat_id: str) -> dict | None:
         with self._connect() as conn:
             chat = conn.execute(
-                "SELECT id, title, repo, base_branch, model, created_at, updated_at"
+                "SELECT id, title, repo, repos, base_branch, model, created_at, updated_at"
                 " FROM chats WHERE id = ?",
                 (chat_id,),
             ).fetchone()
@@ -145,6 +148,7 @@ class ChatStore(SQLiteStore):
         if chat is None:
             return None
         return dict(chat) | {
+            "repos": json.loads(chat["repos"]),
             "messages": [dict(m) | {"steps": json.loads(m["steps"])} for m in messages]
         }
 
@@ -179,7 +183,7 @@ class ChatStore(SQLiteStore):
             if reply is None:
                 return None
             chat = conn.execute(
-                "SELECT repo, base_branch, model, history FROM chats WHERE id = ?",
+                "SELECT repo, repos, base_branch, model, history FROM chats WHERE id = ?",
                 (reply["chat_id"],),
             ).fetchone()
             new_messages = conn.execute(
@@ -191,6 +195,7 @@ class ChatStore(SQLiteStore):
             id=reply["id"],
             chat_id=reply["chat_id"],
             repo=chat["repo"],
+            repos=json.loads(chat["repos"]),
             base_branch=chat["base_branch"],
             model=chat["model"],
             history=json.loads(chat["history"]),

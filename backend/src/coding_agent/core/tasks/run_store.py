@@ -21,6 +21,7 @@ class RunInput:
     task_id: str
     instruction: str
     repo: str | None
+    repos: list[str]
     base_branch: str | None
     model: str | None
     system_prompt: str | None
@@ -61,6 +62,7 @@ class RunStore(TaskDatabase):
             task_id=task["id"],
             instruction=task["instruction"],
             repo=task["repo"],
+            repos=json.loads(task["repos"]),
             base_branch=task["base_branch"],
             model=task["model"],
             system_prompt=task["system_prompt"],
@@ -87,12 +89,16 @@ class RunStore(TaskDatabase):
     def get_run_input(self, run_id: str) -> RunInput | None:
         with self._connect() as conn:
             row = conn.execute(
-                "SELECT runs.id, task_id, instruction, repo, base_branch, model,"
+                "SELECT runs.id, task_id, instruction, repo, repos, base_branch, model,"
                 " system_prompt"
                 " FROM runs JOIN tasks ON tasks.id = task_id WHERE runs.id = ?",
                 (run_id,),
             ).fetchone()
-        return RunInput(**dict(row)) if row else None
+        if row is None:
+            return None
+        data = dict(row)
+        data["repos"] = json.loads(data["repos"])
+        return RunInput(**data)
 
     def list_runs(self, task_id: str, limit: int, offset: int = 0) -> dict:
         """Returns a page of runs, newest first, and the total number of runs."""

@@ -1,3 +1,4 @@
+import json
 import uuid
 
 from ..database.sqlite import contains, now, to_text
@@ -6,8 +7,8 @@ from .models import RunStatus, TaskRequest, TaskStatus
 from .schedule import next_run
 
 COLUMNS = (
-    f"id, title, instruction, system_prompt, repo, base_branch, model, {STATUS} AS status, schedule,"
-    " timezone, next_run_at, created_at, updated_at"
+    f"id, title, instruction, system_prompt, repo, repos, base_branch, model, {STATUS} AS status,"
+    " schedule, timezone, next_run_at, created_at, updated_at"
 )
 
 
@@ -19,15 +20,16 @@ class TaskStore(TaskDatabase):
         created_at = now()
         with self._connect() as conn:
             conn.execute(
-                "INSERT INTO tasks (id, title, instruction, system_prompt, repo, base_branch, model, queued,"
-                " schedule, timezone, next_run_at, created_at, updated_at)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO tasks (id, title, instruction, system_prompt, repo, repos, base_branch, model,"
+                " queued, schedule, timezone, next_run_at, created_at, updated_at)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     task_id,
                     task.title,
                     task.instruction,
                     task.system_prompt,
                     task.repo,
+                    json.dumps(task.repos),
                     task.base_branch if task.repo else None,
                     task.model,
                     task.schedule is None,
@@ -47,7 +49,7 @@ class TaskStore(TaskDatabase):
             row = conn.execute(
                 f"SELECT {COLUMNS} FROM tasks WHERE id = ?", (task_id,)
             ).fetchone()
-        return dict(row) if row else None
+        return _parse_repos(dict(row)) if row else None
 
     def update_model(self, task_id: str, model: str) -> bool:
         with self._connect() as conn:
@@ -67,7 +69,7 @@ class TaskStore(TaskDatabase):
     ) -> dict:
         """Returns a page of matching tasks, newest first, and the total number of them.
         Searches the title, instruction and repo."""
-        return self._get_page(
+        page = self._get_page(
             COLUMNS,
             f"tasks WHERE {contains('title', 'instruction', 'repo')}"
             f" AND (? IS NULL OR {STATUS} = ?)"
@@ -77,6 +79,8 @@ class TaskStore(TaskDatabase):
             offset,
             (search, search, search, status, status, scheduled, scheduled),
         )
+        page["items"] = [_parse_repos(item) for item in page["items"]]
+        return page
 
     def cancel_task(self, task_id: str) -> bool:
         """Takes a pending task out of the queue, or asks the worker to cancel its run.
@@ -134,3 +138,8 @@ class TaskStore(TaskDatabase):
             )
             conn.execute("DELETE FROM runs WHERE task_id = ?", (task_id,))
         return True
+
+
+def _parse_repos(task: dict) -> dict:
+    task["repos"] = json.loads(task["repos"])
+    return task

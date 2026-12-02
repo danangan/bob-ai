@@ -5,6 +5,7 @@ from pydantic import (
     BaseModel,
     Field,
     StringConstraints,
+    model_validator,
 )
 
 from ..git.models import RepoName
@@ -16,12 +17,21 @@ class ChatMessageRequest(BaseModel):
 
 class ChatRequest(ChatMessageRequest):
     repo: RepoName | None = None
+    repos: list[RepoName] = Field(default_factory=list)
     base_branch: str = "main"
     model: str | None = Field(
         default=None,
         min_length=1,
         description="Defaults to the served model matching LLM_MODEL",
     )
+
+    @model_validator(mode="after")
+    def _sync_repos(self):
+        if self.repos:
+            self.repo = self.repos[0]
+        elif self.repo:
+            self.repos = [self.repo]
+        return self
 
 
 class ReplyStatus(StrEnum):
