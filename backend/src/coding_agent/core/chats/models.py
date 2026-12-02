@@ -10,9 +10,20 @@ from pydantic import (
 
 from ..git.models import RepoName
 
+MAX_TITLE_CHARS = 80
+
 
 class ChatMessageRequest(BaseModel):
     message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class ChatTitleRequest(BaseModel):
+    title: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=MAX_TITLE_CHARS
+        ),
+    ]
 
 
 class ChatRequest(ChatMessageRequest):

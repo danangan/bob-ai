@@ -4,9 +4,11 @@ import uuid
 from dataclasses import dataclass
 
 from ..database.sqlite import SQLiteStore, contains, now
-from .models import ChatRequest, ReplyStatus
+from .models import MAX_TITLE_CHARS, ChatRequest, ReplyStatus
 
-MAX_TITLE_CHARS = 80
+
+def default_title(message: str) -> str:
+    return message.splitlines()[0][:MAX_TITLE_CHARS]
 
 
 class ChatBusyError(Exception):
@@ -62,7 +64,7 @@ class ChatStore(SQLiteStore):
     def create_chat(self, request: ChatRequest, model: str) -> str:
         chat_id = str(uuid.uuid4())
         created_at = now()
-        title = request.message.splitlines()[0][:MAX_TITLE_CHARS]
+        title = default_title(request.message)
         with self._connect() as conn:
             conn.execute(
                 "INSERT INTO chats (id, title, repo, repos, base_branch, model, created_at,"
@@ -130,6 +132,23 @@ class ChatStore(SQLiteStore):
             cur = conn.execute(
                 "UPDATE chats SET model = ?, updated_at = ? WHERE id = ?",
                 (model, now(), chat_id),
+            )
+        return cur.rowcount > 0
+
+    def rename_chat(self, chat_id: str, title: str) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute(
+                "UPDATE chats SET title = ? WHERE id = ?", (title, chat_id)
+            )
+        return cur.rowcount > 0
+
+    def replace_title(self, chat_id: str, old: str, new: str) -> bool:
+        """Returns False if the title isn't `old` anymore, e.g. because the user
+        renamed the chat."""
+        with self._connect() as conn:
+            cur = conn.execute(
+                "UPDATE chats SET title = ? WHERE id = ? AND title = ?",
+                (new, chat_id, old),
             )
         return cur.rowcount > 0
 

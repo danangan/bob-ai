@@ -23,6 +23,8 @@ interface Props {
   searchPlaceholder: string
   error: string | null
   onRetry: () => void
+  /** Hides the label and sizes the trigger to its content, e.g. for a toolbar. */
+  compact?: boolean
 }
 
 // cmdk's default filter is fuzzy, which matches too many similar names
@@ -39,24 +41,29 @@ export function RemoteSelect({
   searchPlaceholder,
   error,
   onRetry,
+  compact = false,
 }: Props) {
   const [open, setOpen] = useState(false)
   const selected = options.find((option) => option.value === value)
 
   return (
-    <div className="grid min-w-0 gap-2">
-      <Label htmlFor={id}>{label}</Label>
+    <div className={cn('grid min-w-0', compact ? 'gap-1' : 'gap-2')}>
+      <Label htmlFor={id} className={cn(compact && 'sr-only')}>
+        {label}
+      </Label>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
             id={id}
             type="button"
-            variant="outline"
+            variant={compact ? 'ghost' : 'outline'}
+            size={compact ? 'sm' : 'default'}
             role="combobox"
             aria-expanded={open}
             disabled={options.length === 0}
             className={cn(
-              'border-control w-full min-w-0 justify-between font-normal',
+              'min-w-0 justify-between font-normal',
+              compact ? 'text-muted-foreground max-w-64 justify-self-start' : 'border-control w-full',
               !selected && 'text-muted-foreground',
             )}
           >
@@ -64,7 +71,10 @@ export function RemoteSelect({
             <ChevronDown className="text-muted-foreground" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-(--radix-popover-trigger-width) p-0">
+        <PopoverContent
+          align="start"
+          className={cn('p-0', compact ? 'w-72' : 'w-(--radix-popover-trigger-width)')}
+        >
           <Command filter={matches} defaultValue={value} label={label}>
             <CommandInput placeholder={searchPlaceholder} />
             <CommandList>

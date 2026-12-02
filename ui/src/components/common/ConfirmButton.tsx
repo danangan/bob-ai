@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { useState, type MouseEvent } from 'react'
+import { useState, type MouseEvent, type ReactNode } from 'react'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
 import {
   AlertDialog,
@@ -15,42 +15,39 @@ import {
 import { Button } from '@/components/ui/button'
 import { useAction } from '@/hooks/useAction'
 
-interface Props {
-  Icon: LucideIcon
-  label: string
-  /** For screen readers, if the label isn't clear enough on its own. */
-  accessibleLabel?: string
+export interface ConfirmDialogProps {
   title: string
   description: string
   confirmLabel: string
   pendingLabel: string
   dismissLabel: string
-  variant: 'destructive' | 'outline'
-  disabledReason?: string
   onConfirm: () => Promise<void>
 }
 
-/** Asks for confirmation first. The dialog stays open until onConfirm finishes. */
-export function ConfirmButton({
-  Icon,
-  label,
-  accessibleLabel,
+interface DialogProps extends ConfirmDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  trigger?: ReactNode
+}
+
+/** The dialog stays open until onConfirm finishes. */
+export function ConfirmDialog({
   title,
   description,
   confirmLabel,
   pendingLabel,
   dismissLabel,
-  variant,
-  disabledReason,
   onConfirm,
-}: Props) {
-  const [open, setOpen] = useState(false)
+  open,
+  onOpenChange,
+  trigger,
+}: DialogProps) {
   const { pending, error, run, clearError } = useAction()
 
   function changeOpen(open: boolean) {
     // Otherwise, Escape would hide whether it failed
     if (pending) return
-    setOpen(open)
+    onOpenChange(open)
     clearError()
   }
 
@@ -59,24 +56,13 @@ export function ConfirmButton({
     e.preventDefault()
     await run(async () => {
       await onConfirm()
-      setOpen(false)
+      onOpenChange(false)
     })
   }
 
   return (
     <AlertDialog open={open} onOpenChange={changeOpen}>
-      <span title={disabledReason}>
-        <AlertDialogTrigger asChild>
-          <Button
-            variant={variant}
-            size="sm"
-            aria-label={accessibleLabel}
-            disabled={disabledReason !== undefined}
-          >
-            <Icon /> {label}
-          </Button>
-        </AlertDialogTrigger>
-      </span>
+      {trigger}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -93,5 +79,41 @@ export function ConfirmButton({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  )
+}
+
+interface Props extends ConfirmDialogProps {
+  Icon: LucideIcon
+  label: string
+  /** For screen readers, if the label isn't clear enough on its own. */
+  accessibleLabel?: string
+  variant: 'destructive' | 'outline'
+  disabledReason?: string
+}
+
+/** Asks for confirmation first. */
+export function ConfirmButton({ Icon, label, accessibleLabel, variant, disabledReason, ...props }: Props) {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <ConfirmDialog
+      {...props}
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        <span title={disabledReason}>
+          <AlertDialogTrigger asChild>
+            <Button
+              variant={variant}
+              size="sm"
+              aria-label={accessibleLabel}
+              disabled={disabledReason !== undefined}
+            >
+              <Icon /> {label}
+            </Button>
+          </AlertDialogTrigger>
+        </span>
+      }
+    />
   )
 }

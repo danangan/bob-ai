@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 
 from ..api.bulk_delete import BulkDeleteRequest, BulkDeleteResult, bulk_delete
 from ..api.errors import check_changed
-from .models import ChatMessageRequest, ChatRequest
+from .models import ChatMessageRequest, ChatRequest, ChatTitleRequest
 from .store import ChatBusyError
 
 
@@ -21,6 +21,8 @@ class ChatStoreProtocol(Protocol):
     def get_chat(self, chat_id: str) -> dict | None: ...
 
     def update_model(self, chat_id: str, model: str) -> bool: ...
+
+    def rename_chat(self, chat_id: str, title: str) -> bool: ...
 
     def cancel_reply(self, chat_id: str) -> bool: ...
 
@@ -61,6 +63,12 @@ def create_chat_router(
             lambda: chat_store.get_chat(chat_id) is not None,
             "Chat not found",
         )
+        return chat_store.get_chat(chat_id)
+
+    @router.patch("/{chat_id}/title")
+    def rename_chat(chat_id: str, request: ChatTitleRequest):
+        if not chat_store.rename_chat(chat_id, request.title):
+            raise HTTPException(status.HTTP_404_NOT_FOUND)
         return chat_store.get_chat(chat_id)
 
     @router.post("/{chat_id}/messages", status_code=status.HTTP_202_ACCEPTED)

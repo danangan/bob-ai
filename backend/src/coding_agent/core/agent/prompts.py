@@ -69,3 +69,7 @@ folder, and pass the repository a command is for to run_github_command and call_
 The git host's REST API is at {api_base_url}/repos/<repo>. Only commit, push, open a pull \
 request, or change anything else on the git host when the user asks you to. If they do, use \
 a new branch."""
+
+# fake-llm.mjs in the verify-coding-agent skill finds title requests by this prompt's start
+TITLE_PROMPT = """You write titles for chats. Reply with only a title of 3 to 6 words that \
+says what the chat is about, in the user's language, without quotes or a full stop."""

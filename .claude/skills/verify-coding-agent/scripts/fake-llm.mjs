@@ -1,8 +1,9 @@
 // OpenAI-compatible stub. The user's message picks the scenario: [calc], [code], [slow],
 // [fail], [jira], [jira-comment], [skill] or a plain reply. The Jira ones use the instance
-// named Web shop, or another one, such as [jira:home]. To extract skills, it makes one for
-// each "Stub skill: <name>" line in the file. It never calls tools that run commands. The
-// Jira tools only use the network, and the URL set in the run.
+// named Web shop, or another one, such as [jira:home]. A chat title request gets the first
+// line of the chat's first message, so the chat keeps the title it started with. To extract
+// skills, it makes one for each "Stub skill: <name>" line in the file. It never calls tools
+// that run commands. The Jira tools only use the network, and the URL set in the run.
 import http from 'node:http'
 
 const MODELS = ['verify-model', 'verify-model-2']
@@ -50,7 +51,14 @@ function extractSkills(prompt) {
   }
 }
 
+const text = (content) =>
+  typeof content === 'string' ? content : (content ?? []).map((part) => part.text ?? '').join('')
+
 function answer(messages, toolNames) {
+  if (messages[0]?.role === 'system' && text(messages[0].content).startsWith('You write titles for chats.')) {
+    const transcript = text(messages.find((m) => m.role === 'user')?.content)
+    return { scenario: 'title', content: transcript.match(/<user>\n(.*)/)?.[1] ?? '' }
+  }
   const lastUser = messages.findLastIndex((m) => m.role === 'user')
   const prompt = JSON.stringify(messages[lastUser]?.content ?? '')
   const tool = messages.slice(lastUser + 1).find((m) => m.role === 'tool')

@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, FolderGit2 } from 'lucide-react'
 import { useState } from 'react'
 import { listRepos, type Repository } from '@/api'
 import { Button } from '@/components/ui/button'
@@ -20,13 +20,15 @@ interface Props {
   label?: string
   value: Repository[]
   onChange: (repos: Repository[]) => void
+  /** Hides the label and sizes the trigger to its content, e.g. for a toolbar. */
+  compact?: boolean
 }
 
 const matches = (value: string, search: string) =>
   value.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0
 
 /** Multi-select: picking a repository toggles it and keeps the list open. */
-export function RepoMultiSelect({ label = 'Repositories', value, onChange }: Props) {
+export function RepoMultiSelect({ label = 'Repositories', value, onChange, compact = false }: Props) {
   const { data: repos, error, refresh } = usePolling(listRepos, null)
   const [open, setOpen] = useState(false)
   const empty = repos?.length === 0
@@ -42,33 +44,43 @@ export function RepoMultiSelect({ label = 'Repositories', value, onChange }: Pro
 
   const summary =
     value.length === 0
-      ? 'Select repositories'
+      ? compact
+        ? 'No repository'
+        : 'Select repositories'
       : value.length === 1
         ? value[0].full_name
         : `${value.length} repositories`
 
   return (
-    <div className="grid min-w-0 gap-2">
-      <Label htmlFor="repos">{label}</Label>
+    <div className={cn('grid min-w-0', compact ? 'gap-1' : 'gap-2')}>
+      <Label htmlFor="repos" className={cn(compact && 'sr-only')}>
+        {label}
+      </Label>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
             id="repos"
             type="button"
-            variant="outline"
+            variant={compact ? 'ghost' : 'outline'}
+            size={compact ? 'sm' : 'default'}
             role="combobox"
             aria-expanded={open}
             disabled={empty}
             className={cn(
-              'border-control w-full min-w-0 justify-between font-normal',
+              'min-w-0 justify-between font-normal',
+              compact ? 'text-muted-foreground max-w-64 justify-self-start' : 'border-control w-full',
               value.length === 0 && 'text-muted-foreground',
             )}
           >
+            {compact && <FolderGit2 />}
             <span className="truncate">{summary}</span>
             <ChevronDown className="text-muted-foreground" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-(--radix-popover-trigger-width) p-0">
+        <PopoverContent
+          align="start"
+          className={cn('p-0', compact ? 'w-72' : 'w-(--radix-popover-trigger-width)')}
+        >
           <Command filter={matches} label={label}>
             <CommandInput placeholder="Search repositories…" />
             <CommandList>
@@ -110,7 +122,10 @@ export function RepoMultiSelect({ label = 'Repositories', value, onChange }: Pro
         </div>
       )}
       {error && (
-        <div className="text-destructive flex items-center justify-between gap-2 text-sm" role="alert">
+        <div
+          className={cn('text-destructive flex items-center justify-between gap-2', compact ? 'text-xs' : 'text-sm')}
+          role="alert"
+        >
           <span className="min-w-0 break-words">{error}</span>
           <Button type="button" variant="outline" size="sm" onClick={refresh}>
             Retry

@@ -11,7 +11,7 @@ from langchain.agents.middleware import (
     TodoListMiddleware,
 )
 from langchain.chat_models import BaseChatModel, init_chat_model
-from langchain.messages import HumanMessage, ToolCall
+from langchain.messages import HumanMessage, SystemMessage, ToolCall
 from langchain.tools import BaseTool
 from pydantic import PrivateAttr
 from langchain_core.globals import set_debug
@@ -38,12 +38,14 @@ from .prompts import (
     TASK_PROMPT,
     TASK_REPO_PROMPT,
     TASK_REPOS_PROMPT,
+    TITLE_PROMPT,
 )
 from .tools import create_tools
 
 logger = logging.getLogger(__name__)
 
 MAX_STEP_CHARS = 300
+TITLE_TIMEOUT_SECONDS = 30
 
 
 def _describe(tool_call: ToolCall) -> str:
@@ -337,6 +339,21 @@ class Agent:
                     for tool_call in getattr(message, "tool_calls", []):
                         on_step(_describe(tool_call))
         return messages
+
+    def write_title(self, message: str, reply: str, model: str) -> str:
+        """Returns the model's raw answer, which may need cleaning up."""
+        llm = self._get_llm_config()
+        chat_model = init_chat_model(
+            model_provider="openai",
+            model=model,
+            base_url=llm.api_url,
+            api_key=llm.api_key.get_secret_value(),
+            timeout=TITLE_TIMEOUT_SECONDS,
+            max_retries=0,
+        )
+        transcript = f"<user>\n{message}\n</user>\n\n<assistant>\n{reply}\n</assistant>"
+        answer = chat_model.invoke([SystemMessage(TITLE_PROMPT), HumanMessage(transcript)])
+        return str(answer.text)
 
     @contextmanager
     def _context(

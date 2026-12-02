@@ -49,7 +49,10 @@ export const getChat = (id: string) => request<Chat>(chatPath(id))
 export const updateChatModel = (id: string, model: string) =>
   request<Chat>(`${chatPath(id)}/model?model=${encodeURIComponent(model)}`, { method: 'PATCH' })
 
-export const sendMessage = (id: string, message: string) =>
+export const renameChat = (id: string, title: string) =>
+  request<Chat>(`${chatPath(id)}/title`, { method: 'PATCH', body: JSON.stringify({ title }) })
+
+export const sendMessage =(id: string, message: string) =>
   request<void>(`${chatPath(id)}/messages`, { method: 'POST', body: JSON.stringify({ message }) })
 
 export const cancelChat = (id: string) =>

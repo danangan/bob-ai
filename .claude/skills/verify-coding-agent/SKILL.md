@@ -84,6 +84,7 @@ Text in the user's message or the task's instruction chooses the stub's response
 | `Stub skill: <name>` in a file that skills are extracted from | Returns a skill with that name, for each one |
 | `[slow]` | Waits 2 minutes, then replies `Stub reply: slow` |
 | `[fail]` | Returns an error: `Stub LLM failure` |
+| A chat's title request, after its first successful reply | Replies with the first line of the chat's first message, so the title stays the same. It's logged as `title` |
 | Anything else | Replies `Stub reply: ok` |
 
 ## Evidence

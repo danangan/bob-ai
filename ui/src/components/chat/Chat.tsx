@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { cancelChat, deleteChat, getChat, isActive, listModels, sendMessage, updateChatModel } from '@/api'
-import { DeleteButton } from '@/components/common/DeleteButton'
-import { ModelSelect } from '@/components/common/ModelSelect'
+import { cancelChat, getChat, isActive, listModels, sendMessage, updateChatModel } from '@/api'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
+import { ModelSelect } from '@/components/common/ModelSelect'
 import { PageLayout } from '@/components/page/PageLayout'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Button } from '@/components/ui/button'
 import { usePolling } from '@/hooks/usePolling'
 import { ChatMessage } from './ChatMessage'
-import { MessageInput } from './MessageInput'
+import { ChatOptions } from './ChatOptions'
+import { MessageInput, type ReplyState } from './MessageInput'
 
 const POLL_MS = 1500
 
@@ -50,57 +49,62 @@ export function Chat({ id, onSent, onDeleted }: Props) {
     await refresh()
   }
 
+  const replyState: ReplyState =
+    last.status === 'cancelling' ? 'stopping' : isActive(last.status) ? 'active' : 'idle'
+  const previous = chat.messages[chat.messages.length - 2]
+  const canRetry =
+    last.role === 'assistant' &&
+    (last.status === 'failed' || last.status === 'cancelled') &&
+    previous?.role === 'user'
+
   return (
     <PageLayout
       title={<span className="line-clamp-1 break-all">{chat.title}</span>}
-      subtitle={
-        <>
-          {chat.repo && `${chat.repo} (${chat.base_branch}) · `}
-          {chat.model}
-        </>
-      }
+      subtitle={chat.repo && `${chat.repo} (${chat.base_branch})`}
       actions={
-        <>
-          <ModelSelect
-            models={models ?? null}
-            value={chat.model}
-            onChange={async (model) => {
-              await updateChatModel(id, model)
-              await refresh()
-            }}
-            error={modelsError}
-            onRetry={refreshModels}
-          />
-          <DeleteButton
-            title="Delete this chat?"
-            description="This can't be undone. Its files stay in ~/.coding-agent/sandbox, and any branch or pull request it created stays on GitHub."
-            disabledReason={last.status === 'running' ? "A chat can't be deleted during a reply" : undefined}
-            onDelete={() => deleteChat(id)}
-            onDeleted={onDeleted}
-          />
-        </>
+        <ChatOptions
+          chat={chat}
+          deleteDisabledReason={
+            last.status === 'running' || last.status === 'cancelling'
+              ? "A chat can't be deleted during a reply"
+              : undefined
+          }
+          onRenamed={refresh}
+          onDeleted={onDeleted}
+        />
       }
       footer={
-        <div className="grid gap-3">
+        <div className="mx-auto grid w-full max-w-2xl gap-3">
           {error && <ErrorAlert>Refresh failed: {error}</ErrorAlert>}
-          {(last.status === 'pending' || last.status === 'running' || last.status === 'cancelling') && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="justify-self-start"
-              disabled={last.status === 'cancelling'}
-              onClick={cancel}
-            >
-              {last.status === 'cancelling' ? 'Stopping…' : 'Stop'}
-            </Button>
-          )}
-          <MessageInput onSend={send} disabled={isActive(last.status)} />
+          <MessageInput
+            onSend={send}
+            disabled={isActive(last.status)}
+            onStop={cancel}
+            replyState={replyState}
+            toolbar={
+              <ModelSelect
+                compact
+                models={models ?? null}
+                value={chat.model}
+                onChange={async (model) => {
+                  await updateChatModel(id, model)
+                  await refresh()
+                }}
+                error={modelsError}
+                onRetry={refreshModels}
+              />
+            }
+          />
         </div>
       }
     >
-      <div className="flex flex-col gap-6" aria-live="polite">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6" aria-live="polite">
         {chat.messages.map((message) => (
-          <ChatMessage key={message.id} message={message} />
+          <ChatMessage
+            key={message.id}
+            message={message}
+            onRetry={message === last && canRetry ? () => send(previous.content) : undefined}
+          />
         ))}
         <div ref={bottomRef} />
       </div>

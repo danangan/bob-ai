@@ -7,9 +7,10 @@ interface Props {
   onChange: (model: string) => void
   error: string | null
   onRetry: () => void
+  compact?: boolean
 }
 
-export function ModelSelect({ models, value, onChange, error, onRetry }: Props) {
+export function ModelSelect({ models, value, onChange, error, onRetry, compact }: Props) {
   const names = models ? [...new Set([models.default, ...models.models])] : []
 
   return (
@@ -26,6 +27,7 @@ export function ModelSelect({ models, value, onChange, error, onRetry }: Props) 
       searchPlaceholder="Search models…"
       error={error ?? models?.error ?? null}
       onRetry={onRetry}
+      compact={compact}
     />
   )
 }

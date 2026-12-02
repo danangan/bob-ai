@@ -1,16 +1,21 @@
 # Chat
 
-A user can chat with the agent, see the tools it used and any failures, and reopen or delete the chat.
+A user can chat with the agent, see the tools it used and any failures, copy, retry or stop replies, and reopen, rename or delete the chat.
 
 ## Sub-features
 
 - `chat-create` starts a chat without a repository.
-- `chat-model` uses the chosen model, and shows it in the chat.
+- `chat-model` uses the model chosen under the new chat's message box, and shows it inside the chat's message box.
 - `chat-tool` shows a reply and its tool steps.
+- `chat-title` names the chat with the LLM after its first reply.
+- `chat-copy` copies a reply.
 - `chat-follow-up` sends another message in the same chat.
 - `chat-fail` shows why a reply failed.
+- `chat-retry` sends the last message again after a failed or stopped reply.
+- `chat-stop` stops a reply from the message box.
+- `chat-rename` renames a chat from `Chat options`.
 - `chat-history` reopens a saved chat.
-- `chat-delete` deletes a chat after confirmation.
+- `chat-delete` deletes a chat from `Chat options`, after confirmation.
 
 ## How to get to it (user POV)
 
@@ -26,21 +31,28 @@ Preconditions:
 
 Steps:
 
-- **Open a new chat.** Choose `New chat`. Run `v click link "New chat"` and `v wait "verify-model (default)"`. The default model is selected.
+- **Open a new chat.** Choose `New chat`. Run `v click link "New chat"`, `v wait "verify-model (default)"` and `v wait "No repository"`. The message box is in the middle of the page. Under it, no repository and the default model are selected.
 - **Send with the button.** Choose another model, enter a message and choose `Send`. Run `v click combobox "Model"`, `v click option "verify-model-2"`, `v fill "Message" "Work this out [calc]"`, `v capture chat/before` and `v click button "Send"`. The chat opens.
-- **Check the reply and tool.** Wait for the reply. Run `v wait "Stub reply: calculator returned 42" 30`, `v wait "verify-model-2"`, `v click-text "1 step"`, `v wait "calculator 6*7"`, `v capture chat/reply` and `v db "SELECT model FROM chats"`. The page shows the model, the calculator's result and one step. `model` is `verify-model-2`.
+- **Check the reply and tool.** Wait for the reply. Run `v wait "Stub reply: calculator returned 42" 30`, `v wait "verify-model-2"`, `v click-text "1 step"`, `v wait "calculator 6*7"`, `v capture chat/reply` and `v db "SELECT title, model FROM chats"`. The message box shows the model, and the page shows the calculator's result and one step. `title` is `Work this out [calc]` and `model` is `verify-model-2`.
+- **Copy the reply.** Run `v click button "Copy"`, `v wait "Copied"` and `v capture chat/copied`. The button says `Copied`.
 - **Send with Enter.** Enter a follow-up message and press Enter. Run `v fill "Message" "And a plain one"`, `v press Enter`, `v wait "Stub reply: ok" 30` and `v capture chat/follow-up`. Both replies are in the chat.
-- **Show a failure.** Send a message that fails. Run `v fill "Message" "Now break [fail]"`, `v press Enter`, `v wait "Stub LLM failure" 30` and `v capture chat/failed`. The error replaces the third reply.
-- **Check the saved data.** Run `v db "SELECT role, content, status, steps FROM chat_messages ORDER BY id"` and `v logs llm`. The database has six messages. The assistant's statuses are `success`, `success` and `failed`, and only the first reply has a step. The log has two `calc` requests, one `plain` and one `fail`, all with `verify-model-2`.
-- **Reopen from history.** Choose `History`, `Chat`, then the chat. Run `v click link "Chat"`, `v open "Work this out [calc]"`, `v wait "Stub reply: calculator returned 42"` and `v capture chat/history`. The saved messages are shown.
-- **Reopen from recent chats.** Open a new chat, then the recent one. Run `v click link "New chat"`, `v click link "Work this out [calc]"` and `v wait "Stub reply: calculator returned 42"`. The same chat opens.
-- **Delete it.** Choose `Delete`, then confirm. Run `v click button "Delete"`, `v wait "Delete this chat?"`, `v capture chat/delete-confirm`, `v click button "Delete"` and `v wait "Choose a repository to let the agent work on it"`. The new chat page opens.
+- **Show a failure.** Send a message that fails. Run `v fill "Message" "Now break [fail]"`, `v press Enter`, `v wait "Stub LLM failure" 30`, `v wait "Retry"` and `v capture chat/failed`. The error replaces the third reply, with `Retry` under it.
+- **Retry it.** Run `v click button "Retry"`, `v wait "Retry" 30`, `v capture chat/retried` and `v db "SELECT COUNT(*) AS messages FROM chat_messages WHERE content = 'Now break [fail]'"`. The message is sent again and fails again. `messages` is 2.
+- **Check the saved data.** Run `v db "SELECT role, content, status, steps FROM chat_messages ORDER BY id"` and `v logs llm`. The database has eight messages. The assistant's statuses are `success`, `success`, `failed` and `failed`, and only the first reply has a step. The log has two `calc` requests, one `title`, one `plain` and two `fail`, all with `verify-model-2`.
+- **Stop a reply.** Run `v fill "Message" "Take your time [slow]"`, `v press Enter`, `v wait "Working…" 30`, `v click button "Chat options"`, `v wait "A chat can't be deleted during a reply"`, `v capture chat/delete-disabled`, `v press Escape`, `v click button "Stop"`, `v wait "Stopping…"`, `v capture chat/stopping`, `v wait "Retry" 150`, `v capture chat/stopped` and `v db "SELECT status FROM chat_messages ORDER BY id DESC LIMIT 1"`. During the reply, `Delete` is disabled and says why. `Send` turns into `Stop`, then `Stopping…`. `status` is `cancelled`.
+- **Rename it.** Run `v click button "Chat options"`, `v click button "Rename"`, `v fill "Title" "Calculator check"`, `v capture chat/rename`, `v click button "Save"`, `v wait "Calculator check"` and `v db "SELECT title FROM chats"`. The header and the sidebar show the new title. `title` is `Calculator check`.
+- **Reopen from history.** Choose `History`, `Chat`, then the chat. Run `v click link "Chat"`, `v open "Calculator check"`, `v wait "Stub reply: calculator returned 42"` and `v capture chat/history`. The saved messages are shown.
+- **Reopen from recent chats.** Open a new chat, then the recent one. Run `v click link "New chat"`, `v click link "Calculator check"` and `v wait "Stub reply: calculator returned 42"`. The same chat opens.
+- **Delete it.** Choose `Chat options`, `Delete`, then confirm. Run `v click button "Chat options"`, `v click button "Delete"`, `v wait "Delete this chat?"`, `v capture chat/delete-confirm`, `v click button "Delete"` and `v wait "Choose a repository to let the agent work on it"`. The new chat page opens.
 - **Check it was deleted.** Open the history. Run `v click link "Chat"`, `v wait "No chats yet."`, `v capture chat/deleted` and `v db "SELECT (SELECT COUNT(*) FROM chats) AS chats, (SELECT COUNT(*) FROM chat_messages) AS messages"`. The history is empty and both counts are 0.
 
 ## Gotchas
 
-- `Send` is disabled during a reply. Wait for it before sending another message.
-- `Delete` is disabled while the agent is working on a reply.
-- The confirmation's `Delete` button has the same name as the one that opens it. Wait for the question before choosing it.
-- A repository can't be chosen in the form, because GitHub isn't set up. Report that path as not verified.
+- During a reply, `Send` is replaced by `Stop`. Wait for the reply before sending another message.
+- `Delete` in `Chat options` is disabled while the agent is working on a reply.
+- The confirmation's `Delete` button has the same name as the menu item that opens it. Wait for the question before choosing it.
+- The stub only answers `[slow]` after 2 minutes, and the reply stops after that, so `Stopping…` stays for up to 2 minutes.
+- The stub's title is the first line of the first message, so the title doesn't change. The `title` request in `v logs llm` shows that it was asked for.
+- `Copy` and `Retry` are on more than one reply after a few messages. Use them when only one is shown, as in these steps.
+- A repository can't be chosen under the message box, because GitHub isn't set up. Report that path as not verified.
 - A reply on the page doesn't prove that the tool ran. Also check its step and the two `calc` requests.

@@ -32,16 +32,23 @@ def last(chat_store, chat_id):
 
 
 class FakeAgent:
-    """Replies with `reply()`, after adding a step."""
+    """Replies with `reply()`, after adding a step. Titles are empty, so they're
+    ignored, unless `title()` is given."""
 
-    def __init__(self, reply=lambda: "Hello"):
+    def __init__(self, reply=lambda: "Hello", title=lambda: ""):
         self.calls = []
+        self.title_calls = []
         self._reply = reply
+        self._title = title
 
     def reply(self, chat_id, messages, repo, base_branch, model, on_step, is_stopping=lambda: False, repos=None):
         self.calls.append((messages, repo, base_branch, model))
         on_step("run_command ls")
         return [*messages, AIMessage(self._reply())]
+
+    def write_title(self, message, reply, model):
+        self.title_calls.append((message, reply, model))
+        return self._title()
 
 
 def fail():
@@ -315,6 +322,7 @@ def test_real_agent_keeps_tool_results_and_files_between_replies(
         tool_call("create_sandbox"),
         tool_call("run_command", command="echo saved > file; echo output"),
         AIMessage("Saved"),
+        AIMessage('"Saving a file"'),
         tool_call("create_sandbox"),
         tool_call("run_command", command="cat file"),
         AIMessage("It's there"),
@@ -326,14 +334,19 @@ def test_real_agent_keeps_tool_results_and_files_between_replies(
         "create_sandbox",
         "run_command echo saved > file; echo output",
     ]
+    assert chat_store.get_chat(chat_id)["title"] == "Saving a file"
+    title_prompt, transcript = model.seen[3]
+    assert title_prompt.text.startswith("You write titles for chats.")
+    assert transcript.text == "<user>\nSave a file\n</user>\n\n<assistant>\nSaved\n</assistant>"
 
     chat_store.send_message(chat_id, "Is it there?")
     run_reply(chat_store.claim_reply(), agent, chat_store)
     assert last(chat_store, chat_id)["content"] == "It's there"
     assert provider.stopped == [chat_id, chat_id]
+    assert len(model.seen) == 7
 
     # The second reply's first call has the first reply's tool output
-    tool_outputs = [m.text for m in model.seen[3] if isinstance(m, ToolMessage)]
+    tool_outputs = [m.text for m in model.seen[4] if isinstance(m, ToolMessage)]
     assert "exit code: 0\noutput\n" in tool_outputs
     assert any(isinstance(m, ToolMessage) and "saved" in m.text for m in model.seen[-1])
 
@@ -446,3 +459,69 @@ def test_a_cancelling_reply_keeps_partial_work(chat_store):
     run_reply(reply, FakeAgent(lambda: "Partial answer"), chat_store)
     last_msg = chat_store.get_chat(chat_id)["messages"][-1]
     assert (last_msg["status"], last_msg["content"]) == ("cancelled", "Partial answer")
+
+
+def test_chat_can_be_renamed(client):
+    chat_id = client.post("/chats", json={"message": "Hi"}).json()["id"]
+    url = f"/chats/{chat_id}/title"
+    response = client.patch(url, json={"title": "  Plan the release  "})
+    assert response.status_code == 200
+    assert response.json()["title"] == "Plan the release"
+    assert client.get("/chats").json()["items"][0]["title"] == "Plan the release"
+    assert client.patch(url, json={"title": "x" * 80}).status_code == 200
+    for body in ({"title": "   "}, {"title": ""}, {"title": "x" * 81}, {}):
+        assert client.patch(url, json=body).status_code == 422
+    assert client.get(f"/chats/{chat_id}").json()["title"] == "x" * 80
+    assert client.patch("/chats/missing/title", json={"title": "New"}).status_code == 404
+
+
+def test_title_is_written_after_the_first_successful_reply(chat_store):
+    chat_id = create(chat_store, "Fix the login bug\nIt fails on Safari")
+    run_reply(chat_store.claim_reply(), FakeAgent(fail), chat_store)
+    assert chat_store.get_chat(chat_id)["title"] == "Fix the login bug"
+
+    titles = iter(['Title: "Safari login fix"\nMore text', "Second title"])
+    agent = FakeAgent(title=lambda: next(titles))
+    chat_store.send_message(chat_id, "Try again")
+    run_reply(chat_store.claim_reply(), agent, chat_store)
+    assert chat_store.get_chat(chat_id)["title"] == "Safari login fix"
+    assert agent.title_calls == [
+        ("Fix the login bug\nIt fails on Safari", "Hello", "model-a")
+    ]
+
+    chat_store.send_message(chat_id, "Thanks")
+    run_reply(chat_store.claim_reply(), agent, chat_store)
+    assert chat_store.get_chat(chat_id)["title"] == "Safari login fix"
+    assert len(agent.title_calls) == 1
+
+
+def test_titles_are_capped(chat_store):
+    chat_id = create(chat_store, "Hi")
+    run_reply(chat_store.claim_reply(), FakeAgent(title=lambda: "y" * 100), chat_store)
+    assert chat_store.get_chat(chat_id)["title"] == "y" * 80
+
+
+def test_renaming_wins_over_the_written_title(client, chat_store):
+    chat_id = create(chat_store, "Hi")
+    reply = chat_store.claim_reply()
+    assert client.patch(f"/chats/{chat_id}/title", json={"title": "Mine"}).status_code == 200
+    agent = FakeAgent(title=lambda: "Greeting the agent")
+    run_reply(reply, agent, chat_store)
+    assert len(agent.title_calls) == 1
+    assert chat_store.get_chat(chat_id)["title"] == "Mine"
+
+
+def test_title_failures_are_ignored(chat_store, caplog):
+    def broken_title():
+        raise RuntimeError("title model is down")
+
+    chat_id = create(chat_store, "Hi")
+    run_reply(chat_store.claim_reply(), FakeAgent(title=broken_title), chat_store)
+    chat = chat_store.get_chat(chat_id)
+    assert chat["title"] == "Hi"
+    assert (chat["messages"][1]["status"], chat["messages"][1]["content"]) == (
+        ReplyStatus.SUCCESS,
+        "Hello",
+    )
+    assert f"Couldn't write a title for chat {chat_id}: title model is down" in caplog.text
+    assert chat_store.claim_reply() is None
