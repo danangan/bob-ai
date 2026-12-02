@@ -107,7 +107,7 @@ def create_task_router(
         check_changed(
             task_store.retry_task(task_id),
             lambda: task_store.get_task(task_id) is not None,
-            "Only a failed or cancelled task can be retried",
+            "Only a finished task can be rerun",
         )
 
     # The worker stops a running task, so the client polls until it's cancelled

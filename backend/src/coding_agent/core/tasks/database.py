@@ -2,7 +2,7 @@ from ..database.sqlite import SQLiteStore
 from .models import TaskStatus
 
 # Increase it when the tables change, and add the change to upgrade.py
-VERSION = 4
+VERSION = 5
 
 # A task's status isn't stored, so it can't differ from its latest run's
 STATUS = f"""CASE

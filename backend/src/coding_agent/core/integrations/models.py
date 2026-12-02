@@ -5,7 +5,6 @@ from pydantic import (
     Field,
 )
 
-from ..variables.models import VariableName
 from .base import IntegrationCategory, IntegrationStatus
 
 # With the longest tool name, it has to fit in the 64 characters that LLMs allow
@@ -23,13 +22,20 @@ class InstanceSettings(BaseModel):
         ),
     ]
     status: IntegrationStatus = IntegrationStatus.ENABLED
-    variables: Annotated[
-        dict[str, VariableName],
+    secrets: Annotated[
+        dict[str, str],
         Field(
-            description="The name of the secret or variable each field uses",
+            description="The name of the secret each secret field uses",
             examples=[{"api_token": "WORK_JIRA_TOKEN"}],
         ),
-    ]
+    ] = {}
+    static: Annotated[
+        dict[str, str],
+        Field(
+            description="Non-sensitive values stored directly on the instance",
+            examples=[{"site_url": "https://example.atlassian.net"}],
+        ),
+    ] = {}
 
 
 class InstancePublic(InstanceSettings):

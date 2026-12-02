@@ -26,7 +26,7 @@ export function InstanceItem({ integration, instance, variables, onChanged }: Pr
   const toggle = () =>
     run(async () => {
       const status = enabled ? 'disabled' : 'enabled'
-      await updateInstance(id, { name, status, variables: instance.variables })
+      await updateInstance(id, { name, status, secrets: instance.secrets, static: instance.static })
       await onChanged()
     })
 
@@ -77,7 +77,7 @@ export function InstanceItem({ integration, instance, variables, onChanged }: Pr
           <DeleteButton
             accessibleLabel={`Delete ${name}`}
             title={`Delete ${name}?`}
-            description="This can't be undone. It doesn't delete its secrets and variables."
+            description="This can't be undone. It doesn't delete its secrets."
             onDelete={async () => {
               await deleteInstance(id)
               await onChanged()
@@ -98,7 +98,7 @@ export function InstanceItem({ integration, instance, variables, onChanged }: Pr
           <div key={field.key} className="contents">
             <dt className="text-muted-foreground">{field.label}</dt>
             <dd className="min-w-0 font-mono break-all">
-              {instance.variables[field.key] ?? (
+              {(field.secret ? instance.secrets[field.key] : instance.static[field.key]) ?? (
                 <span className="text-muted-foreground font-sans">
                   {field.default === null ? 'Not chosen' : `${field.default} (default)`}
                 </span>

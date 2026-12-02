@@ -82,9 +82,11 @@ def set_up(variable_store):
     variable_store.save("HOME_TOKEN", Variable("1234567", secret=True))
 
 
-def settings(name="Work", status=ENABLED, variables=None):
-    links = LINKS if variables is None else variables
-    return InstanceSettings(name=name, status=status, variables=links)
+def settings(name="Work", status=ENABLED, secrets=None, static=None):
+    links = LINKS if secrets is None else secrets
+    return InstanceSettings(
+        name=name, status=status, secrets=links, static=static or {}
+    )
 
 
 def names(manager):
@@ -138,22 +140,13 @@ def test_template_is_described_without_instances(create_manager):
     assert integration["instances"] == []
 
 
-def test_default_is_used_until_a_variable_is_linked(
-    create_manager, variable_store, set_up
-):
+def test_default_is_used_until_a_static_value_is_set(create_manager, set_up):
     manager = create_manager(EchoIntegration(read="url"))
     instance = manager.create_instance("echo", settings())
     assert manager.create_tools()[0].invoke({}) == f"length {len('http://default')}"
 
-    variable_store.save("MY_URL", Variable("http://x", secret=False))
-    linked = LINKS | {"url": "MY_URL"}
-    assert manager.update_instance(instance, settings(variables=linked))
+    assert manager.update_instance(instance, settings(static={"url": "http://x"}))
     assert manager.create_tools()[0].invoke({}) == "length 8"
-
-    # It doesn't go back to the default, which could be another server
-    variable_store.delete("MY_URL")
-    assert names(manager) == []
-    assert get_instances(manager)[0]["problems"] == ["MY_URL isn't saved"]
 
 
 def test_can_only_be_enabled_if_every_link_works(
@@ -167,7 +160,7 @@ def test_can_only_be_enabled_if_every_link_works(
         ({"token": "PLAIN"}, "PLAIN has to be a secret"),
     ):
         with pytest.raises(InstanceError, match=problem):
-            manager.create_instance("echo", settings(variables=links))
+            manager.create_instance("echo", settings(secrets=links))
         # It can be finished later
         instance = manager.create_instance("echo", settings("Later", DISABLED, links))
         assert get_instances(manager)[0]["problems"] == [problem]
@@ -210,7 +203,7 @@ def test_tools_can_only_read_their_fields(create_manager, set_up):
     with pytest.raises(IntegrationError, match="doesn't have a HOME_TOKEN field"):
         manager.create_tools()[0].invoke({})
     with pytest.raises(InstanceError, match="doesn't have a other field"):
-        manager.create_instance("echo", settings("Other", variables={"other": "X"}))
+        manager.create_instance("echo", settings("Other", secrets={"other": "X"}))
 
 
 def test_tool_names_have_to_be_unique(create_manager, set_up):
@@ -310,20 +303,25 @@ def test_tools_that_make_changes_are_marked():
 def test_integration_api(client, variable_store):
     [jira] = [i for i in client.get("/integrations").json() if i["id"] == "jira"]
     assert jira["instances"] == []
-    links = {}
+    secrets, static = {}, {}
     for field in jira["fields"]:
-        links[field["key"]] = f"ANY_{field['key'].upper()}"
-        variable_store.save(
-            links[field["key"]], Variable("my-hidden-value", field["secret"])
-        )
+        if field["secret"]:
+            name = f"ANY_{field['key'].upper()}"
+            secrets[field["key"]] = name
+            variable_store.save(name, Variable("my-hidden-value", secret=True))
+        else:
+            static[field["key"]] = "my-value"
 
     url = "/integrations/jira/instances"
-    body = {"name": "Web shop", "status": "enabled", "variables": links}
+    body = {"name": "Web shop", "status": "enabled", "secrets": secrets, "static": static}
     response = client.post(url, json=body)
     assert response.status_code == 201
     instance_url = f"/integration-instances/{response.json()['id']}"
     assert client.post(url, json=body).status_code == 409
-    missing = body | {"name": "Other", "variables": links | {"email": "MISSING"}}
+    missing = body | {
+        "name": "Other",
+        "secrets": secrets | {"api_token": "MISSING"},
+    }
     response = client.post(url, json=missing)
     assert response.status_code == 409
     assert response.json()["detail"] == "MISSING isn't saved"
@@ -332,7 +330,11 @@ def test_integration_api(client, variable_store):
     [jira] = [i for i in response.json() if i["id"] == "jira"]
     [instance] = jira["instances"]
     assert (instance["name"], instance["status"]) == ("Web shop", "enabled")
-    assert (instance["variables"], instance["problems"]) == (links, [])
+    assert (instance["secrets"], instance["static"], instance["problems"]) == (
+        secrets,
+        static,
+        [],
+    )
     assert instance["tool_prefix"] == "jira_web_shop_"
     assert "my-hidden-value" not in response.text
 
@@ -354,11 +356,11 @@ def test_integration_api(client, variable_store):
         {"name": "Café"},
         {"name": "a" * 31},
         {"status": "on"},
-        {"variables": {"email": "not-a-name"}},
+        {"secrets": "not-a-dict"},
     ],
 )
 def test_invalid_settings_are_rejected(client, change):
-    body = {"name": "Work", "status": "disabled", "variables": {}} | change
+    body = {"name": "Work", "status": "disabled", "secrets": {}, "static": {}} | change
     response = client.post("/integrations/jira/instances", json=body)
     assert response.status_code == 422
 

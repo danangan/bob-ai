@@ -29,40 +29,47 @@ export function InstanceForm({
   const id = useId()
   const { pending, error, run } = useAction()
   const [name, setName] = useState(instance?.name ?? '')
-  // Only the fields it still has
-  const [links, setLinks] = useState(() =>
+  const secretFields = integration.fields.filter((field) => field.secret)
+  const staticFields = integration.fields.filter((field) => !field.secret)
+  const [secretLinks, setSecretLinks] = useState(() =>
     Object.fromEntries(
-      integration.fields.map(({ key }) => [key, instance?.variables[key] ?? '']),
+      secretFields.map(({ key }) => [key, instance?.secrets[key] ?? '']),
     ),
   )
+  const [staticValues, setStaticValues] = useState(() =>
+    Object.fromEntries(
+      staticFields.map(({ key }) => [key, instance?.static[key] ?? '']),
+    ),
+  )
+  const secrets = variables.filter((variable) => variable.secret)
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    const linked = Object.entries(links).filter(([, variable]) => variable)
     run(() =>
       onSave({
         name: name.trim(),
         status: instance?.status ?? 'enabled',
-        variables: Object.fromEntries(linked),
+        secrets: Object.fromEntries(
+          Object.entries(secretLinks).filter(([, value]) => value),
+        ),
+        static: Object.fromEntries(
+          Object.entries(staticValues).filter(([, value]) => value),
+        ),
       }),
     )
   }
 
   function renderOptions(field: IntegrationField) {
-    const usable = variables.filter((variable) => variable.secret || !field.secret)
-    const current = links[field.key]
+    const current = secretLinks[field.key]
     return (
       <>
-        <option value="">
-          {field.default === null ? 'Choose…' : `Use the default: ${field.default}`}
-        </option>
-        {current && !usable.some((variable) => variable.name === current) && (
+        <option value="">Choose…</option>
+        {current && !secrets.some((variable) => variable.name === current) && (
           <option value={current}>{current} (can't be used)</option>
         )}
-        {usable.map((variable) => (
+        {secrets.map((variable) => (
           <option key={variable.name} value={variable.name}>
             {variable.name}
-            {variable.secret && !field.secret ? ' (secret)' : ''}
           </option>
         ))}
       </>
@@ -98,17 +105,27 @@ export function InstanceForm({
       {integration.fields.map((field) => (
         <div key={field.key} className="grid min-w-0 gap-2">
           <Label htmlFor={`${id}-${field.key}`}>{field.label}</Label>
-          <NativeSelect
-            id={`${id}-${field.key}`}
-            className="max-w-full"
-            value={links[field.key]}
-            onChange={(e) => setLinks({ ...links, [field.key]: e.target.value })}
-            aria-describedby={`${id}-${field.key}-help`}
-            // A disabled one can be finished later
-            required={field.required && instance?.status !== 'disabled'}
-          >
-            {renderOptions(field)}
-          </NativeSelect>
+          {field.secret ? (
+            <NativeSelect
+              id={`${id}-${field.key}`}
+              className="max-w-full"
+              value={secretLinks[field.key]}
+              onChange={(e) => setSecretLinks({ ...secretLinks, [field.key]: e.target.value })}
+              aria-describedby={`${id}-${field.key}-help`}
+              required={field.required && instance?.status !== 'disabled'}
+            >
+              {renderOptions(field)}
+            </NativeSelect>
+          ) : (
+            <Input
+              id={`${id}-${field.key}`}
+              value={staticValues[field.key]}
+              onChange={(e) => setStaticValues({ ...staticValues, [field.key]: e.target.value })}
+              placeholder={field.default ?? ''}
+              aria-describedby={`${id}-${field.key}-help`}
+              required={field.required && instance?.status !== 'disabled'}
+            />
+          )}
           <p id={`${id}-${field.key}-help`} className="text-muted-foreground text-sm">
             {field.description}
             {field.secret && '. It has to be a secret'}
@@ -116,9 +133,9 @@ export function InstanceForm({
         </div>
       ))}
       <p className="text-muted-foreground text-sm">
-        If one isn't in the list, add it in{' '}
+        If a secret isn't in the list, add it in{' '}
         <a className="text-brand underline underline-offset-4" href={settingsPageHref('variables')}>
-          Secrets and variables
+          Secrets
         </a>{' '}
         first, with any name.
       </p>

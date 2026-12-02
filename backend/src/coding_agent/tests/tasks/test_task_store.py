@@ -118,14 +118,14 @@ def test_running_task_cannot_be_deleted_until_finished(store, path):
     assert store.delete_task(task_id)
 
 
-def test_only_failed_or_cancelled_tasks_can_be_retried(store, path):
+def test_finished_tasks_can_be_retried(store, path):
     runs = RunStore(path)
     task_id = store.create_task(request())
     assert not store.retry_task(task_id)
     for status, can_retry in [
         (TaskStatus.FAILED, True),
         (TaskStatus.CANCELLED, True),
-        (TaskStatus.SUCCESS, False),
+        (TaskStatus.SUCCESS, True),
     ]:
         run = runs.start_next_run()
         assert run

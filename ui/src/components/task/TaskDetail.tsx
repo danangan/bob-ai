@@ -120,7 +120,7 @@ export function TaskDetail({ id, onChanged, onDeleted }: Props) {
           </pre>
         </details>
       )}
-      {(task.status === 'failed' || task.status === 'cancelled') && (
+      {(task.status === 'failed' || task.status === 'cancelled' || task.status === 'success') && (
         <RetryTaskButton key={`retry-${task.id}`} id={task.id} onRetried={handleChanged} />
       )}
       <Section title="Runs">

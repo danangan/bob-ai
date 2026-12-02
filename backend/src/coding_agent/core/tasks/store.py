@@ -100,13 +100,19 @@ class TaskStore(TaskDatabase):
         return changed > 0
 
     def retry_task(self, task_id: str) -> bool:
-        """Queues another run of a failed or cancelled task. Returns False if it's
-        neither."""
+        """Queues another run of a finished task, including a successful one. Returns
+        False if it's still running, cancelling or already queued."""
         with self._connect() as conn:
             cur = conn.execute(
                 "UPDATE tasks SET queued = 1, updated_at = ?"
-                f" WHERE id = ? AND {STATUS} IN (?, ?)",
-                (now(), task_id, TaskStatus.FAILED, TaskStatus.CANCELLED),
+                f" WHERE id = ? AND {STATUS} NOT IN (?, ?, ?)",
+                (
+                    now(),
+                    task_id,
+                    TaskStatus.RUNNING,
+                    TaskStatus.CANCELLING,
+                    TaskStatus.PENDING,
+                ),
             )
         return cur.rowcount > 0
 

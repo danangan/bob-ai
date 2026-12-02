@@ -24,8 +24,8 @@ class Instance:
     integration_id: str
     name: str
     status: IntegrationStatus
-    variables: dict[str, str]
-    """The name of the secret or variable each field uses."""
+    secrets: dict[str, str]
+    static: dict[str, str]
 
     @property
     def slug(self) -> str:
@@ -43,7 +43,8 @@ class InstanceStore(SQLiteStore):
         name TEXT NOT NULL,
         slug TEXT NOT NULL,
         status TEXT NOT NULL CHECK (status IN ('enabled', 'disabled')),
-        variables TEXT NOT NULL CHECK (json_valid(variables)),
+        secrets TEXT NOT NULL CHECK (json_valid(secrets)),
+        static TEXT NOT NULL CHECK (json_valid(static)),
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         UNIQUE (integration_id, slug)
@@ -54,7 +55,7 @@ class InstanceStore(SQLiteStore):
         """Oldest first."""
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT id, integration_id, name, status, variables"
+                "SELECT id, integration_id, name, status, secrets, static"
                 " FROM integration_instances ORDER BY created_at, rowid"
             ).fetchall()
         return [
@@ -63,7 +64,8 @@ class InstanceStore(SQLiteStore):
                 row["integration_id"],
                 row["name"],
                 IntegrationStatus(row["status"]),
-                json.loads(row["variables"]),
+                json.loads(row["secrets"]),
+                json.loads(row["static"]),
             )
             for row in rows
         ]
@@ -76,8 +78,8 @@ class InstanceStore(SQLiteStore):
             with self._connect() as conn:
                 conn.execute(
                     "INSERT INTO integration_instances (id, integration_id, name, slug,"
-                    " status, variables, created_at, updated_at)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    " status, secrets, static, created_at, updated_at)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (instance_id, integration_id, *_to_row(settings), time, time),
                 )
         except sqlite3.IntegrityError as e:
@@ -90,7 +92,7 @@ class InstanceStore(SQLiteStore):
             with self._connect() as conn:
                 cur = conn.execute(
                     "UPDATE integration_instances SET name = ?, slug = ?, status = ?,"
-                    " variables = ?, updated_at = ? WHERE id = ?",
+                    " secrets = ?, static = ?, updated_at = ? WHERE id = ?",
                     (*_to_row(settings), now(), instance_id),
                 )
         except sqlite3.IntegrityError as e:
@@ -111,5 +113,6 @@ def _to_row(settings: InstanceSettings) -> tuple[str, ...]:
         settings.name,
         get_slug(settings.name),
         settings.status,
-        json.dumps(settings.variables),
+        json.dumps(settings.secrets),
+        json.dumps(settings.static),
     )

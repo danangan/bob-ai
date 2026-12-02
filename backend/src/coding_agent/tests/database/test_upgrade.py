@@ -339,19 +339,12 @@ def test_upgrade_from_version_2_keeps_everything(path, backup):
 
 def get_instances(path):
     return [
-        (i.integration_id, i.name, i.status, i.variables)
+        (i.integration_id, i.name, i.status, i.secrets, i.static)
         for i in InstanceStore(path).list_instances()
     ]
 
 
-JIRA_LINKS = {
-    "base_url": "JIRA_BASE_URL",
-    "email": "JIRA_EMAIL",
-    "api_token": "JIRA_API_TOKEN",
-}
-
-
-def test_enabled_plugins_become_enabled_instances(path):
+def test_old_variable_instances_are_dropped(path):
     create(path, VERSION_2_SCHEMA)
     execute(
         path,
@@ -360,8 +353,7 @@ def test_enabled_plugins_become_enabled_instances(path):
     )
     execute(path, "INSERT INTO plugins VALUES ('jira', 'enabled', '1')")
     upgrade(path)
-    enabled = IntegrationStatus.ENABLED
-    assert get_instances(path) == [("jira", "Default", enabled, JIRA_LINKS)]
+    assert get_instances(path) == []
 
 
 @pytest.mark.parametrize("status", ["enabled", "disabled"])
@@ -389,8 +381,7 @@ def test_upgrade_from_version_3_keeps_everything(path, backup, status):
     assert execute(path, "PRAGMA integrity_check") == [("ok",)]
     task = TaskStore(path).get_task("a")
     assert task and task["system_prompt"] == "Be brief"
-    expected = [("jira", "Default", IntegrationStatus(status), JIRA_LINKS)]
-    assert get_instances(path) == expected
+    assert get_instances(path) == []
     tables = execute(path, "SELECT name FROM sqlite_master WHERE name = 'integrations'")
     assert tables == []
 

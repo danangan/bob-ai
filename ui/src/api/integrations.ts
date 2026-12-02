@@ -5,8 +5,10 @@ export type IntegrationStatus = 'enabled' | 'disabled'
 export interface InstanceSettings {
   name: string
   status: IntegrationStatus
-  /** The name of the secret or variable each field uses. */
-  variables: Record<string, string>
+  /** The name of the secret each secret field uses. */
+  secrets: Record<string, string>
+  /** Non-sensitive values stored directly on the instance. */
+  static: Record<string, string>
 }
 
 export interface Instance extends InstanceSettings {

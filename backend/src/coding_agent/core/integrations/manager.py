@@ -81,8 +81,8 @@ def _no_value(key: str) -> str:
 
 
 class IntegrationManager:
-    """Gives the agent the tools of each enabled instance. They can only read the secrets
-    and variables that the user linked to that instance."""
+    """Gives the agent the tools of each enabled instance. Secret fields reference a
+    saved secret; other fields are stored directly on the instance."""
 
     def __init__(
         self,
@@ -100,28 +100,38 @@ class IntegrationManager:
         self._instances = instance_store
         self._variables = variables
 
-    def _read(self, field: IntegrationField, name: str | None) -> str:
+    def _read_secret(self, field: IntegrationField, name: str | None) -> str:
         if name is None:
-            if field.default is None:
-                raise IntegrationError(f"{field.label} isn't linked")
-            return field.default
+            raise IntegrationError(f"{field.label} isn't linked")
         try:
             saved = self._variables.get(name)
         except DecryptionError as e:
             raise IntegrationError(str(e)) from e
         if saved is None:
             raise IntegrationError(f"{name} isn't saved")
-        if field.secret and not saved.secret:
+        if not saved.secret:
             raise IntegrationError(f"{name} has to be a secret")
         return saved.value
 
+    def _value(
+        self, field: IntegrationField, secrets: dict[str, str], static: dict[str, str]
+    ) -> str:
+        if field.secret:
+            return self._read_secret(field, secrets.get(field.key))
+        value = static.get(field.key)
+        if value is None:
+            if field.default is None:
+                raise IntegrationError(f"{field.label} isn't set")
+            return field.default
+        return value
+
     def _problems(
-        self, integration: Integration, variables: dict[str, str]
+        self, integration: Integration, secrets: dict[str, str], static: dict[str, str]
     ) -> list[str]:
         problems = []
         for field in integration.fields:
             try:
-                self._read(field, variables.get(field.key))
+                self._value(field, secrets, static)
             except IntegrationError as e:
                 problems.append(str(e))
         return problems
@@ -134,7 +144,7 @@ class IntegrationManager:
         def get_value(key: str) -> str:
             if key not in fields:
                 raise IntegrationError(f"{integration.id} doesn't have a {key} field")
-            return self._read(fields[key], instance.variables.get(key))
+            return self._value(fields[key], instance.secrets, instance.static)
 
         tools = _create_template_tools(integration, get_value)
         for tool in tools:
@@ -153,7 +163,9 @@ class IntegrationManager:
             if integration is None or instance.status != IntegrationStatus.ENABLED:
                 continue
             label = f"{instance.name} of integration {integration.id}"
-            if problems := self._problems(integration, instance.variables):
+            if problems := self._problems(
+                integration, instance.secrets, instance.static
+            ):
                 logger.warning("Skipped %s: %s", label, "; ".join(problems))
                 continue
             try:
@@ -218,9 +230,12 @@ class IntegrationManager:
                     "id": instance.id,
                     "name": instance.name,
                     "status": instance.status,
-                    "variables": instance.variables,
+                    "secrets": instance.secrets,
+                    "static": instance.static,
                     "tool_prefix": get_tool_prefix(integration.id, instance.slug),
-                    "problems": self._problems(integration, instance.variables),
+                    "problems": self._problems(
+                        integration, instance.secrets, instance.static
+                    ),
                 }
                 for instance in instances
             ],
@@ -228,12 +243,20 @@ class IntegrationManager:
 
     def _check(self, integration: Integration, settings: InstanceSettings):
         keys = {field.key for field in integration.fields}
-        for key in settings.variables:
+        secret_keys = {f.key for f in integration.fields if f.secret}
+        for key in settings.secrets:
             if key not in keys:
                 raise InstanceError(f"{integration.name} doesn't have a {key} field")
+            if key not in secret_keys:
+                raise InstanceError(f"{integration.name}'s {key} isn't a secret")
+        for key in settings.static:
+            if key not in keys:
+                raise InstanceError(f"{integration.name} doesn't have a {key} field")
+            if key in secret_keys:
+                raise InstanceError(f"{integration.name}'s {key} is a secret")
         # It can always be disabled, or saved to finish later
         if settings.status == IntegrationStatus.ENABLED and (
-            problems := self._problems(integration, settings.variables)
+            problems := self._problems(integration, settings.secrets, settings.static)
         ):
             raise InstanceError("; ".join(problems))
 

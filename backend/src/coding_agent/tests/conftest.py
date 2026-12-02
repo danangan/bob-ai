@@ -81,7 +81,13 @@ class FakeTaskStore:
         return True
 
     def retry_task(self, task_id):
-        if self.statuses.get(task_id) not in (TaskStatus.FAILED, TaskStatus.CANCELLED):
+        if self.statuses.get(task_id) in (
+            TaskStatus.RUNNING,
+            TaskStatus.CANCELLING,
+            TaskStatus.PENDING,
+        ):
+            return False
+        if task_id not in self.statuses:
             return False
         self.statuses[task_id] = TaskStatus.PENDING
         return True
