@@ -4,13 +4,12 @@ import { Logo } from '@/components/app/Logo'
 import { ModelSelect } from '@/components/common/ModelSelect'
 import { PageLayout } from '@/components/page/PageLayout'
 import { SidePanel } from '@/components/page/SidePanel'
-import { RepoSelect } from '@/components/common/RepoSelect'
-import { Button } from '@/components/ui/button'
+import { RepoMultiSelect } from '@/components/common/RepoMultiSelect'
 import { usePolling } from '@/hooks/usePolling'
 import { MessageInput } from './MessageInput'
 
 export function NewChat({ onCreated }: { onCreated: (id: string) => void }) {
-  const [repo, setRepo] = useState<Repository | null>(null)
+  const [repos, setRepos] = useState<Repository[]>([])
   const { data: models, error, refresh } = usePolling(listModels, null)
   const [selectedModel, setSelectedModel] = useState<string | null>(null)
   const model = selectedModel ?? models?.default
@@ -18,8 +17,9 @@ export function NewChat({ onCreated }: { onCreated: (id: string) => void }) {
   async function send(message: string) {
     const { id } = await createChat({
       message,
-      repo: repo?.full_name,
-      base_branch: repo?.default_branch,
+      repo: repos[0]?.full_name,
+      repos: repos.map((r) => r.full_name),
+      base_branch: repos[0]?.default_branch,
       model,
     })
     onCreated(id)
@@ -39,12 +39,7 @@ export function NewChat({ onCreated }: { onCreated: (id: string) => void }) {
       }
     >
       <div className="grid min-w-0 gap-2">
-        <RepoSelect label="Repository (optional)" value={repo} onChange={setRepo} />
-        {repo && (
-          <Button variant="ghost" size="sm" className="justify-self-start" onClick={() => setRepo(null)}>
-            Clear repository
-          </Button>
-        )}
+        <RepoMultiSelect label="Repositories (optional)" value={repos} onChange={setRepos} />
       </div>
     </SidePanel>
   )

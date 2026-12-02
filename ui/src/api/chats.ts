@@ -21,6 +21,7 @@ export interface ChatSummary {
 
 export interface Chat extends ChatSummary {
   base_branch: string | null
+  repos: string[]
   model: string
   created_at: string
   messages: ChatMessage[]
@@ -29,6 +30,7 @@ export interface Chat extends ChatSummary {
 export interface ChatRequest {
   message: string
   repo?: string
+  repos?: string[]
   base_branch?: string
   model?: string
 }

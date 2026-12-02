@@ -14,6 +14,7 @@ export interface Task {
   /** null for the default, which is to open a pull request. */
   system_prompt: string | null
   repo: string | null
+  repos: string[]
   base_branch: string | null
   model: string | null
   status: TaskStatus
@@ -41,6 +42,7 @@ export interface TaskRequest {
   /** Replaces the default. The repo is only optional with one. */
   system_prompt?: string
   repo?: string
+  repos?: string[]
   base_branch?: string
   model?: string
   schedule?: string

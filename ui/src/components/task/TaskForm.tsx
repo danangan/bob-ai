@@ -11,7 +11,7 @@ import { useAction } from '@/hooks/useAction'
 import { usePolling } from '@/hooks/usePolling'
 import { toCron, type Schedule } from '@/lib/schedule'
 import { ModelSelect } from '@/components/common/ModelSelect'
-import { RepoSelect } from '@/components/common/RepoSelect'
+import { RepoMultiSelect } from '@/components/common/RepoMultiSelect'
 import { SchedulePicker } from './SchedulePicker'
 import { SegmentedControl } from '@/components/common/SegmentedControl'
 
@@ -40,7 +40,7 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
   const [title, setTitle] = useState('')
   const [instruction, setInstruction] = useState('')
   const [systemPrompt, setSystemPrompt] = useState('')
-  const [repo, setRepo] = useState<Repository | null>(null)
+  const [repos, setRepos] = useState<Repository[]>([])
   const [baseBranch, setBaseBranch] = useState('main')
   const { data: models, error: modelsError, refresh: refreshModels } = usePolling(listModels, null)
   const [selectedModel, setSelectedModel] = useState<string | null>(null)
@@ -50,10 +50,11 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
   const { pending: submitting, error, run } = useAction()
 
   const canSubmit = instruction.trim() !== ''
+  const repo = repos[0] ?? null
 
-  function selectRepo(repo: Repository) {
-    setRepo(repo)
-    setBaseBranch(repo.default_branch)
+  function selectRepos(next: Repository[]) {
+    setRepos(next)
+    if (next[0]) setBaseBranch(next[0].default_branch)
   }
 
   async function submit(e: FormEvent) {
@@ -64,9 +65,10 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
         title: title.trim() || undefined,
         instruction: instruction.trim(),
         system_prompt: systemPrompt.trim() || undefined,
-        ...(repo && {
-          repo: repo.full_name,
-          base_branch: baseBranch.trim() || repo.default_branch,
+        ...(repos.length > 0 && {
+          repo: repos[0].full_name,
+          repos: repos.map((r) => r.full_name),
+          base_branch: baseBranch.trim() || repos[0].default_branch,
         }),
         model,
         ...(type === 'scheduled' && { schedule: toCron(schedule), timezone }),
@@ -97,22 +99,11 @@ export function TaskForm({ onCreated }: { onCreated: (id: string) => void }) {
       }
     >
       <div className="grid min-w-0 gap-2">
-        <RepoSelect
-          label="Repository (optional)"
-          value={repo}
-          onChange={selectRepo}
+        <RepoMultiSelect
+          label="Repositories (optional)"
+          value={repos}
+          onChange={selectRepos}
         />
-        {repo && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="justify-self-start"
-            onClick={() => setRepo(null)}
-          >
-            Clear repository
-          </Button>
-        )}
       </div>
       <div className="grid gap-2">
         <Label htmlFor="base-branch">Base branch</Label>
