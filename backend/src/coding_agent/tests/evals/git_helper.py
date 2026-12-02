@@ -47,3 +47,7 @@ class GiteaHelper:
         )
         resp.raise_for_status()
         return resp.json()
+
+    def default_branch(self, repo: str) -> str:
+        url = f"{self._gitea.get_url()}/api/v1/repos/{repo}"
+        return self.request(repo, "GET", url, None)["default_branch"]

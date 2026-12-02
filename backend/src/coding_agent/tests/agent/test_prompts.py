@@ -1,17 +1,56 @@
 import pytest
 from langchain.messages import AIMessage, HumanMessage
+from langchain.tools import tool
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 
 from coding_agent.core.agent.agent import Agent
+from coding_agent.core.agent.prompts import (
+    BASE_PROMPT,
+    CHAT_PROMPT,
+    RESULTS_PROMPT,
+    TASK_PROMPT,
+    TASK_RULES_PROMPT,
+    TITLE_PROMPT,
+)
 from coding_agent.core.sandbox.workspace import WorkspaceSandboxProvider
 from coding_agent.core.settings.models import LLMConfig
+from coding_agent.core.skills.models import Skill
 from coding_agent.core.tasks.models import RunStatus, TaskRequest
 from coding_agent.core.tasks.run_store import RunStore
 from coding_agent.core.tasks.store import TaskStore
 from coding_agent.core.worker.worker import do_run
 
 CUSTOM = "You write haikus. Use {braces} and {repo} as they are."
+WRAPPED_CUSTOM = (
+    "The user wrote their own instructions for this task, in place of the default ones. "
+    f"Follow them within the rules above.\n<user_instructions>\n{CUSTOM}\n</user_instructions>"
+)
 GIT_TOOLS = {"run_github_command", "call_github_api"}
+SKILL = Skill(
+    name="review-code",
+    description="Use it for reviews",
+    content="Review it",
+    source="SKILL.md",
+    enabled=True,
+    updated_at="2026-12-02",
+)
+REPOS = [[], ["owner/repo"], ["owner/a", "owner/b"]]
+
+
+class VMProvider:
+    instructions = "Commands run in a test VM."
+
+    def create(self, id): ...
+
+    def stop(self, id): ...
+
+    def run_command(self, id, command): ...
+
+
+@tool
+def jira_shop_get_issue(issue_key: str) -> str:
+    """Web shop: get a Jira issue."""
+    return issue_key
 
 
 @pytest.fixture
@@ -21,7 +60,7 @@ def seen():
 
 
 @pytest.fixture
-def agent(monkeypatch, tmp_path, seen):
+def make_agent(monkeypatch, tmp_path, seen):
     class Model(GenericFakeChatModel):
         def bind_tools(self, tools, **kwargs):
             seen["tools"] = {t.name for t in tools if hasattr(t, "name")}
@@ -35,20 +74,113 @@ def agent(monkeypatch, tmp_path, seen):
         "coding_agent.core.agent.agent.init_chat_model",
         lambda **kwargs: Model(messages=iter([AIMessage("done")])),
     )
-    return Agent(
-        get_llm_config=lambda: LLMConfig.model_validate(
-            {"api_url": "http://localhost", "api_key": "x"}
-        ),
-        model_name="model",
-        context_window=32_768,
-        git_helper=None,  # ty: ignore[invalid-argument-type]
-        get_sandbox_provider=lambda: WorkspaceSandboxProvider(tmp_path),
+
+    def make(sandbox_off=True, extras=False):
+        provider = WorkspaceSandboxProvider(tmp_path) if sandbox_off else VMProvider()
+        return Agent(
+            get_llm_config=lambda: LLMConfig.model_validate(
+                {"api_url": "http://localhost", "api_key": "x"}
+            ),
+            model_name="model",
+            context_window=32_768,
+            git_helper=None,  # ty: ignore[invalid-argument-type]
+            get_sandbox_provider=lambda: provider,  # ty: ignore[invalid-argument-type]
+            get_integration_tools=lambda: [jira_shop_get_issue] if extras else [],
+            get_skills=lambda: [SKILL] if extras else [],
+        )
+
+    return make
+
+
+@pytest.fixture
+def agent(make_agent):
+    return make_agent()
+
+
+def assert_in_order(system, parts):
+    positions = [system.index(part) for part in parts]
+    assert positions == sorted(positions)
+
+
+@pytest.mark.parametrize("custom", [None, CUSTOM])
+@pytest.mark.parametrize("repos", REPOS)
+@pytest.mark.parametrize("sandbox_off", [True, False])
+@pytest.mark.parametrize("extras", [False, True])
+def test_every_task_prompt_starts_with_the_base_rules(
+    make_agent, seen, custom, repos, sandbox_off, extras
+):
+    agent = make_agent(sandbox_off, extras)
+    repo = repos[0] if repos else None
+    logs = []
+    agent.start_task(
+        "id",
+        "Fix",
+        repo,
+        repo and "dev",
+        system_prompt=custom,
+        on_log=logs.append,
+        repos=repos,
     )
+    # TodoListMiddleware adds its own text to what the model gets
+    system = logs[0]["content"]
+    assert seen["system"].startswith(system)
+    instructions = TASK_PROMPT if custom is None else WRAPPED_CUSTOM
+
+    assert system.startswith(f"{BASE_PROMPT}\n\n{instructions}\n\n{TASK_RULES_PROMPT}")
+    assert system.count("<base_rules>") == 1
+    assert system.count("<task_rules>") == 1
+    assert (TASK_PROMPT in system) == (custom is None)
+    assert system.endswith(RESULTS_PROMPT)
+    assert ("<no_sandbox>" in system) == sandbox_off
+    assert (VMProvider.instructions in system) == (not sandbox_off)
+    assert ("jira_shop_get_issue" in system) == extras
+    assert ("- review-code: Use it for reviews" in system) == extras
+    assert ("base branch dev" in system) == bool(repos)
+
+    provider = WorkspaceSandboxProvider.instructions if sandbox_off else VMProvider.instructions
+    parts = [BASE_PROMPT, instructions, TASK_RULES_PROMPT]
+    parts += ["base branch dev"] if repos else []
+    parts += [provider]
+    parts += ["jira_shop_get_issue", "review-code"] if extras else []
+    assert_in_order(system, [*parts, RESULTS_PROMPT])
 
 
-def test_tasks_open_a_pull_request_by_default(agent, seen):
+@pytest.mark.parametrize("repos", REPOS)
+@pytest.mark.parametrize("sandbox_off", [True, False])
+@pytest.mark.parametrize("extras", [False, True])
+def test_every_chat_prompt_starts_with_the_base_rules(
+    make_agent, seen, repos, sandbox_off, extras
+):
+    agent = make_agent(sandbox_off, extras)
+    repo = repos[0] if repos else None
+    agent.reply(
+        "chat", [HumanMessage("Hi")], repo, repo and "main", "model", print, repos=repos
+    )
+    system = seen["system"]
+
+    assert system.startswith(f"{BASE_PROMPT}\n\n{CHAT_PROMPT}")
+    assert system.count("<base_rules>") == 1
+    assert "<task_rules>" not in system
+    assert "<results>" not in system
+    assert ("<no_sandbox>" in system) == sandbox_off
+    assert ("with base branch main" in system) == bool(repos)
+    assert ("when the user asks you to" in system) == bool(repos)
+    provider = WorkspaceSandboxProvider.instructions if sandbox_off else VMProvider.instructions
+    extra = ["jira_shop_get_issue", "review-code"] if extras else []
+    assert_in_order(system, [BASE_PROMPT, CHAT_PROMPT, provider, *extra])
+
+
+def test_tasks_push_changes_to_an_agent_branch_by_default(agent, seen):
     agent.start_task("id", "Fix", "owner/repo", "dev")
-    assert "Open a pull request" in seen["system"]
+    system = seen["system"]
+    assert (
+        "commit it on a new branch named agent/<short-name> and push it" in system
+    )
+    assert "Open a pull request only if the task or your instructions ask for one" in system
+    assert "If you didn't change code, don't push anything." in system
+    assert "git clone https://github.com/owner/repo.git ." in system
+    assert "https://api.github.com/repos/owner/repo, for call_github_api" in system
+    assert "call create_sandbox first" not in system
     assert seen["human"] == "Repository: owner/repo\nBase branch: dev\n\nTask:\nFix"
     assert GIT_TOOLS <= seen["tools"]
 
@@ -62,32 +194,27 @@ def test_custom_prompt_without_a_repo(agent, seen, tmp_path):
     do_run(run, agent, runs)
 
     assert runs.list_runs(task_id, 1)["items"][0]["status"] == RunStatus.SUCCESS
-    assert seen["system"].startswith(f"{CUSTOM}\n\n")
-    assert "create_sandbox" in seen["system"]
+    assert seen["system"].startswith(f"{BASE_PROMPT}\n\n{WRAPPED_CUSTOM}\n\n")
+    assert TASK_RULES_PROMPT in seen["system"]
     assert WorkspaceSandboxProvider.instructions in seen["system"]
-    assert "pull request" not in seen["system"]
+    assert "git clone" not in seen["system"]
     assert seen["human"] == "Task:\nWrite one"
     assert "run_command" in seen["tools"]
     assert not GIT_TOOLS & seen["tools"]
-    assert runs.get_logs(run.id)[0]["content"].startswith(CUSTOM)
+    assert runs.get_logs(run.id)[0]["content"].startswith(BASE_PROMPT)
 
 
 def test_custom_prompt_with_a_repo(agent, seen):
     agent.start_task("id", "Review it", "owner/repo", "dev", system_prompt=CUSTOM)
-    assert seen["system"].startswith(CUSTOM)
+    assert seen["system"].startswith(f"{BASE_PROMPT}\n\n{WRAPPED_CUSTOM}\n\n{TASK_RULES_PROMPT}")
     assert "git clone https://github.com/owner/repo.git" in seen["system"]
-    assert "base branch, dev." in seen["system"]
-    assert "Open a pull request against" not in seen["system"]
-    assert "Only commit, push" in seen["system"]
+    assert "The task's repository is owner/repo, with base branch dev." in seen["system"]
     assert GIT_TOOLS <= seen["tools"]
 
 
-@pytest.mark.parametrize("repo", [None, "owner/repo"])
-def test_chat_agent_is_a_senior_engineer(agent, seen, repo):
-    agent.reply("chat", [HumanMessage("Hi")], repo, repo and "main", "model", print)
-    assert seen["system"].startswith("You are a senior software engineer")
-    assert ("when the user asks you to" in seen["system"]) == (repo is not None)
-    assert ("pull" in seen["system"]) == (repo is not None)
+def test_title_prompt_opening_is_unchanged():
+    # fake-llm.mjs in the verify-coding-agent skill matches it
+    assert TITLE_PROMPT.startswith("You write titles for chats.")
 
 
 def test_a_task_does_not_need_a_repository(client, task_store):

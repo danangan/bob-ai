@@ -25,8 +25,12 @@ def run_task(
     agent: Agent, gitea: GiteaTestContainer, repo: str, instruction: str
 ) -> PullRequestOutcome:
     try:
+        # The metrics grade the pull request, which tasks only open when asked
         final_message = agent.start_task(
-            uuid.uuid4().hex, instruction, repo, BASE_BRANCH
+            uuid.uuid4().hex,
+            f"{instruction}\n\nOpen a pull request with the change.",
+            repo,
+            BASE_BRANCH,
         )
     except Exception as e:  # noqa: BLE001
         # Score the failure instead of erroring the test.

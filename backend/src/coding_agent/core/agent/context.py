@@ -25,6 +25,8 @@ class GitHelperProtocol(Protocol):
         """Adds credentials and author identity to a `git ...` argv."""
         ...
 
+    def default_branch(self, repo: str) -> str: ...
+
 
 @dataclass
 class AgentContext:
@@ -32,4 +34,5 @@ class AgentContext:
     repo: str
     git_helper: GitHelperProtocol
     sandbox_provider: SandboxProviderProtocol
+    base_branch: str | None = None
     sandbox_created: bool = False

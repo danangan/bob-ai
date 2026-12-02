@@ -157,3 +157,8 @@ class GitHubHelper:
         )
         resp.raise_for_status()
         return resp.json()
+
+    def default_branch(self, repo: str) -> str:
+        return self.request(repo, "GET", f"{BASE_URL}/repos/{repo}", None)[
+            "default_branch"
+        ]

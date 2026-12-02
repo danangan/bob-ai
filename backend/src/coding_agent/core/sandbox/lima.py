@@ -15,7 +15,8 @@ DISCARD_TIMEOUT_SECONDS = 120
 class LimaSandboxProvider:
     instructions = (
         "Commands run as root in a Debian 13 VM, so they don't need sudo. Python, Go, "
-        "Node.js, Rust (cargo) and common build tools are already installed."
+        "Node.js, Rust (cargo) and common build tools are already installed. Starting "
+        "the VM takes a while, so only create the sandbox when you need it."
     )
 
     def __init__(

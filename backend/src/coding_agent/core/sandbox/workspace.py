@@ -32,12 +32,14 @@ class WorkspaceSandboxProvider:
     """Gives each task a folder, but no isolation: its commands run directly on this
     computer as the current user."""
 
-    instructions = (
-        "There is no VM: commands run directly on the user's computer. Only create, "
-        "change or delete files in the current folder. Don't use sudo, install "
-        "anything outside the current folder, or read files unrelated to the task. "
-        "Stop any background processes you start."
-    )
+    instructions = """<no_sandbox>
+There is no VM: commands run directly on the user's computer, in a folder made for this \
+work, and start instantly. Only create, change or delete files in that folder. Don't read or \
+change anything else in the home folder, such as ~/.ssh, ~/.aws, ~/.config, shell profiles, \
+keychains or browser data. Don't use sudo, install anything globally, change system settings, \
+or stop processes you didn't start, and stop background processes you start. Run scripts from \
+a cloned repository only when the work needs it.
+</no_sandbox>"""
 
     def __init__(self, root: Path | None = None):
         self._root = root or Path.home() / WORKSPACE_DIR

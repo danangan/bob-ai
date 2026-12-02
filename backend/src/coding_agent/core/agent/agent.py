@@ -29,17 +29,20 @@ from .middleware import (
     create_context_middleware,
 )
 from .prompts import (
+    BASE_PROMPT,
     CHAT_PROMPT,
     CHAT_REPO_PROMPT,
     CHAT_REPOS_PROMPT,
     INTEGRATION_PROMPT,
     RESULTS_PROMPT,
-    SANDBOX_PROMPT,
     SKILL_PROMPT,
     TASK_PROMPT,
     TASK_REPO_PROMPT,
     TASK_REPOS_PROMPT,
+    TASK_RULES_PROMPT,
     TITLE_PROMPT,
+    USER_INSTRUCTIONS_END,
+    USER_INSTRUCTIONS_START,
 )
 from .tools import create_tools
 
@@ -57,19 +60,23 @@ def _describe(tool_call: ToolCall) -> str:
 
 
 def _join_prompts(
-    prompt: str,
+    mode: Sequence[str],
     sandbox: str,
     integration_tools: list[BaseTool],
     skills: Sequence[Skill],
+    end: Sequence[str] = (),
 ) -> str:
-    parts = [prompt, sandbox]
+    """BASE_PROMPT comes first and states its own precedence, so later parts, such as the
+    user's own instructions, can't remove it."""
+    parts = [BASE_PROMPT, *mode, sandbox]
     if integration_tools:
         names = ", ".join(tool.name for tool in integration_tools)
         parts.append(INTEGRATION_PROMPT.format(tools=names))
     if skills:
         lines = [f"- {skill.name}: {skill.description}" for skill in skills]
         parts.append(SKILL_PROMPT.format(skills="\n".join(lines)))
-    return "\n\n".join(part for part in parts if part).strip()
+    parts.extend(end)
+    return "\n\n".join(part.strip() for part in parts if part.strip())
 
 
 class DynamicChatModel(BaseChatModel):
@@ -196,47 +203,27 @@ class Agent:
         )
 
     def _create_task_prompt(
-        self,
-        custom: str | None,
-        repo: str | None,
-        base_branch: str | None,
-        repos: list[str] | None = None,
-    ) -> str:
-        repos = repos or ([repo] if repo else [])
-        many = len(repos) > 1
+        self, custom: str | None, repos: list[str], base_branch: str | None
+    ) -> list[str]:
         if custom is None:
-            if not repos:
-                prompt = SANDBOX_PROMPT
-            elif many:
-                prompt = "\n\n".join(
-                    [
-                        TASK_PROMPT.format(**self._base_urls),
-                        TASK_REPOS_PROMPT.format(
-                            repos=", ".join(repos),
-                            base_branch=base_branch,
-                            **self._base_urls,
-                        ),
-                    ]
-                )
-            else:
-                prompt = TASK_PROMPT.format(**self._base_urls)
+            instructions = TASK_PROMPT
         else:
             # Not formatted, since it can have braces
-            parts = [custom, SANDBOX_PROMPT]
-            if many:
-                parts.append(
-                    TASK_REPOS_PROMPT.format(
-                        repos=", ".join(repos), base_branch=base_branch, **self._base_urls
-                    )
+            instructions = USER_INSTRUCTIONS_START + custom.strip() + USER_INSTRUCTIONS_END
+        parts = [instructions, TASK_RULES_PROMPT]
+        if len(repos) > 1:
+            parts.append(
+                TASK_REPOS_PROMPT.format(
+                    repos=", ".join(repos), base_branch=base_branch, **self._base_urls
                 )
-            elif repo:
-                parts.append(
-                    TASK_REPO_PROMPT.format(
-                        repo=repo, base_branch=base_branch, **self._base_urls
-                    )
+            )
+        elif repos:
+            parts.append(
+                TASK_REPO_PROMPT.format(
+                    repo=repos[0], base_branch=base_branch, **self._base_urls
                 )
-            prompt = "\n\n".join(parts)
-        return prompt + "\n\n" + RESULTS_PROMPT
+            )
+        return parts
 
     def start_task(
         self,
@@ -249,18 +236,20 @@ class Agent:
         on_log: OnLog = lambda log: None,
         repos: list[str] | None = None,
     ) -> str:
-        """`system_prompt` replaces the default, which needs a repo. Calls on_log with
-        the whole system prompt and each message as it's added."""
+        """`system_prompt` replaces the default task instructions, but not the base
+        rules or task rules around them. Calls on_log with the whole system prompt and
+        each message as it's added."""
         repos = repos or ([repo] if repo else [])
         # Used for the whole task, even if the settings change
         sandbox_provider = self._get_sandbox_provider()
         integration_tools = self._get_integration_tools()
         skills = self._get_skills()
         full_prompt = _join_prompts(
-            self._create_task_prompt(system_prompt, repo, base_branch, repos),
+            self._create_task_prompt(system_prompt, repos, base_branch),
             sandbox_provider.instructions,
             integration_tools,
             skills,
+            end=[RESULTS_PROMPT],
         )
         agent = self._create_agent(
             model or self._default_model,
@@ -278,7 +267,9 @@ class Agent:
         on_log({"type": "system", "content": full_prompt})
         message_logger = MessageLogger(on_log)
         messages: list[BaseMessage] = [message]
-        with self._context(task_id, repo or "", sandbox_provider) as context:
+        with self._context(
+            task_id, repo or "", sandbox_provider, base_branch
+        ) as context:
             for state in agent.stream(
                 {"messages": messages},
                 context=context,
@@ -319,7 +310,7 @@ class Agent:
         agent = self._create_agent(
             model,
             _join_prompts(
-                prompt, sandbox_provider.instructions, integration_tools, skills
+                [prompt], sandbox_provider.instructions, integration_tools, skills
             ),
             integration_tools,
             skills,
@@ -328,7 +319,9 @@ class Agent:
             summarization=SummarizationMiddleware,
             session_id=chat_id,
         )
-        with self._context(chat_id, repo or "", sandbox_provider) as context:
+        with self._context(
+            chat_id, repo or "", sandbox_provider, base_branch
+        ) as context:
             for mode, chunk in agent.stream(
                 {"messages": messages},
                 context=context,
@@ -362,10 +355,16 @@ class Agent:
 
     @contextmanager
     def _context(
-        self, id: str, repo: str, sandbox_provider: SandboxProviderProtocol
+        self,
+        id: str,
+        repo: str,
+        sandbox_provider: SandboxProviderProtocol,
+        base_branch: str | None = None,
     ) -> Generator[AgentContext]:
         """Stops the sandbox afterwards, if the agent created it."""
-        context = AgentContext(id, repo, self._git_helper, sandbox_provider)
+        context = AgentContext(
+            id, repo, self._git_helper, sandbox_provider, base_branch
+        )
         try:
             yield context
         finally:

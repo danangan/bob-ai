@@ -1,10 +1,12 @@
 import shlex
 import subprocess
+from functools import cache
 
 import requests
 from langchain.chat_models import BaseChatModel
 from langchain.tools import BaseTool, ToolRuntime, tool
 
+from ..git.command import OPERATORS, refused_push, tokenize
 from ..git.github import ForeignURLError
 from .calculator import calculator
 from .context import AgentContext
@@ -15,16 +17,10 @@ def _format(result: subprocess.CompletedProcess) -> str:
     return f"exit code: {result.returncode}\n{result.stdout}{result.stderr}"
 
 
-# Shell operators that separate commands. They must stay unquoted so chaining works.
-_OPERATORS = {"&&", "||", ";;", ";", "|", "&", "(", ")"}
-
-
 def _add_creds(command: str, auth) -> str:
     """Adds credentials to each `git` invocation in a (possibly chained) command, leaving
     shell operators and non-git commands intact. `auth` maps a git argv to its credentialed
     form."""
-    lex = shlex.shlex(command, posix=True, punctuation_chars=True)
-    lex.whitespace_split = True
     out: list[str] = []
     segment: list[str] = []
 
@@ -34,8 +30,8 @@ def _add_creds(command: str, auth) -> str:
         args = auth(segment) if segment[0] == "git" else segment
         out.append(" ".join(shlex.quote(a) for a in args))
 
-    for token in lex:
-        if token in _OPERATORS:
+    for token in tokenize(command):
+        if token in OPERATORS:
             flush()
             segment = []
             out.append(token)
@@ -45,9 +41,20 @@ def _add_creds(command: str, auth) -> str:
     return " ".join(out)
 
 
+def _refusal(context: AgentContext, command: str, repo: str) -> str | None:
+    @cache
+    def protected() -> set[str]:
+        return {context.git_helper.default_branch(repo), context.base_branch} - {None}
+
+    try:
+        return refused_push(command, protected)
+    except requests.RequestException as e:
+        return f"Refused: couldn't look up the repository's default branch: {e}"
+
+
 @tool
 def create_sandbox(runtime: ToolRuntime[AgentContext]) -> str:
-    """Create the sandbox where the repository is cloned and all commands run."""
+    """Create the sandbox, where run_command, run_github_command and web_browser run. Call it before the first of them; call_github_api doesn't need it."""
     # Set first, so a sandbox that fails to start is still cleaned up
     runtime.context.sandbox_created = True
     runtime.context.sandbox_provider.create(runtime.context.task_id)
@@ -61,13 +68,14 @@ def run_github_command(
     require_creds: bool = False,
     repo: str | None = None,
 ) -> str:
-    """Run a git command in the sandbox. If this command requires credentials for the git host (e.g. clone, fetch, push), set require_creds to True. With several repositories, set repo to the one the command is for. Chained commands (&&, ;, |) are supported; credentials are added only to the git commands."""
+    """Run a git command in the sandbox. If this command requires credentials for the git host (e.g. clone, fetch, push), set require_creds to True. With several repositories, set repo to the one the command is for. Chained commands (&&, ;, |) are supported; credentials are added only to the git commands. Pushes must name the branch, and force-pushes, deleting remote branches or tags, and pushes to the base or default branch are refused."""
+    repo = repo or runtime.context.repo
+    if refusal := _refusal(runtime.context, command, repo):
+        return refusal
     if require_creds:
         command = _add_creds(
             command,
-            lambda args: runtime.context.git_helper.auth_command(
-                repo or runtime.context.repo, args
-            ),
+            lambda args: runtime.context.git_helper.auth_command(repo, args),
         )
 
     return _format(
@@ -85,7 +93,7 @@ def call_github_api(
     payload: dict | None = None,
     repo: str | None = None,
 ) -> dict:
-    """Call the git host's REST API (base URL given in the instructions) and return the JSON response. With several repositories, set repo to the one the call is for."""
+    """Call the git host's REST API (base URL given in the instructions) and return the JSON response. Doesn't need the sandbox. Use it to read a few files (GET <base>/repos/<repo>/contents/<path>?ref=<branch>, base64 content up to 1 MB, or a directory listing), issues and pull requests without cloning. With several repositories, set repo to the one the call is for."""
     try:
         return runtime.context.git_helper.request(
             repo or runtime.context.repo, method, url, payload
