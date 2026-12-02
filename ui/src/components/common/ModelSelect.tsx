@@ -1,9 +1,9 @@
 import type { ModelList } from '@/api'
 import { Button } from '@/components/ui/button'
-import { settingsPageHref } from '@/hooks/useHashRoute'
 import { modelProblem } from '@/lib/models'
 import { cn } from '@/lib/utils'
 import { RemoteSelect } from './RemoteSelect'
+import { SettingsLink } from './SettingsLink'
 
 interface Props {
   models: ModelList | null
@@ -29,9 +29,7 @@ export function ModelSelect({ models, value, onChange, error, onRetry, compact }
           )}
         >
           <span>{problem}</span>
-          <a href={settingsPageHref('general')} className="text-foreground underline underline-offset-2">
-            Open settings
-          </a>
+          <SettingsLink />
           {models?.problem === 'unreachable' && (
             <Button type="button" variant="ghost" size="xs" onClick={onRetry}>
               Retry

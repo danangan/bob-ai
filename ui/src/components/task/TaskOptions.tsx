@@ -4,6 +4,7 @@ import { deleteTask, type Task } from '@/api'
 import { DeleteDialog } from '@/components/common/DeleteButton'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useCopy } from '@/hooks/useCopy'
 
 interface Props {
   task: Task
@@ -13,17 +14,11 @@ interface Props {
 export function TaskOptions({ task, onDeleted }: Props) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [copied, setCopied] = useState(false)
+  const { copied, copy } = useCopy()
   const deleteDisabledReason =
     task.status === 'running' || task.status === 'cancelling'
       ? "A running task can't be deleted"
       : undefined
-
-  async function copyId() {
-    await navigator.clipboard.writeText(task.id)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
 
   return (
     <>
@@ -34,7 +29,7 @@ export function TaskOptions({ task, onDeleted }: Props) {
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-64 gap-1 p-1">
-          <Button variant="ghost" size="sm" className="justify-start" onClick={copyId}>
+          <Button variant="ghost" size="sm" className="justify-start" onClick={() => copy(task.id)}>
             {copied ? <Check /> : <Copy />} {copied ? 'Copied' : 'Copy task ID'}
           </Button>
           <p className="text-muted-foreground px-2.5 font-mono text-xs break-all">{task.id}</p>

@@ -13,9 +13,9 @@ import {
 } from '@/components/ui/command'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { settingsPageHref } from '@/hooks/useHashRoute'
 import { usePolling } from '@/hooks/usePolling'
 import { cn } from '@/lib/utils'
+import { SettingsLink } from './SettingsLink'
 
 interface Props {
   label?: string
@@ -126,10 +126,7 @@ export function RepoMultiSelect({ label = 'Repositories', value, onChange, compa
       </Popover>
       {error && GITHUB_NOT_SET_UP.test(error) ? (
         <p className={cn('text-muted-foreground', compact ? 'px-2.5 text-xs' : 'text-sm')}>
-          Connect GitHub to choose repositories.{' '}
-          <a href={settingsPageHref('general')} className="text-foreground underline underline-offset-2">
-            Open settings
-          </a>
+          Connect GitHub to choose repositories. <SettingsLink />
         </p>
       ) : (
         error && (

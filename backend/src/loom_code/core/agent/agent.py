@@ -163,7 +163,7 @@ class Agent:
 
     def _create_agent(
         self,
-        model_name: str | Callable[[], str],
+        resolve_model: Callable[[], str],
         system_prompt: str,
         integration_tools: list[BaseTool],
         skills: Sequence[Skill],
@@ -171,25 +171,11 @@ class Agent:
         summarization: type[SummarizationMiddleware] = TaskSummarizationMiddleware,
         session_id: str | None = None,
     ):
-        if callable(model_name):
-            model = DynamicChatModel(
-                resolver=model_name,
-                get_llm_config=self._get_llm_config,
-                session_id=session_id,
-            )
-        else:
-            llm = self._get_llm_config()
-            default_headers = None
-            # It's a hack to only inject this session id to opencode api
-            if session_id is not None and "opencode" in (llm.api_url or "").lower():
-                default_headers = {"x-opencode-session": session_id}
-            model = init_chat_model(
-                model_provider="openai",
-                model=model_name,
-                base_url=llm.api_url,
-                api_key=llm.api_key.get_secret_value(),
-                default_headers=default_headers,
-            )
+        model = DynamicChatModel(
+            resolver=resolve_model,
+            get_llm_config=self._get_llm_config,
+            session_id=session_id,
+        )
 
         middleware: list[AgentMiddleware[Any, Any]] = [
             TodoListMiddleware(),

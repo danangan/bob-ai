@@ -1,13 +1,12 @@
 import { Check, ChevronRight, Copy, RotateCcw } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { isActive, type ChatMessage as Message } from '@/api'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { Linkify } from '@/components/common/Linkify'
 import { Markdown } from '@/components/common/Markdown'
 import { Button } from '@/components/ui/button'
 import { useAction } from '@/hooks/useAction'
-
-const COPIED_MS = 2000
+import { useCopy } from '@/hooks/useCopy'
 
 function Steps({ steps, active }: { steps: string[]; active: boolean }) {
   const listRef = useRef<HTMLOListElement>(null)
@@ -45,14 +44,7 @@ function Steps({ steps, active }: { steps: string[]; active: boolean }) {
 }
 
 function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false)
-  const { error, run } = useAction()
-
-  useEffect(() => {
-    if (!copied) return
-    const timer = setTimeout(() => setCopied(false), COPIED_MS)
-    return () => clearTimeout(timer)
-  }, [copied])
+  const { copied, error, copy } = useCopy()
 
   return (
     <>
@@ -60,12 +52,8 @@ function CopyButton({ text }: { text: string }) {
         variant="ghost"
         size="xs"
         className="text-muted-foreground"
-        onClick={() =>
-          run(async () => {
-            await navigator.clipboard.writeText(text)
-            setCopied(true)
-          })
-        }
+        aria-label={copied ? 'Copied' : 'Copy reply'}
+        onClick={() => copy(text)}
       >
         {copied ? <Check /> : <Copy />}
         {copied ? 'Copied' : 'Copy'}
