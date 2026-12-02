@@ -1,6 +1,6 @@
 # Bulk delete
 
-A user can select several chats or tasks in the history, on one page or all of them, and delete them together. Ones that are running are kept.
+A user can select several chats or tasks in the history, on one page or all of them, and delete them together. Tasks that are running, and chats with a reply that is running or cancelling, are kept. A chat whose reply is still pending is deleted.
 
 ## Sub-features
 
@@ -11,9 +11,9 @@ A user can select several chats or tasks in the history, on one page or all of t
 - `bulk-filter` clears the selection when the search or filters change.
 - `bulk-cancel` deletes nothing if it isn't confirmed.
 - `bulk-delete` deletes only what's selected.
-- `bulk-wait` can't change the selection while it's selecting every result.
+- `bulk-wait` disables the checkboxes and buttons while it's selecting every result, but the search and filters stay usable and clear the selection if changed.
 - `bulk-failed` only keeps what wasn't deleted selected if a delete fails.
-- `bulk-running` keeps tasks that are running and chats with a reply in progress, and says so.
+- `bulk-running` keeps tasks that are running, and chats whose reply is running or cancelling, and says so. A pending reply is deleted.
 
 ## How to get to it (user POV)
 
