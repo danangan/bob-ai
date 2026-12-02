@@ -1,5 +1,5 @@
 import { ArrowUp, Square } from 'lucide-react'
-import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -11,15 +11,13 @@ export type ReplyState = 'idle' | 'active' | 'stopping'
 interface Props {
   onSend: (message: string) => Promise<void>
   disabled?: boolean
-  /** Bottom left, inside the box. */
-  toolbar?: ReactNode
   onStop?: () => Promise<void>
   replyState?: ReplyState
 }
 
 const SEND_HINT = 'Enter to send, Shift+Enter for a new line'
 
-export function MessageInput({ onSend, disabled = false, toolbar, onStop, replyState = 'idle' }: Props) {
+export function MessageInput({ onSend, disabled = false, onStop, replyState = 'idle' }: Props) {
   const [message, setMessage] = useState('')
   const { pending: sending, error, run } = useAction()
   const stop = useAction()
@@ -67,8 +65,7 @@ export function MessageInput({ onSend, disabled = false, toolbar, onStop, replyS
           className="max-h-48 min-h-10 resize-none border-0 bg-transparent focus-visible:ring-0"
           autoFocus
         />
-        <div className="flex min-w-0 items-center gap-2">
-          <div className="min-w-0 flex-1">{toolbar}</div>
+        <div className="flex justify-end">
           {showStop ? (
             <Button
               type="button"

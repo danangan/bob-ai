@@ -33,7 +33,7 @@ export function Chat({ id, onSent, onDeleted }: Props) {
 
   if (!chat || !last) {
     return (
-      <PageLayout title="Chat">
+      <PageLayout>
         {error ? <ErrorAlert>{error}</ErrorAlert> : <Skeleton className="h-96" />}
       </PageLayout>
     )
@@ -60,29 +60,18 @@ export function Chat({ id, onSent, onDeleted }: Props) {
 
   return (
     <PageLayout
-      title={<span className="line-clamp-1 break-all">{chat.title}</span>}
-      subtitle={chat.repo ? <ChatRepos chat={chat} /> : undefined}
-      actions={
-        <ChatOptions
-          chat={chat}
-          deleteDisabledReason={
-            last.status === 'running' || last.status === 'cancelling'
-              ? "A chat can't be deleted during a reply"
-              : undefined
-          }
-          onRenamed={refresh}
-          onDeleted={onDeleted}
-        />
-      }
       footer={
-        <div className="mx-auto grid w-full max-w-2xl gap-3">
+        <div className="mx-auto grid w-full max-w-2xl gap-2">
           {error && <ErrorAlert>Refresh failed: {error}</ErrorAlert>}
           <MessageInput
             onSend={send}
             disabled={isActive(last.status)}
             onStop={cancel}
             replyState={replyState}
-            toolbar={
+          />
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <ChatRepos chat={chat} />
+            <div className="ml-auto flex items-center gap-1">
               <ModelSelect
                 compact
                 models={models ?? null}
@@ -94,11 +83,22 @@ export function Chat({ id, onSent, onDeleted }: Props) {
                 error={modelsError}
                 onRetry={refreshModels}
               />
-            }
-          />
+              <ChatOptions
+                chat={chat}
+                deleteDisabledReason={
+                  last.status === 'running' || last.status === 'cancelling'
+                    ? "A chat can't be deleted during a reply"
+                    : undefined
+                }
+                onRenamed={refresh}
+                onDeleted={onDeleted}
+              />
+            </div>
+          </div>
         </div>
       }
     >
+      <h1 className="sr-only">{chat.title}</h1>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6" aria-live="polite">
         {chat.messages.map((message) => (
           <ChatMessage

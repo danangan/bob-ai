@@ -5,7 +5,7 @@ A user can chat with the agent, see the tools it used and any failures, copy, re
 ## Sub-features
 
 - `chat-create` starts a chat without a repository.
-- `chat-model` uses the model chosen under the new chat's message box, and shows it inside the chat's message box.
+- `chat-model` uses the model chosen under the new chat's message box, and shows it under the chat's message box, on the right, next to `Chat options`.
 - `chat-tool` shows a reply and its tool steps.
 - `chat-title` names the chat with the LLM after its first reply.
 - `chat-copy` copies a reply.
@@ -40,7 +40,7 @@ Steps:
 - **Retry it.** Run `v click button "Retry"`, `v wait "Retry" 30`, `v capture chat/retried` and `v db "SELECT COUNT(*) AS messages FROM chat_messages WHERE content = 'Now break [fail]'"`. The message is sent again and fails again. `messages` is 2.
 - **Check the saved data.** Run `v db "SELECT role, content, status, steps FROM chat_messages ORDER BY id"` and `v logs llm`. The database has eight messages. The assistant's statuses are `success`, `success`, `failed` and `failed`, and only the first reply has a step. The log has two `calc` requests, one `title`, one `plain` and two `fail`, all with `verify-model-2`.
 - **Stop a reply.** Run `v fill "Message" "Take your time [slow]"`, `v press Enter`, `v wait "Working…" 30`, `v click button "Chat options"`, `v wait "A chat can't be deleted during a reply"`, `v capture chat/delete-disabled`, `v press Escape`, `v click button "Stop"`, `v wait "Stopping…"`, `v capture chat/stopping`, `v wait "Retry" 150`, `v capture chat/stopped` and `v db "SELECT status FROM chat_messages ORDER BY id DESC LIMIT 1"`. During the reply, `Delete` is disabled and says why. `Send` turns into `Stop`, then `Stopping…`. `status` is `cancelled`.
-- **Rename it.** Run `v click button "Chat options"`, `v click button "Rename"`, `v fill "Title" "Calculator check"`, `v capture chat/rename`, `v click button "Save"`, `v wait "Calculator check"` and `v db "SELECT title FROM chats"`. The header and the sidebar show the new title. `title` is `Calculator check`.
+- **Rename it.** Run `v click button "Chat options"`, `v click button "Rename"`, `v fill "Title" "Calculator check"`, `v capture chat/rename`, `v click button "Save"`, `v wait "Calculator check"` and `v db "SELECT title FROM chats"`. The sidebar shows the new title. The chat page has no visible title. `title` is `Calculator check`.
 - **Reopen from history.** Choose `History`, `Chat`, then the chat. Run `v click link "Chat"`, `v open "Calculator check"`, `v wait "Stub reply: calculator returned 42"` and `v capture chat/history`. The saved messages are shown.
 - **Reopen from recent chats.** Open a new chat, then the recent one. Run `v click link "New chat"`, `v click link "Calculator check"` and `v wait "Stub reply: calculator returned 42"`. The same chat opens.
 - **Delete it.** Choose `Chat options`, `Delete`, then confirm. Run `v click button "Chat options"`, `v click button "Delete"`, `v wait "Delete this chat?"`, `v capture chat/delete-confirm`, `v click button "Delete"` and `v wait "Choose a repository to let the agent work on it"`. The new chat page opens.
