@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "landing:dev": "vite --config landing-page/vite.config.ts",
+    "landing:build": "tsc -p landing-page/tsconfig.json && vite build --config landing-page/vite.config.ts",
+    "landing:preview": "vite preview --config landing-page/vite.config.ts",
     "lint": "eslint .",
     "build:sidecar": "./scripts/build-sidecar.sh",
     "tauri": "tauri",

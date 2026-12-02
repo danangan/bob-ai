@@ -68,6 +68,9 @@ jobs:
       - name: Type check and build
         run: npm run build
 
+      - name: Build landing page
+        run: npm run landing:build
+
   bundle:
     name: Bundle the desktop app
     needs: [backend, ui]

@@ -31,6 +31,17 @@ cd ../build && uv run package
 
 The built app needs Lima, unless the sandbox is off. It doesn't include `.env`. On macOS, put it in `~/Library/Application Support/com.loom-code.desktop/`. Set `LOOM_CODE_ENV_FILE` to use a different `.env`. The background service uses its value from when the service was turned on. After changing `.env`, restart the service.
 
+## Landing page
+
+A standalone marketing page lives in [landing-page](landing-page). It reuses the app's components, theme, and fonts, and has its own Vite entry.
+
+```sh
+npm run landing:dev     # http://localhost:5174
+npm run landing:build   # landing-page/dist
+```
+
+See [landing-page/README.md](landing-page/README.md) for the section outline and references.
+
 ## Chat
 
 Each chat keeps its messages, tool results and files. Long chats are summarized to fit `LLM_CONTEXT_WINDOW`. The repository is optional; without one, the agent has no GitHub tools. With one, it's told to only commit, push or open pull requests when you ask, but nothing enforces that.

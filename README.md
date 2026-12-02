@@ -1,0 +1,62 @@
+# loom.code
+
+loom.code is a coding agent harness that runs software engineering tasks in the background. Hand it a bug fix, a dependency bump, a review, or a maintenance chore, and it works in an isolated VM on your Mac, then leaves the result on a branch and pull request for you to review.
+
+It's built for the small, repetitive work you'd rather not context-switch for.
+
+## What you can hand off
+
+- **Routine bug fixing** — reproduce a failure, make the fix, and run the project's checks.
+- **Routine software version patching** — bump dependencies, update APIs, and fix the fallout.
+- **Pull request reviews** — read a change, look for problems, and report back.
+- **Small maintenance tasks** — cleanups, test updates, and other work that keeps piling up.
+
+Run a task once, or give it a cron schedule. Schedules can run at most hourly and only while the app's worker is running. A run missed while the Mac was asleep or busy happens once, not as a backlog.
+
+## Work from your tracker
+
+Integrations give the agent tools for the systems you already use. With Jira connected, for example, the agent can:
+
+- scan a Jira project, pick up issues, implement them, and open pull requests;
+- triage issues, summarizing user impact and estimating the effort to fix them.
+
+There are also integrations for Linear, Sentry, Confluence, Notion, and Context7. GitHub repositories are connected through a GitHub App or a personal access token. Each integration instance uses secrets and variables you choose; secrets are encrypted on your machine.
+
+## Isolation
+
+Every task and chat gets its own [Lima](https://lima-vm.io) VM, cloned from a Debian 13 base image with Python, Go, Node.js, Rust, and common build tools. The VM mounts only the run's workspace folder, runs the agent as root inside the VM, and is stopped and deleted when the run ends. Your home folder is not mounted.
+
+The sandbox can be turned off, but then commands run directly on your Mac. Only do that for repositories and models you trust.
+
+## Platform and requirements
+
+- **macOS on Apple silicon (arm64).** Apple silicon is the supported and tested platform; Intel Macs are untested.
+- Lima for the sandbox.
+- Any OpenAI-compatible LLM server.
+- The built app installs launchd agents for the API and worker by default, so scheduled work keeps running after you close the window. They pause while the Mac is asleep or you're logged out.
+- Tasks, chats, and settings are stored locally in SQLite under `~/.loom-code/data`, with secrets encrypted next to it. Task files stay in `~/.loom-code/sandbox`.
+
+## How it works
+
+A task names a repository and what to do. The worker checks out the repository in the sandbox, runs the agent with your LLM server and enabled tools, and verifies the change. Code changes go to an `agent/<short-name>` branch, never the default branch, with a pull request for you to review. One run happens at a time. There's also a chat for interactive work, with the same sandbox and tools.
+
+## Run it
+
+Requires Node.js, [uv](https://docs.astral.sh/uv/), Rust, Lima, Xcode command line tools, and a `backend/.env` (see `backend/.env.example`).
+
+```sh
+./run.sh
+```
+
+To build an installable macOS app:
+
+```sh
+cd build
+uv run package   # build/dist/*.dmg and *.pkg
+```
+
+## Documentation
+
+- [ui/README.md](ui/README.md) — desktop app, settings, sandbox, background service
+- [backend/README.md](backend/README.md) — API, worker, evals, sandbox cleanup
+- [build/README.md](build/README.md) — packaging, signing, notarization
