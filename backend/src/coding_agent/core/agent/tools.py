@@ -14,6 +14,36 @@ def _format(result: subprocess.CompletedProcess) -> str:
     return f"exit code: {result.returncode}\n{result.stdout}{result.stderr}"
 
 
+# Shell operators that separate commands. They must stay unquoted so chaining works.
+_OPERATORS = {"&&", "||", ";;", ";", "|", "&", "(", ")"}
+
+
+def _add_creds(command: str, auth) -> str:
+    """Adds credentials to each `git` invocation in a (possibly chained) command, leaving
+    shell operators and non-git commands intact. `auth` maps a git argv to its credentialed
+    form."""
+    lex = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    out: list[str] = []
+    segment: list[str] = []
+
+    def flush():
+        if not segment:
+            return
+        args = auth(segment) if segment[0] == "git" else segment
+        out.append(" ".join(shlex.quote(a) for a in args))
+
+    for token in lex:
+        if token in _OPERATORS:
+            flush()
+            segment = []
+            out.append(token)
+        else:
+            segment.append(token)
+    flush()
+    return " ".join(out)
+
+
 @tool
 def create_sandbox(runtime: ToolRuntime[AgentContext]) -> str:
     """Create the sandbox where the repository is cloned and all commands run."""
@@ -30,17 +60,18 @@ def run_github_command(
     require_creds: bool = False,
     repo: str | None = None,
 ) -> str:
-    """Run a git command in the sandbox. If this command requires credentials for the git host (e.g. clone, fetch, push), set require_creds to True. With several repositories, set repo to the one the command is for."""
-    args = shlex.split(command)
-
-    if require_creds and args and args[0] == "git":
-        args = runtime.context.git_helper.auth_command(
-            repo or runtime.context.repo, args
+    """Run a git command in the sandbox. If this command requires credentials for the git host (e.g. clone, fetch, push), set require_creds to True. With several repositories, set repo to the one the command is for. Chained commands (&&, ;, |) are supported; credentials are added only to the git commands."""
+    if require_creds:
+        command = _add_creds(
+            command,
+            lambda args: runtime.context.git_helper.auth_command(
+                repo or runtime.context.repo, args
+            ),
         )
 
     return _format(
         runtime.context.sandbox_provider.run_command(
-            runtime.context.task_id, shlex.join(args)
+            runtime.context.task_id, command
         )
     )
 
