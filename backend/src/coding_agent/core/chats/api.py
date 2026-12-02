@@ -20,6 +20,8 @@ class ChatStoreProtocol(Protocol):
 
     def get_chat(self, chat_id: str) -> dict | None: ...
 
+    def update_model(self, chat_id: str, model: str) -> bool: ...
+
     def delete_chat(self, chat_id: str) -> bool: ...
 
 
@@ -49,6 +51,15 @@ def create_chat_router(
         if chat is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND)
         return chat
+
+    @router.patch("/{chat_id}/model")
+    def update_chat_model(chat_id: str, model: str):
+        check_changed(
+            chat_store.update_model(chat_id, model),
+            lambda: chat_store.get_chat(chat_id) is not None,
+            "Chat not found",
+        )
+        return chat_store.get_chat(chat_id)
 
     @router.post("/{chat_id}/messages", status_code=status.HTTP_202_ACCEPTED)
     def send_message(chat_id: str, request: ChatMessageRequest):

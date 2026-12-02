@@ -39,7 +39,7 @@ def run_reply(reply: PendingReply, agent: Agent, chat_store: ChatStore):
             ],
             reply.repo,
             reply.base_branch,
-            reply.model,
+            lambda: chat_store.get_chat(reply.chat_id)["model"],
             on_step=lambda step: chat_store.add_step(reply.id, step),
         )
         chat_store.finish_reply(

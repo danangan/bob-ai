@@ -25,6 +25,8 @@ class TaskStoreProtocol(Protocol):
 
     def retry_task(self, task_id: str) -> bool: ...
 
+    def update_model(self, task_id: str, model: str) -> bool: ...
+
     def cancel_task(self, task_id: str) -> bool: ...
 
     def delete_task(self, task_id: str) -> bool: ...
@@ -71,6 +73,15 @@ def create_task_router(
         if task is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND)
         return task
+
+    @router.patch("/tasks/{task_id}/model")
+    def update_task_model(task_id: str, model: str):
+        check_changed(
+            task_store.update_model(task_id, model),
+            lambda: task_store.get_task(task_id) is not None,
+            "Task not found",
+        )
+        return task_store.get_task(task_id)
 
     @router.get("/tasks/{task_id}/runs")
     def list_runs(

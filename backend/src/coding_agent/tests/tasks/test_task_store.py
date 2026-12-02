@@ -140,3 +140,13 @@ def test_blank_instructions_are_rejected(client, instruction):
     task = {"instruction": instruction, "system_prompt": "Be brief"}
     assert client.post("/tasks", json=task).status_code == 422
     assert client.get("/tasks").json()["total"] == 0
+
+
+def test_task_model_can_be_updated(client, task_store):
+    task_store.statuses["task-id"] = TaskStatus.RUNNING
+    assert client.patch("/tasks/task-id/model?model=model-b").status_code == 200
+    assert task_store.models["task-id"] == "model-b"
+
+
+def test_updating_a_missing_task_model_returns_404(client):
+    assert client.patch("/tasks/missing/model?model=model-b").status_code == 404

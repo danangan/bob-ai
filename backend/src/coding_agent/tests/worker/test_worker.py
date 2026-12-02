@@ -53,7 +53,14 @@ def test_run_stores_the_result(tasks, runs):
     do_run(run, agent, runs)
     # Not the task's ID, so runs don't share a folder
     assert run.id != task_id
-    assert agent.calls == [(run.id, "Fix the bug", "owner/repo", "main", "model-a")]
+    [(run_id, instruction, repo, branch, get_model)] = agent.calls
+    assert (run_id, instruction, repo, branch) == (
+        run.id,
+        "Fix the bug",
+        "owner/repo",
+        "main",
+    )
+    assert get_model() == "model-a"
     saved = runs.list_runs(task_id, 1)["items"][0]
     assert (saved["status"], saved["result"]) == (TaskStatus.SUCCESS, "done")
     assert tasks.get_task(task_id)["status"] == TaskStatus.SUCCESS

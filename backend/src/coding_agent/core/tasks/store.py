@@ -49,6 +49,14 @@ class TaskStore(TaskDatabase):
             ).fetchone()
         return dict(row) if row else None
 
+    def update_model(self, task_id: str, model: str) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute(
+                "UPDATE tasks SET model = ?, updated_at = ? WHERE id = ?",
+                (model, now(), task_id),
+            )
+        return cur.rowcount > 0
+
     def list_tasks(
         self,
         limit: int,

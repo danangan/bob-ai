@@ -122,6 +122,14 @@ class ChatStore(SQLiteStore):
             (search, search, has_repo, has_repo),
         )
 
+    def update_model(self, chat_id: str, model: str) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute(
+                "UPDATE chats SET model = ?, updated_at = ? WHERE id = ?",
+                (model, now(), chat_id),
+            )
+        return cur.rowcount > 0
+
     def get_chat(self, chat_id: str) -> dict | None:
         with self._connect() as conn:
             chat = conn.execute(

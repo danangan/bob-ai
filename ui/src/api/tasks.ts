@@ -70,6 +70,9 @@ export const listTasks = (limit: number, offset: number, filters: Filters = {}) 
 
 export const getTask = (id: string) => request<Task>(`/tasks/${encodeURIComponent(id)}`)
 
+export const updateTaskModel = (id: string, model: string) =>
+  request<Task>(`/tasks/${encodeURIComponent(id)}/model?model=${encodeURIComponent(model)}`, { method: 'PATCH' })
+
 export const listRuns = (taskId: string, limit: number, offset: number) =>
   request<Page<Run>>(`/tasks/${encodeURIComponent(taskId)}/runs?limit=${limit}&offset=${offset}`)
 

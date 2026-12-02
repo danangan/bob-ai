@@ -1,5 +1,5 @@
 import { useCallback, useEffect, type ReactNode } from 'react'
-import { deleteTask, getTask, isActive } from '@/api'
+import { deleteTask, getTask, isActive, listModels, updateTaskModel } from '@/api'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { PageLayout } from '@/components/page/PageLayout'
 import { SidePanel } from '@/components/page/SidePanel'
@@ -10,6 +10,7 @@ import { DeleteButton } from '@/components/common/DeleteButton'
 import { RetryTaskButton } from './RetryTaskButton'
 import { RunList } from './RunList'
 import { TaskInfo } from './TaskInfo'
+import { ModelSelect } from '@/components/common/ModelSelect'
 import { StatusBadge } from '@/components/task/StatusBadge'
 
 const POLL_MS = 3000
@@ -33,6 +34,8 @@ export function TaskDetail({ id, onChanged, onDeleted }: Props) {
   const fetcher = useCallback(() => getTask(id), [id])
   const { data, error, refresh } = usePolling(fetcher, POLL_MS)
   const task = data?.id === id ? data : null
+  const modelsFetcher = useCallback(() => listModels(), [])
+  const { data: models, error: modelsError, refresh: refreshModels } = usePolling(modelsFetcher, POLL_MS)
   const status = task?.status
 
   // Otherwise, the sidebar shows the old one until its next refresh
@@ -91,6 +94,16 @@ export function TaskDetail({ id, onChanged, onDeleted }: Props) {
       panel={
         <SidePanel title="Details">
           <TaskInfo task={task} />
+          <ModelSelect
+            models={models ?? null}
+            value={task.model ?? models?.default ?? ''}
+            onChange={async (model) => {
+              await updateTaskModel(task.id, model)
+              await refresh()
+            }}
+            error={modelsError}
+            onRetry={refreshModels}
+          />
         </SidePanel>
       }
     >

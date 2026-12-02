@@ -65,6 +65,13 @@ class RunStore(TaskDatabase):
             system_prompt=task["system_prompt"],
         )
 
+    def get_task_model(self, task_id: str) -> str:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT model FROM tasks WHERE id = ?", (task_id,)
+            ).fetchone()
+        return row["model"]
+
     def _set_next_run(self, conn: sqlite3.Connection, task_id: str):
         """Called when a run starts and ends. Both set it to a future time, so missed
         ones run once, and ones due during a run of the same task are skipped."""

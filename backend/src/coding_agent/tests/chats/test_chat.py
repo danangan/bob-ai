@@ -78,7 +78,9 @@ def test_reply_is_saved_and_the_agent_remembers_earlier_messages(chat_store):
         ("ai", "Hello"),
         ("human", "More"),
     ]
-    assert settings == ["owner/repo", "main", "model-a"]
+    repo, branch, get_model = settings
+    assert (repo, branch) == ("owner/repo", "main")
+    assert get_model() == "model-a"
     assert chat_store.claim_reply() is None
 
 
@@ -403,3 +405,11 @@ def test_repo_is_optional(client):
     chat_id = client.post("/chats", json={"message": "Hi"}).json()["id"]
     chat = client.get(f"/chats/{chat_id}").json()
     assert (chat["repo"], chat["base_branch"]) == (None, None)
+
+
+def test_chat_model_can_be_updated(client):
+    chat_id = client.post("/chats", json={"message": "Hi"}).json()["id"]
+    response = client.patch(f"/chats/{chat_id}/model?model=model-b")
+    assert response.status_code == 200
+    assert response.json()["model"] == "model-b"
+    assert client.patch("/chats/missing/model?model=model-b").status_code == 404

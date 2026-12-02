@@ -63,6 +63,7 @@ class FakeTaskStore:
         self.logs = []
         self.run_pages = []
         self.task_pages = []
+        self.models = {}
 
     def create_task(self, task):
         self.tasks.append(task)
@@ -72,6 +73,12 @@ class FakeTaskStore:
         if task_id not in self.statuses:
             return None
         return {"id": task_id, "status": self.statuses[task_id]}
+
+    def update_model(self, task_id, model):
+        if task_id not in self.statuses:
+            return False
+        self.models[task_id] = model
+        return True
 
     def retry_task(self, task_id):
         if self.statuses.get(task_id) not in (TaskStatus.FAILED, TaskStatus.CANCELLED):

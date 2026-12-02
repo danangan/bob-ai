@@ -13,6 +13,7 @@ from langchain.agents.middleware import (
 from langchain.chat_models import BaseChatModel, init_chat_model
 from langchain.messages import HumanMessage, ToolCall
 from langchain.tools import BaseTool
+from pydantic import PrivateAttr
 from langchain_core.globals import set_debug
 from langchain_core.messages import BaseMessage
 
@@ -67,12 +68,10 @@ def _join_prompts(
 
 
 class DynamicChatModel(BaseChatModel):
-    def __init__(self, resolver, get_llm_config, session_id=None):
-        super().__init__()
-        self.resolver = resolver
-        self.get_llm_config = get_llm_config
-        self.session_id = session_id
-        self._cache = {}
+    resolver: Callable[[], str]
+    get_llm_config: Callable[[], LLMConfig]
+    session_id: str | None = None
+    _cache: dict[str, BaseChatModel] = PrivateAttr(default_factory=dict)
 
     def _build(self, name):
         llm = self.get_llm_config()
@@ -92,6 +91,9 @@ class DynamicChatModel(BaseChatModel):
         if name not in self._cache:
             self._cache[name] = self._build(name)
         return self._cache[name]
+
+    def bind_tools(self, tools, **kwargs):
+        return self._resolve().bind_tools(tools, **kwargs)
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
         return self._resolve()._generate(messages, stop=stop, run_manager=run_manager, **kwargs)
@@ -145,7 +147,11 @@ class Agent:
         session_id: str | None = None,
     ):
         if callable(model_name):
-            model = DynamicChatModel(model_name, self._get_llm_config, session_id=session_id)
+            model = DynamicChatModel(
+                resolver=model_name,
+                get_llm_config=self._get_llm_config,
+                session_id=session_id,
+            )
         else:
             llm = self._get_llm_config()
             default_headers = None

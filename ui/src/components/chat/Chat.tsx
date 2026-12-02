@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { deleteChat, getChat, isActive, sendMessage } from '@/api'
+import { deleteChat, getChat, isActive, listModels, sendMessage, updateChatModel } from '@/api'
 import { DeleteButton } from '@/components/common/DeleteButton'
+import { ModelSelect } from '@/components/common/ModelSelect'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { PageLayout } from '@/components/page/PageLayout'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -20,6 +21,8 @@ interface Props {
 export function Chat({ id, onSent, onDeleted }: Props) {
   const fetcher = useCallback(() => getChat(id), [id])
   const { data: chat, error, refresh } = usePolling(fetcher, POLL_MS)
+  const modelsFetcher = useCallback(() => listModels(), [])
+  const { data: models, error: modelsError, refresh: refreshModels } = usePolling(modelsFetcher, POLL_MS)
   const bottomRef = useRef<HTMLDivElement>(null)
 
   const last = chat?.messages[chat.messages.length - 1]
@@ -51,13 +54,25 @@ export function Chat({ id, onSent, onDeleted }: Props) {
         </>
       }
       actions={
-        <DeleteButton
-          title="Delete this chat?"
-          description="This can't be undone. Its files stay in ~/.coding-agent/sandbox, and any branch or pull request it created stays on GitHub."
-          disabledReason={last.status === 'running' ? "A chat can't be deleted during a reply" : undefined}
-          onDelete={() => deleteChat(id)}
-          onDeleted={onDeleted}
-        />
+        <>
+          <ModelSelect
+            models={models ?? null}
+            value={chat.model}
+            onChange={async (model) => {
+              await updateChatModel(id, model)
+              await refresh()
+            }}
+            error={modelsError}
+            onRetry={refreshModels}
+          />
+          <DeleteButton
+            title="Delete this chat?"
+            description="This can't be undone. Its files stay in ~/.coding-agent/sandbox, and any branch or pull request it created stays on GitHub."
+            disabledReason={last.status === 'running' ? "A chat can't be deleted during a reply" : undefined}
+            onDelete={() => deleteChat(id)}
+            onDeleted={onDeleted}
+          />
+        </>
       }
       footer={
         <div className="grid gap-3">
