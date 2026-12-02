@@ -3,6 +3,7 @@ import type { ChatSummary, Task } from '@/api'
 import { StatusIcon } from '@/components/task/StatusIcon'
 import { historyHref, newHref, settingsPageHref, skillsHref, type Route } from '@/hooks/useHashRoute'
 import { SETTINGS_LABELS, SETTINGS_PAGES } from '@/lib/settings'
+import { taskTitle } from '@/lib/utils'
 import { RecentSection } from './RecentSection'
 import { SidebarLink } from './SidebarLink'
 import { SidebarMenu } from './SidebarMenu'
@@ -78,7 +79,7 @@ export function SidebarContent({
           route={route}
           items={tasks.data?.map((task) => ({
             id: task.id,
-            label: task.title ?? task.instruction,
+            label: taskTitle(task),
             icon: <StatusIcon status={task.status} />,
           }))}
           error={tasks.error}

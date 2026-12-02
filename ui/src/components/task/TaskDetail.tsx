@@ -11,6 +11,7 @@ import { RetryTaskButton } from './RetryTaskButton'
 import { RunList } from './RunList'
 import { TaskInfo } from './TaskInfo'
 import { ModelSelect } from '@/components/common/ModelSelect'
+import { taskTitle } from '@/lib/utils'
 import { StatusBadge } from '@/components/task/StatusBadge'
 
 const POLL_MS = 3000
@@ -85,7 +86,7 @@ export function TaskDetail({ id, onChanged, onDeleted }: Props) {
     <PageLayout
       title={
         <>
-          <span className="break-words">{task.title ?? task.repo ?? 'Task'}</span>
+          <span className="break-words">{taskTitle(task)}</span>
           <StatusBadge status={task.status} />
         </>
       }
