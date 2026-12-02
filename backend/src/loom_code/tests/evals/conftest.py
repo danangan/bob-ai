@@ -6,6 +6,7 @@ from harness import OWNER
 from settings import AgentLLMSettings
 
 from loom_code.core.agent.agent import Agent
+from loom_code.core.llm import LLMClient
 from loom_code.core.config import Config
 from loom_code.core.sandbox.lima import LimaSandboxProvider
 from loom_code.core.settings.store import UserConfigStore, open_user_config_store
@@ -42,7 +43,7 @@ def agent(user_config_store: UserConfigStore, gitea: GiteaTestContainer) -> Agen
 
     return Agent(
         get_llm_config=user_config_store.get_llm,
-        model_name=config.llm_model,
+        get_default_model=LLMClient(user_config_store.get_llm).get_default_model,
         context_window=config.llm_context_window,
         git_helper=git_helper,
         get_sandbox_provider=lambda: sandbox_provider,

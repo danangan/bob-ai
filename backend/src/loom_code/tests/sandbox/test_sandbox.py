@@ -133,7 +133,7 @@ def test_agent_keeps_one_provider_per_task_and_adds_its_instructions(monkeypatch
         get_llm_config=lambda: LLMConfig.model_validate(
             {"api_url": "http://localhost", "api_key": "x"}
         ),
-        model_name="model",
+        get_default_model=lambda: "model",
         context_window=32_768,
         git_helper=None,  # ty: ignore[invalid-argument-type]
         get_sandbox_provider=get_sandbox_provider,

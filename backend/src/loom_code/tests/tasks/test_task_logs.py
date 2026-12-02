@@ -97,7 +97,7 @@ def test_agent_logs_each_step_before_the_next_one(monkeypatch, tmp_path):
         get_llm_config=lambda: LLMConfig.model_validate(
             {"api_url": "http://localhost", "api_key": "x"}
         ),
-        model_name="model",
+        get_default_model=lambda: "model",
         context_window=CONTEXT_WINDOW,
         git_helper=None,  # ty: ignore[invalid-argument-type]
         get_sandbox_provider=lambda: WorkspaceSandboxProvider(tmp_path),

@@ -122,7 +122,7 @@ class Agent:
     def __init__(
         self,
         get_llm_config: Callable[[], LLMConfig],
-        model_name: str,
+        get_default_model: Callable[[], str],
         context_window: int,
         git_helper: GitHelperProtocol,
         get_sandbox_provider: Callable[[], SandboxProviderProtocol],
@@ -135,7 +135,7 @@ class Agent:
         set_debug(debug_mode)
 
         self._get_llm_config = get_llm_config
-        self._default_model = model_name
+        self._get_default_model = get_default_model
         self._context_window = context_window
         self._base_urls = {
             "git_base_url": git_base_url,
@@ -148,9 +148,14 @@ class Agent:
         self._get_integration_tools = get_integration_tools
         self._get_skills = get_skills
 
+    def _resolver(self, model: str | Callable[[], str | None] | None) -> Callable[[], str]:
+        """The task's or chat's model, read on each call, or else the LLM server's
+        default. Resolved late, since the server may only be reachable when it runs."""
+        return lambda: (model() if callable(model) else model) or self._get_default_model()
+
     def _create_agent(
         self,
-        model_name: str,
+        model_name: str | Callable[[], str],
         system_prompt: str,
         integration_tools: list[BaseTool],
         skills: Sequence[Skill],
@@ -222,7 +227,7 @@ class Agent:
         task_id: str,
         instruction: str,
         repo: str | None,
-        model: str | None = None,
+        model: str | Callable[[], str | None] | None = None,
         system_prompt: str | None = None,
         on_log: OnLog = lambda log: None,
         repos: list[str] | None = None,
@@ -243,7 +248,7 @@ class Agent:
             end=[RESULTS_PROMPT],
         )
         agent = self._create_agent(
-            model or self._default_model,
+            self._resolver(model),
             full_prompt,
             integration_tools,
             skills,
@@ -275,7 +280,7 @@ class Agent:
         messages: list[BaseMessage],
         repo: str | None,
         base_branch: str | None,
-        model: str,
+        model: str | Callable[[], str | None] | None,
         on_step: Callable[[str], None],
         is_stopping: Callable[[], bool] = lambda: False,
         repos: list[str] | None = None,
@@ -297,7 +302,7 @@ class Agent:
                 repo=repo, base_branch=base_branch, **self._base_urls
             )
         agent = self._create_agent(
-            model,
+            self._resolver(model),
             _join_prompts(
                 [prompt], sandbox_provider.instructions, integration_tools, skills
             ),

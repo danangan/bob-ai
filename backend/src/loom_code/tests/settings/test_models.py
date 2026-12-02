@@ -9,7 +9,7 @@ from loom_code.core.llm import (
     LLMClient,
     LLMNotConfiguredError,
     LLMUnavailableError,
-    resolve_default_model,
+    pick_default_model,
 )
 from loom_code.core.sandbox.workspace import WorkspaceSandboxProvider
 from loom_code.core.settings.models import LLMConfig
@@ -50,41 +50,39 @@ def test_list_models(client):
     assert response.status_code == 200
     assert response.json() == {
         "default": DEFAULT_MODEL,
-        "models": ["model-a", "model-b", DEFAULT_MODEL],
+        "models": [DEFAULT_MODEL, "model-a", "model-b"],
         "error": None,
         "problem": None,
     }
 
 
-@pytest.mark.parametrize(
-    ("models", "expected"),
-    [
-        (["a", "org/model:Q4", "org/model"], "org/model"),
-        (["a", "org/model:Q4", "org/model:Q8"], "org/model:Q4"),
-        (["a", "Org/Model:Q4"], "Org/Model:Q4"),
-        (["a", "b"], "a"),
-        ([], "org/model"),
-    ],
-)
-def test_resolve_default_model(models, expected):
-    assert resolve_default_model("org/model", models) == expected
+@pytest.mark.parametrize(("models", "expected"), [(["b", "a"], "b"), ([], None)])
+def test_the_default_is_the_first_listed_model(models, expected):
+    assert pick_default_model(models) == expected
 
 
 def test_listed_default_is_the_one_tasks_use(client, llm_client, task_store):
-    llm_client.models = ("model-a", f"{DEFAULT_MODEL}:Q4_K_M")
+    llm_client.models = ("model-b", "model-a")
     default = client.get("/models").json()["default"]
-    assert default == f"{DEFAULT_MODEL}:Q4_K_M"
+    assert default == "model-b"
 
     client.post("/tasks", json=TASK)
     assert task_store.tasks[0].model == default
 
 
-def test_task_uses_configured_model_when_upstream_is_down(
+def test_task_model_is_picked_when_it_runs_if_upstream_is_down(
     client, llm_client, task_store
 ):
     llm_client.error = "Connection error."
     assert client.post("/tasks", json=TASK).status_code == 202
-    assert task_store.tasks[0].model == DEFAULT_MODEL
+    assert task_store.tasks[0].model is None
+
+
+def test_a_chat_needs_the_llm_server(client, llm_client):
+    llm_client.error = "Connection error."
+    response = client.post("/chats", json={"message": "Hi"})
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Can't reach the LLM provider. Please check your settings."
 
 
 def test_list_models_reports_upstream_failure_without_a_default(client, llm_client):
@@ -175,7 +173,7 @@ def test_agent_uses_the_task_model(monkeypatch, args, expected):
     )
     agent = Agent(
         get_llm_config=lambda: llm_config("http://localhost"),
-        model_name=DEFAULT_MODEL,
+        get_default_model=lambda: DEFAULT_MODEL,
         context_window=32_768,
         git_helper=None,  # ty: ignore[invalid-argument-type]
         get_sandbox_provider=WorkspaceSandboxProvider,

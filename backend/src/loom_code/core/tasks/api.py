@@ -50,7 +50,7 @@ class RunStoreProtocol(Protocol):
 def create_task_router(
     task_store: TaskStoreProtocol,
     run_store: RunStoreProtocol,
-    get_default_model: Callable[[], str],
+    get_default_model: Callable[[], str | None],
 ) -> APIRouter:
     router = APIRouter()
 

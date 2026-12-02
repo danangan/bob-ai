@@ -122,12 +122,15 @@ class FakeTaskStore:
 class FakeLLMClient:
     error = None
     error_type = LLMUnavailableError
-    models = ("model-a", "model-b", DEFAULT_MODEL)
+    models = (DEFAULT_MODEL, "model-a", "model-b")
 
     def list_models(self):
         if self.error:
             raise self.error_type(self.error)
         return list(self.models)
+
+    def get_default_model(self):
+        return self.list_models()[0]
 
 
 class FakeRepositoryLister:
@@ -245,7 +248,6 @@ def client(
             skill_extractor,
             llm_client,
             repository_lister,
-            DEFAULT_MODEL,
             API_TOKEN,
             allowed_hosts=["127.0.0.1"],
         ),

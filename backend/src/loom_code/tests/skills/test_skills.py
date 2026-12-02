@@ -94,7 +94,7 @@ def test_agent_only_gets_enabled_skills(monkeypatch, tmp_path, skill_store, chat
     call = {"name": "use_skill", "args": {"name": "review"}, "id": "1"}
     agent = Agent(
         get_llm_config=lambda: LLM,
-        model_name="model",
+        get_default_model=lambda: "model",
         context_window=32_768,
         git_helper=None,  # ty: ignore[invalid-argument-type]
         get_sandbox_provider=lambda: WorkspaceSandboxProvider(tmp_path),

@@ -396,7 +396,7 @@ def run_agent(monkeypatch, tmp_path, create_manager):
             get_llm_config=lambda: LLMConfig.model_validate(
                 {"api_url": "http://localhost", "api_key": "x"}
             ),
-            model_name="model",
+            get_default_model=lambda: "model",
             context_window=32_768,
             git_helper=None,  # ty: ignore[invalid-argument-type]
             get_sandbox_provider=lambda: WorkspaceSandboxProvider(tmp_path),

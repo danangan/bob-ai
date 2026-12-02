@@ -14,7 +14,6 @@ class Config(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
     # The LLM server and GitHub App are set in the app, see UserConfigStore
-    llm_model: str
     # Must not exceed the context size the LLM server runs with
     llm_context_window: PositiveInt = 32_768
 

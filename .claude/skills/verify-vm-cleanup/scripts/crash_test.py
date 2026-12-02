@@ -290,7 +290,6 @@ class Test:
             "DEEPEVAL_DISABLE_DOTENV": "1",
             "DEEPEVAL_TELEMETRY_OPT_OUT": "1",
             "DEBUG": "false",
-            "LLM_MODEL": "stub",
             "GH_AUTHOR_NAME": "test",
             "GH_AUTHOR_EMAIL": "test@example.invalid",
         }

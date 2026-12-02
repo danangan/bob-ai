@@ -16,11 +16,9 @@ class LLMNotConfiguredError(LLMUnavailableError):
     pass
 
 
-def resolve_default_model(configured: str, models: list[str]) -> str:
-    """Finds the served model for LLM_MODEL, which may omit a suffix such as `:Q4_K_M`."""
-    if configured in models or not models:
-        return configured
-    return next((m for m in models if configured.lower() in m.lower()), models[0])
+def pick_default_model(models: list[str]) -> str | None:
+    """The first model the LLM server lists. None if it lists none."""
+    return models[0] if models else None
 
 
 class LLMClient:
@@ -51,3 +49,10 @@ class LLMClient:
             raise LLMUnavailableError(
                 "unexpected response from the LLM server, check the API URL in Settings"
             ) from e
+
+    def get_default_model(self) -> str:
+        """There's no default until the LLM server answers with its models."""
+        model = pick_default_model(self.list_models())
+        if model is None:
+            raise LLMUnavailableError("the LLM server doesn't list any models")
+        return model

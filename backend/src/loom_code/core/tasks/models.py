@@ -46,7 +46,7 @@ class TaskRequest(BaseModel):
     model: str | None = Field(
         default=None,
         min_length=1,
-        description="Defaults to the served model matching LLM_MODEL",
+        description="Defaults to the first model the LLM server lists",
     )
     schedule: CronSchedule | None = Field(
         default=None,

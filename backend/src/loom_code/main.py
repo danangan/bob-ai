@@ -16,7 +16,7 @@ from .core.git.github import GitHubHelper
 from .core.integrations.manager import IntegrationManager
 from .core.integrations.registry import INTEGRATIONS
 from .core.integrations.store import InstanceStore
-from .core.llm import LLMClient, LLMUnavailableError, resolve_default_model
+from .core.llm import LLMClient
 from .core.sandbox.lima import LimaSandboxProvider
 from .core.sandbox.native import NativeSandboxProvider, NativeSandboxUnavailable
 from .core.sandbox.workspace import WorkspaceSandboxProvider
@@ -98,14 +98,8 @@ def _create_sandbox_provider(
 def _create_skill_extractor(
     config: Config, user_config_store: UserConfigStore, llm_client: LLMClient
 ) -> SkillExtractor:
-    def get_model() -> str:
-        try:
-            return resolve_default_model(config.llm_model, llm_client.list_models())
-        except LLMUnavailableError:
-            return config.llm_model
-
     return SkillExtractor(
-        user_config_store.get_llm, get_model, config.llm_context_window
+        user_config_store.get_llm, llm_client.get_default_model, config.llm_context_window
     )
 
 
@@ -126,7 +120,6 @@ def api():
         skill_extractor=_create_skill_extractor(config, user_config_store, llm_client),
         llm_client=llm_client,
         repository_lister=_create_github_helper(config, user_config_store),
-        default_model=config.llm_model,
         api_token=load_or_create_token(),
         allowed_hosts=config.allowed_hosts,
         cors_origin_regex=config.cors_origin_regex,
@@ -141,7 +134,7 @@ def _create_agent(config: Config) -> Agent:
     )
     return Agent(
         get_llm_config=user_config_store.get_llm,
-        model_name=config.llm_model,
+        get_default_model=LLMClient(user_config_store.get_llm).get_default_model,
         git_helper=_create_github_helper(config, user_config_store),
         context_window=config.llm_context_window,
         get_sandbox_provider=lambda: _create_sandbox_provider(user_config_store),

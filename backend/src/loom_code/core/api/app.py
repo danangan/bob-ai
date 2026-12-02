@@ -9,7 +9,7 @@ from ..chats.api import ChatStoreProtocol, create_chat_router
 from ..git.github import GitHubUnavailableError
 from ..git.models import Repository
 from ..integrations.api import IntegrationManagerProtocol, create_integration_router
-from ..llm import LLMNotConfiguredError, LLMUnavailableError, resolve_default_model
+from ..llm import LLMNotConfiguredError, LLMUnavailableError, pick_default_model
 from ..settings.api import UserConfigStoreProtocol, create_config_router
 from ..settings.models import ModelList
 from ..skills.api import SkillExtractorProtocol, SkillStoreProtocol, create_skill_router
@@ -20,6 +20,8 @@ from .token import create_token_check
 
 class LLMClientProtocol(Protocol):
     def list_models(self) -> list[str]: ...
+
+    def get_default_model(self) -> str: ...
 
 
 class RepositoryListerProtocol(Protocol):
@@ -37,16 +39,26 @@ def create_app(
     skill_extractor: SkillExtractorProtocol,
     llm_client: LLMClientProtocol,
     repository_lister: RepositoryListerProtocol,
-    default_model: str,
     api_token: str,
     allowed_hosts: list[str],
     cors_origin_regex: str | None = None,
 ) -> FastAPI:
-    def get_default_model() -> str:
+    def model_for_chat() -> str:
+        # A chat replies right away, so it can't wait for the LLM server
         try:
-            return resolve_default_model(default_model, llm_client.list_models())
+            return llm_client.get_default_model()
+        except LLMUnavailableError as e:
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                "Can't reach the LLM provider. Please check your settings.",
+            ) from e
+
+    def model_for_task() -> str | None:
+        # None: the agent picks the LLM server's default when the task runs
+        try:
+            return llm_client.get_default_model()
         except LLMUnavailableError:
-            return default_model
+            return None
 
     app = FastAPI()
     app.add_middleware(
@@ -65,12 +77,12 @@ def create_app(
         return {"status": "success", "version": VERSION}
 
     router = APIRouter(dependencies=[Depends(create_token_check(api_token))])
-    router.include_router(create_chat_router(chat_store, get_default_model))
+    router.include_router(create_chat_router(chat_store, model_for_chat))
     router.include_router(create_config_router(user_config_store))
     router.include_router(create_variable_router(variable_store))
     router.include_router(create_integration_router(integration_manager))
     router.include_router(create_skill_router(skill_store, skill_extractor))
-    router.include_router(create_task_router(task_store, run_store, get_default_model))
+    router.include_router(create_task_router(task_store, run_store, model_for_task))
 
     @router.get("/models")
     def list_models() -> ModelList:
@@ -87,9 +99,7 @@ def create_app(
                 error=f"Could not list models: {e}",
                 problem=problem,
             )
-        return ModelList(
-            default=resolve_default_model(default_model, models), models=models
-        )
+        return ModelList(default=pick_default_model(models), models=models)
 
     @router.get("/repos")
     def list_repositories() -> list[Repository]:
