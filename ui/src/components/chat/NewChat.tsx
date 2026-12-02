@@ -7,8 +7,8 @@ import { PageLayout } from '@/components/page/PageLayout'
 import { MessageInput } from './MessageInput'
 
 interface Props {
-  /** From LlmGate, so the LLM server is set up and answering */
-  models: ModelList
+  /** From LlmGate: null until the LLM server answers */
+  models: ModelList | null
   refreshModels: () => Promise<void>
   onCreated: (id: string) => void
 }
@@ -16,7 +16,7 @@ interface Props {
 export function NewChat({ models, refreshModels, onCreated }: Props) {
   const [repos, setRepos] = useState<Repository[]>([])
   const [selectedModel, setSelectedModel] = useState<string | null>(null)
-  const model = selectedModel ?? models.default ?? undefined
+  const model = selectedModel ?? models?.default ?? undefined
 
   async function send(message: string) {
     const { id } = await createChat({

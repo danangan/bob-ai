@@ -1,18 +1,18 @@
 import { PlugZap, ServerCrash } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { listModels, type ModelList } from '@/api'
+import { getConfig, listModels, type ModelList } from '@/api'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { PageLayout } from '@/components/page/PageLayout'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { settingsPageHref } from '@/hooks/useHashRoute'
 import { usePolling } from '@/hooks/usePolling'
 import { useAction } from '@/hooks/useAction'
 
 interface Props {
-  /** The page's title, shown while checking and when the LLM server can't be used. */
+  /** The page's title, shown when the LLM server can't be used. */
   title: string
-  children: (models: ModelList, refreshModels: () => Promise<void>) => ReactNode
+  /** `models` is null until the health check answers. */
+  children: (models: ModelList | null, refreshModels: () => Promise<void>) => ReactNode
 }
 
 function Blocked({
@@ -38,10 +38,11 @@ function Blocked({
   )
 }
 
-/** Renders the page only once the LLM server is set up and answers. The model list is
- *  the health check: it reaches the server with the saved URL and API key. */
+/** Renders the page once an LLM server is saved in Settings. Meanwhile, the model list is
+ *  fetched once as the health check, and replaces the page if the server can't be reached. */
 export function LlmGate({ title, children }: Props) {
-  const { data: models, error, refresh } = usePolling(listModels, null)
+  const { data: config, error: configError } = usePolling(getConfig, null)
+  const { data: models, error: modelsError, refresh } = usePolling(listModels, null)
   const retry = useAction()
   const settings = (
     <Button asChild variant="outline">
@@ -49,22 +50,20 @@ export function LlmGate({ title, children }: Props) {
     </Button>
   )
 
-  if (!models) {
+  // The API itself failed, not the LLM server
+  const error = configError ?? (models ? null : modelsError)
+  if (error) {
     return (
       <PageLayout title={title}>
-        {error ? (
-          <ErrorAlert>{error}</ErrorAlert>
-        ) : (
-          <div className="grid gap-3" role="status" aria-label="Checking your LLM server">
-            <p className="text-muted-foreground text-sm">Checking your LLM server…</p>
-            <Skeleton className="h-64" />
-          </div>
-        )}
+        <ErrorAlert>{error}</ErrorAlert>
       </PageLayout>
     )
   }
 
-  if (models.problem === 'not_configured') {
+  // Settings come from the local API, so this blank page shows only briefly
+  if (!config) return <PageLayout title={title}>{null}</PageLayout>
+
+  if (config.llm === null || models?.problem === 'not_configured') {
     return (
       <PageLayout title={title}>
         <Blocked
@@ -85,7 +84,7 @@ export function LlmGate({ title, children }: Props) {
     )
   }
 
-  if (models.problem === 'unreachable') {
+  if (models?.problem === 'unreachable') {
     return (
       <PageLayout title={title}>
         <Blocked

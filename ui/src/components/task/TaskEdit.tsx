@@ -7,7 +7,7 @@ import { usePolling } from '@/hooks/usePolling'
 import { TaskForm } from './TaskForm'
 
 interface Props {
-  models: ModelList
+  models: ModelList | null
   refreshModels: () => Promise<void>
   id: string
   onSaved: () => void

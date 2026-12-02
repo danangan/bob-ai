@@ -80,8 +80,8 @@ function initialValues(task: Task): Values {
 }
 
 interface Props {
-  /** From LlmGate, so the LLM server is set up and answering */
-  models: ModelList
+  /** From LlmGate: null until the LLM server answers */
+  models: ModelList | null
   refreshModels: () => Promise<void>
   /** Edits this task instead of creating one. */
   task?: Task
@@ -99,7 +99,7 @@ export function TaskForm({ models, refreshModels, task, onSaved, onCancel }: Pro
   const [timeoutMinutes, setTimeoutMinutes] = useState(
     initial?.timeoutMinutes ?? String(DEFAULT_TIMEOUT_MINUTES),
   )
-  const model = selectedModel ?? models.default ?? undefined
+  const model = selectedModel ?? models?.default ?? undefined
   const [type, setType] = useState<TaskType>(initial?.cron ? 'scheduled' : 'one-time')
   const [schedule, setSchedule] = useState(
     () => (initial?.cron && fromCron(initial.cron, DEFAULT_SCHEDULE)) || DEFAULT_SCHEDULE,

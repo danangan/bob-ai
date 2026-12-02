@@ -44,7 +44,7 @@ function App() {
       switch (route.view) {
         case 'new':
           return (
-            <LlmGate title="New chat">
+            <LlmGate key="new-chat" title="New chat">
               {(models, refreshModels) => (
                 <NewChat
                   models={models}
@@ -71,7 +71,7 @@ function App() {
     switch (route.view) {
       case 'new':
         return (
-          <LlmGate title="New task">
+          <LlmGate key="new-task" title="New task">
             {(models, refreshModels) => (
               <TaskForm
                 models={models}
@@ -85,7 +85,7 @@ function App() {
         return <TaskHistory onDeleted={tasks.refresh} />
       case 'edit':
         return (
-          <LlmGate key={route.id} title="Edit task">
+          <LlmGate key={`edit-${route.id}`} title="Edit task">
             {(models, refreshModels) => (
               <TaskEdit
                 models={models}
