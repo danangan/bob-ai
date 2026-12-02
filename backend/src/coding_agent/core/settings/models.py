@@ -66,7 +66,16 @@ class GitHubConfig(GitHubConfigPublic):
 
 class SandboxConfig(BaseModel):
     enabled: bool = Field(
-        description="Runs tasks in a Lima VM. Otherwise, they run directly on this computer."
+        description="Runs tasks in a VM. Otherwise, they run directly on this computer."
+    )
+    kernel: str | None = Field(
+        default=None, description="Path to a Linux kernel for the native macOS sandbox"
+    )
+    initrd: str | None = Field(
+        default=None, description="Optional initrd for the native macOS sandbox"
+    )
+    rootfs: str | None = Field(
+        default=None, description="Path to a Linux root filesystem image for the native sandbox"
     )
 
 

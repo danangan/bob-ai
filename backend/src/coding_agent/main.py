@@ -18,6 +18,7 @@ from .core.integrations.registry import INTEGRATIONS
 from .core.integrations.store import InstanceStore
 from .core.llm import LLMClient, LLMUnavailableError, resolve_default_model
 from .core.sandbox.lima import LimaSandboxProvider
+from .core.sandbox.native import NativeSandboxProvider, NativeSandboxUnavailable
 from .core.sandbox.workspace import WorkspaceSandboxProvider
 from .core.settings.store import UserConfigStore, open_cipher, open_user_config_store
 from .core.skills.extractor import SkillExtractor
@@ -72,9 +73,26 @@ def _create_integration_manager(
 def _create_sandbox_provider(
     user_config_store: UserConfigStore,
 ) -> SandboxProviderProtocol:
-    if user_config_store.get().sandbox.enabled:
-        return LimaSandboxProvider()
-    return WorkspaceSandboxProvider()
+    sandbox = user_config_store.get().sandbox
+    if not sandbox.enabled:
+        return WorkspaceSandboxProvider()
+    # Prefer the native macOS sandbox when its guest assets are configured. It still
+    # needs an entitled host and a command channel (see sandbox/native.py); until then
+    # Lima remains the working fallback. The Lima provider class is kept.
+    if sandbox.kernel and sandbox.rootfs:
+        kernel, rootfs = Path(sandbox.kernel), Path(sandbox.rootfs)
+        if kernel.exists() and rootfs.exists():
+            try:
+                return NativeSandboxProvider(
+                    kernel=kernel,
+                    rootfs=rootfs,
+                    initrd=Path(sandbox.initrd) if sandbox.initrd else None,
+                )
+            except NativeSandboxUnavailable:
+                logging.getLogger(__name__).warning(
+                    "Native sandbox unavailable; falling back to Lima"
+                )
+    return LimaSandboxProvider()
 
 
 def _create_skill_extractor(
