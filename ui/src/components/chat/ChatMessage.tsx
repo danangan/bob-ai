@@ -1,5 +1,5 @@
-import { Check, Copy, RotateCcw } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Check, ChevronRight, Copy, RotateCcw } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { isActive, type ChatMessage as Message } from '@/api'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { Linkify } from '@/components/common/Linkify'
@@ -10,18 +10,35 @@ import { useAction } from '@/hooks/useAction'
 const COPIED_MS = 2000
 
 function Steps({ steps, active }: { steps: string[]; active: boolean }) {
+  const listRef = useRef<HTMLOListElement>(null)
+
+  useEffect(() => {
+    if (active) listRef.current?.scrollTo({ top: listRef.current.scrollHeight })
+  }, [active, steps.length])
+
   if (steps.length === 0) return null
   return (
-    <details className="text-muted-foreground text-xs">
-      <summary className="cursor-pointer truncate">
-        {active ? steps[steps.length - 1] : `${steps.length} ${steps.length === 1 ? 'step' : 'steps'}`}
+    <details className="group min-w-0 text-xs">
+      <summary className="text-muted-foreground flex min-w-0 cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="size-3.5 shrink-0 transition-transform group-open:rotate-90" />
+        <span className="shrink-0">
+          {steps.length} {steps.length === 1 ? 'step' : 'steps'}
+        </span>
+        {active && <span className="min-w-0 truncate font-mono">{steps[steps.length - 1]}</span>}
       </summary>
-      <ol className="mt-1 grid gap-1 font-mono">
-        {steps.map((step, i) => (
-          <li key={i} className="break-words whitespace-pre-wrap">
-            {step}
-          </li>
-        ))}
+      <ol
+        ref={listRef}
+        className="bg-muted/60 mt-2 grid max-h-64 gap-1.5 overflow-y-auto rounded-lg border p-3 font-mono"
+      >
+        {steps.map((step, i) => {
+          const [tool, ...args] = step.split(' ')
+          return (
+            <li key={i} className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+              <span className="text-foreground font-semibold">{tool}</span>
+              {args.length > 0 && ` ${args.join(' ')}`}
+            </li>
+          )
+        })}
       </ol>
     </details>
   )
