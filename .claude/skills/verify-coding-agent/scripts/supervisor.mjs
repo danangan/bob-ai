@@ -145,17 +145,17 @@ async function startUI(port) {
   await server.listen()
 }
 
-// For v delay and v fail. Each one is used once, in order.
+// For v delay, v fail and v respond. Each one is used once, in order.
 const interceptions = []
 
-/** Returns whether the request should fail. */
+/** Returns the stub response to send instead of the request, if there is one. */
 async function intercept(method, { pathname, search }) {
   const matches = (x) => (x.path.includes('?') ? `${pathname}${search}`.startsWith(x.path) : pathname === x.path)
   const i = interceptions.findIndex((x) => x.method === method && matches(x))
-  if (i === -1) return false
-  const [{ delay, fail }] = interceptions.splice(i, 1)
+  if (i === -1) return null
+  const [{ delay, response }] = interceptions.splice(i, 1)
   await new Promise((resolve) => setTimeout(resolve, delay))
-  return fail
+  return response
 }
 
 async function openPage(uiUrl, apiUrl) {
@@ -174,10 +174,10 @@ async function openPage(uiUrl, apiUrl) {
   // Same URL scope as ui/src-tauri/capabilities/default.json
   await context.exposeFunction('__verifyFetch', async ({ method, url, headers, body }) => {
     if (!url.startsWith(`${APP_API}/`)) throw new Error(`URL isn't allowed: ${url}`)
-    if (await intercept(method, new URL(url))) {
-      logBrowser({ request: `${method} ${url.slice(APP_API.length)}`, failed: 'by v fail' })
-      const body = JSON.stringify({ detail: 'Stub API failure' })
-      return { status: 500, statusText: 'Stub', url, headers: [['content-type', 'application/json']], body }
+    const stub = await intercept(method, new URL(url))
+    if (stub) {
+      logBrowser({ request: `${method} ${url.slice(APP_API.length)}`, status: stub.status, stub: true })
+      return { ...stub, statusText: 'Stub', url, headers: [['content-type', 'application/json']] }
     }
     const res = await fetch(url.replace(APP_API, apiUrl), {
       method,
@@ -219,11 +219,13 @@ const seconds = (value, fallback) => {
   return n * 1000
 }
 
-function addInterception(method, pathname, delay, fail) {
+const STUB_FAILURE = { status: 500, body: JSON.stringify({ detail: 'Stub API failure' }) }
+
+function addInterception(method, pathname, delay, response) {
   if (!/^[A-Z]+$/.test(method ?? '') || !pathname?.startsWith('/')) {
     throw new Error('Use a method and a path, such as GET /skills')
   }
-  interceptions.push({ method, path: pathname, delay, fail })
+  interceptions.push({ method, path: pathname, delay, response })
   return interceptions
 }
 
@@ -298,9 +300,13 @@ function createCommands(page, apiUrl, state) {
       await page.setViewportSize({ width: Number(width), height: Number(height) })
       return page.viewportSize()
     },
-    delay: (method, pathname, time) => addInterception(method, pathname, seconds(time), false),
+    delay: (method, pathname, time) => addInterception(method, pathname, seconds(time), null),
     fail: (method, pathname, time) =>
-      addInterception(method, pathname, time === undefined ? 0 : seconds(time), true),
+      addInterception(method, pathname, time === undefined ? 0 : seconds(time), STUB_FAILURE),
+    respond: (method, pathname, json) => {
+      JSON.parse(json ?? '')
+      return addInterception(method, pathname, 0, { status: 200, body: json })
+    },
     snapshot: () => page.locator('body').ariaSnapshot(),
     capture: async (name) => {
       if (!/^[a-z0-9][a-z0-9/-]*$/.test(name ?? '')) throw new Error('Use a name such as chat/reply')
