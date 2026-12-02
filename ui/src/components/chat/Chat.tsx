@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { usePolling } from '@/hooks/usePolling'
 import { ChatMessage } from './ChatMessage'
 import { ChatOptions } from './ChatOptions'
+import { ChatRepos } from './ChatRepos'
 import { MessageInput, type ReplyState } from './MessageInput'
 
 const POLL_MS = 1500
@@ -60,7 +61,7 @@ export function Chat({ id, onSent, onDeleted }: Props) {
   return (
     <PageLayout
       title={<span className="line-clamp-1 break-all">{chat.title}</span>}
-      subtitle={chat.repo && `${chat.repo} (${chat.base_branch})`}
+      subtitle={chat.repo ? <ChatRepos chat={chat} /> : undefined}
       actions={
         <ChatOptions
           chat={chat}
