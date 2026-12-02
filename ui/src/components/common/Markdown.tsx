@@ -1,6 +1,29 @@
-import { memo, type ReactNode } from 'react'
+import { memo, useRef, useState, type ReactNode } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+
+/** P2.6: a keyboard-accessible Copy button that confirms, not hover-only. */
+function CodeBlock({ children }: { children?: ReactNode }) {
+  const ref = useRef<HTMLPreElement>(null)
+  const [copied, setCopied] = useState(false)
+  async function copy() {
+    await navigator.clipboard.writeText(ref.current?.textContent ?? '')
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
+  return (
+    <div className="relative">
+      <pre ref={ref} tabIndex={0}>{children}</pre>
+      <button
+        type="button"
+        onClick={copy}
+        className="bg-card text-muted-foreground hover:text-foreground absolute top-2 right-2 rounded-md border px-2 py-1 text-xs"
+      >
+        {copied ? 'Copied' : 'Copy'}
+      </button>
+    </div>
+  )
+}
 
 function Link({ href, children }: { href?: string; children?: ReactNode }) {
   // Others can't be opened, and #links would change the app's route
@@ -13,6 +36,7 @@ function Link({ href, children }: { href?: string; children?: ReactNode }) {
 }
 
 const components: Components = {
+  pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
   a: ({ href, children }) => <Link href={href}>{children}</Link>,
   // Loading a remote image could leak data in its URL without a click
   img: ({ src, alt }) => <Link href={src}>{alt || src}</Link>,

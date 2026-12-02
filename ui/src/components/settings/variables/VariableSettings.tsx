@@ -20,12 +20,6 @@ export function VariableSettings({ target }: { target: VariableTarget | null }) 
       {/* If they're out of date, an old value could be saved again */}
       {variables && !error && (
         <>
-          <VariableForm
-            key={target ? `${target.secret}:${target.name}:${edits}` : ''}
-            target={target}
-            variables={variables}
-            onSaved={refresh}
-          />
           <VariableList
             title="Secrets"
             description="Saved encrypted. Their values can be replaced, but not shown again."
@@ -33,6 +27,12 @@ export function VariableSettings({ target }: { target: VariableTarget | null }) 
             variables={variables.filter((variable) => variable.secret)}
             onEdit={countEdit}
             onDeleted={refresh}
+          />
+          <VariableForm
+            key={target ? `${target.secret}:${target.name}:${edits}` : ''}
+            target={target}
+            variables={variables}
+            onSaved={refresh}
           />
         </>
       )}
