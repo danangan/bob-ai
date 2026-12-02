@@ -79,8 +79,17 @@ export const getTask = (id: string) => request<Task>(`/tasks/${encodeURIComponen
 export const updateTaskModel = (id: string, model: string) =>
   request<Task>(`/tasks/${encodeURIComponent(id)}/model?model=${encodeURIComponent(model)}`, { method: 'PATCH' })
 
-export const listRuns = (taskId: string, limit: number, offset: number) =>
-  request<Page<Run>>(`/tasks/${encodeURIComponent(taskId)}/runs?limit=${limit}&offset=${offset}`)
+export const listRuns = (
+  taskId: string,
+  limit: number,
+  offset: number,
+  filters: { status?: string; order?: 'asc' | 'desc' } = {},
+) => {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+  if (filters.status) params.set('status', filters.status)
+  if (filters.order) params.set('order', filters.order)
+  return request<Page<Run>>(`/tasks/${encodeURIComponent(taskId)}/runs?${params}`)
+}
 
 export const getRunLogs = (id: string, after: number) =>
   request<RunLog[]>(`/runs/${encodeURIComponent(id)}/logs?after=${after}`)

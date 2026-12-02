@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 
 from ..api.bulk_delete import BulkDeleteRequest, BulkDeleteResult, bulk_delete
 from ..api.errors import check_changed
-from .models import TaskRequest, TaskStatus
+from .models import RunStatus, TaskRequest, TaskStatus
 from .run_store import RunInput
 
 
@@ -35,7 +35,14 @@ class TaskStoreProtocol(Protocol):
 class RunStoreProtocol(Protocol):
     def get_run_input(self, run_id: str) -> RunInput | None: ...
 
-    def list_runs(self, task_id: str, limit: int, offset: int) -> dict: ...
+    def list_runs(
+        self,
+        task_id: str,
+        limit: int,
+        offset: int,
+        status: RunStatus | None = None,
+        order: str = "desc",
+    ) -> dict: ...
 
     def get_logs(self, run_id: str, after: int) -> list[dict]: ...
 
@@ -88,10 +95,12 @@ def create_task_router(
         task_id: str,
         limit: int = Query(10, ge=1, le=100),
         offset: int = Query(0, ge=0),
+        run_status: RunStatus | None = Query(None, alias="status"),
+        order: str = Query("desc", pattern="^(asc|desc)$"),
     ):
         if task_store.get_task(task_id) is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND)
-        return run_store.list_runs(task_id, limit, offset)
+        return run_store.list_runs(task_id, limit, offset, run_status, order)
 
     @router.get("/runs/{run_id}/logs")
     def get_run_logs(

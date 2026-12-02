@@ -111,7 +111,7 @@ class FakeTaskStore:
     def get_run_input(self, run_id):
         return run_id if run_id == "run-id" else None
 
-    def list_runs(self, task_id, limit, offset):
+    def list_runs(self, task_id, limit, offset, status=None, order="desc"):
         self.run_pages.append((task_id, limit, offset))
         return {"items": [], "total": 0}
 

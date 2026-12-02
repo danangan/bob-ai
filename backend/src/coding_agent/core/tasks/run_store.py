@@ -100,15 +100,23 @@ class RunStore(TaskDatabase):
         data["repos"] = json.loads(data["repos"])
         return RunInput(**data)
 
-    def list_runs(self, task_id: str, limit: int, offset: int = 0) -> dict:
-        """Returns a page of runs, newest first, and the total number of runs."""
+    def list_runs(
+        self,
+        task_id: str,
+        limit: int,
+        offset: int = 0,
+        status: RunStatus | None = None,
+        order: str = "desc",
+    ) -> dict:
+        """Returns a page of runs and the total. Filter by status; sort by start date."""
+        direction = "ASC" if order == "asc" else "DESC"
         page = self._get_page(
             "id, status, result, started_at, finished_at",
-            "runs WHERE task_id = ?",
-            "started_at DESC, rowid DESC",
+            "runs WHERE task_id = ? AND (? IS NULL OR status = ?)",
+            f"started_at {direction}, rowid {direction}",
             limit,
             offset,
-            (task_id,),
+            (task_id, status, status),
         )
         for run in page["items"]:
             run["pr_url"] = _find_pr_url(run["result"])

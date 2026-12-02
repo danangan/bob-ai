@@ -150,3 +150,22 @@ def test_run_without_a_pr_url_reports_none(tasks, runs):
     run = runs.start_next_run()
     runs.finish_run(run.id, RunStatus.SUCCESS, "Just a summary")
     assert runs.list_runs(task_id, 1)["items"][0]["pr_url"] is None
+
+
+def test_runs_can_be_filtered_and_sorted(tasks, runs):
+    task_id = tasks.create_task(REQUEST)
+    for status in (RunStatus.SUCCESS, RunStatus.FAILED, RunStatus.SUCCESS):
+        run = runs.start_next_run()
+        runs.finish_run(run.id, status, "result")
+        tasks.retry_task(task_id)
+    assert runs.list_runs(task_id, 10)["total"] == 3
+    failed = runs.list_runs(task_id, 10, status=RunStatus.FAILED)
+    assert failed["total"] == 1
+    assert failed["items"][0]["status"] == RunStatus.FAILED
+    asc = runs.list_runs(task_id, 10, order="asc")["items"]
+    desc = runs.list_runs(task_id, 10, order="desc")["items"]
+    assert [r["id"] for r in asc] == [r["id"] for r in desc][::-1]
+
+
+def test_runs_api_rejects_bad_order(client, task_store):
+    assert client.get("/tasks/id/runs?order=sideways").status_code == 422

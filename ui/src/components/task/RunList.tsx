@@ -1,12 +1,23 @@
-import { useCallback } from 'react'
-import { isActive, listRuns } from '@/api'
+import { useCallback, useState } from 'react'
+import { isActive, listRuns, type RunStatus } from '@/api'
 import { ErrorAlert } from '@/components/common/ErrorAlert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePages } from '@/hooks/usePages'
 import { Pagination } from '@/components/common/Pagination'
+import { NativeSelect } from '@/components/ui/native-select'
+import { Label } from '@/components/ui/label'
+import { Button } from '@/components/ui/button'
 import { RunItem } from './RunItem'
 
 const POLL_MS = 3000
+
+const RUN_STATUS_LABELS: Record<RunStatus, string> = {
+  running: 'In progress',
+  success: 'Success',
+  failed: 'Failed',
+  cancelling: 'Cancelling',
+  cancelled: 'Cancelled',
+}
 
 interface Props {
   taskId: string
@@ -14,21 +25,71 @@ interface Props {
   polling: boolean
 }
 
-/** Newest first. Use the task ID as the key, so another task's page isn't kept. */
+/** Filter by status, sort by start date, paginate by 10. */
 export function RunList({ taskId, polling }: Props) {
+  const [status, setStatus] = useState('')
+  const [order, setOrder] = useState<'asc' | 'desc'>('desc')
+
+  return (
+    <div className="grid min-w-0 gap-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="grid gap-1">
+          <Label htmlFor="run-status">Status</Label>
+          <NativeSelect
+            id="run-status"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
+            <option value="">All statuses</option>
+            {Object.entries(RUN_STATUS_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </NativeSelect>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setOrder(order === 'desc' ? 'asc' : 'desc')}
+        >
+          Date: {order === 'desc' ? 'Newest first' : 'Oldest first'}
+        </Button>
+      </div>
+      {/* Keyed by filters so changing them resets to the first page */}
+      <RunPages
+        key={`${taskId}:${status}:${order}`}
+        taskId={taskId}
+        polling={polling}
+        status={status}
+        order={order}
+      />
+    </div>
+  )
+}
+
+function RunPages({
+  taskId,
+  polling,
+  status,
+  order,
+}: {
+  taskId: string
+  polling: boolean
+  status: string
+  order: 'asc' | 'desc'
+}) {
   const fetchPage = useCallback(
-    (limit: number, offset: number) => listRuns(taskId, limit, offset),
-    [taskId],
+    (limit: number, offset: number) =>
+      listRuns(taskId, limit, offset, { status: status || undefined, order }),
+    [taskId, status, order],
   )
   const { items: runs, error, page, pages, setPage } = usePages(fetchPage, polling ? POLL_MS : null)
 
   return (
     <>
-      {error && (
-        <ErrorAlert>Could not load runs: {error}</ErrorAlert>
-      )}
+      {error && <ErrorAlert>Could not load runs: {error}</ErrorAlert>}
       {!runs && !error && <Skeleton className="h-24" />}
-      {runs?.length === 0 && <p className="text-muted-foreground text-sm">No runs yet</p>}
+      {runs?.length === 0 && <p className="text-muted-foreground text-sm">No runs match</p>}
       {runs && runs.length > 0 && (
         <ol className="grid min-w-0 gap-3">
           {runs.map((run) => (
