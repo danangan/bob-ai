@@ -1,20 +1,10 @@
 import { useState } from 'react'
 import { saveVariable, type Variable } from '@/api'
-import { SegmentedControl } from '@/components/common/SegmentedControl'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import type { VariableTarget } from '@/hooks/useHashRoute'
-import { cn } from '@/lib/utils'
 import { SettingsCard } from '../SettingsCard'
-
-type VariableType = 'secret' | 'variable'
-
-const TYPES: { value: VariableType; label: string }[] = [
-  { value: 'secret', label: 'Secret' },
-  { value: 'variable', label: 'Variable' },
-]
 
 interface Props {
   target: VariableTarget | null
@@ -24,21 +14,16 @@ interface Props {
 
 /** Use the target as the key, so it's filled in again when it changes. */
 export function VariableForm({ target, variables, onSaved }: Props) {
-  const [type, setType] = useState<VariableType>(target?.secret === false ? 'variable' : 'secret')
   const [name, setName] = useState(target?.name ?? '')
-  const [value, setValue] = useState(() => {
-    const saved = variables.find((variable) => variable.name === target?.name)
-    return (!target?.secret && saved?.value) || ''
-  })
-  const secret = type === 'secret'
+  const [value, setValue] = useState('')
   const existing = variables.find((variable) => variable.name === name)
 
   async function save() {
     // Copied values often end with a line break
-    await saveVariable(name, { value: value.trim(), secret })
+    await saveVariable(name, { value: value.trim(), secret: true })
     // Choosing the same one again doesn't change the route, so it stays filled in
     if (!target) setName('')
-    if (!target || secret) setValue('')
+    setValue('')
     await onSaved()
   }
 
@@ -47,9 +32,8 @@ export function VariableForm({ target, variables, onSaved }: Props) {
       title="Add or replace"
       description="Integrations can use these. Changes apply right away."
       onSave={save}
-      unsavedKey={type}
+      unsavedKey={name}
     >
-      <SegmentedControl label="Type" options={TYPES} value={type} onChange={setType} />
       <div className="grid gap-2">
         <Label htmlFor="variable-name">Name</Label>
         <Input
@@ -66,9 +50,7 @@ export function VariableForm({ target, variables, onSaved }: Props) {
           required
         />
         {existing && (
-          <p className="text-muted-foreground text-sm">
-            This replaces the saved {existing.secret ? 'secret' : 'variable'}.
-          </p>
+          <p className="text-muted-foreground text-sm">This replaces the saved secret.</p>
         )}
       </div>
       <div className="grid gap-2">
@@ -83,21 +65,10 @@ export function VariableForm({ target, variables, onSaved }: Props) {
           spellCheck={false}
           // Also scrolls to the form
           autoFocus={target !== null}
-          className={cn('max-h-48 font-mono', secret && '[-webkit-text-security:disc]')}
+          className="max-h-48 font-mono [-webkit-text-security:disc]"
           required
         />
       </div>
-      {existing?.secret && !secret && (
-        <div key={name} className="grid gap-2">
-          <p className="text-destructive text-sm" role="status">
-            {name} is saved as a secret. Save it as plain text? Anyone who can read the app's
-            database could then see its value.
-          </p>
-          <Label className="cursor-pointer">
-            <Checkbox required /> Yes, save it as plain text
-          </Label>
-        </div>
-      )}
     </SettingsCard>
   )
 }

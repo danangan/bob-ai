@@ -34,14 +34,6 @@ export function VariableSettings({ target }: { target: VariableTarget | null }) 
             onEdit={countEdit}
             onDeleted={refresh}
           />
-          <VariableList
-            title="Variables"
-            description="Saved as plain text. Use secrets for passwords, tokens and keys."
-            emptyText="No variables yet."
-            variables={variables.filter((variable) => !variable.secret)}
-            onEdit={countEdit}
-            onDeleted={refresh}
-          />
         </>
       )}
     </>
