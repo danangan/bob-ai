@@ -39,6 +39,8 @@ def upgrade(path: Path):
                     _make_tasks_general(conn)
                     _rename_plugins(conn)
                 _add_instances(conn)
+                if _version(conn) < 6:
+                    _chat_cancelling(conn)
                 conn.execute(f"PRAGMA user_version = {VERSION}")
             conn.execute("COMMIT")
         except BaseException:
@@ -167,6 +169,16 @@ def _rename_plugins(conn: sqlite3.Connection):
         conn.execute("ALTER TABLE plugins RENAME TO integrations")
         conn.execute(
             "ALTER TABLE integrations RENAME COLUMN plugin_id TO integration_id"
+        )
+
+
+def _chat_cancelling(conn: sqlite3.Connection):
+    if _columns(conn, "chat_messages"):
+        conn.execute("DROP INDEX IF EXISTS chat_messages_unfinished")
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS chat_messages_unfinished"
+            " ON chat_messages (chat_id)"
+            " WHERE status IN ('pending', 'running', 'cancelling')"
         )
 
 

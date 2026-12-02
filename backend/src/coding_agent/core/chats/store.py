@@ -54,7 +54,7 @@ class ChatStore(SQLiteStore):
     CREATE INDEX IF NOT EXISTS chat_messages_chat_id ON chat_messages (chat_id);
     -- Each chat can only have one unfinished reply
     CREATE UNIQUE INDEX IF NOT EXISTS chat_messages_unfinished
-        ON chat_messages (chat_id) WHERE status IN ('pending', 'running');
+        ON chat_messages (chat_id) WHERE status IN ('pending', 'running', 'cancelling');
     """
 
     def create_chat(self, request: ChatRequest, model: str) -> str:
@@ -154,8 +154,12 @@ class ChatStore(SQLiteStore):
             # One statement, so a worker can't start a reply between check and delete
             cur = conn.execute(
                 "DELETE FROM chats WHERE id = :id AND NOT EXISTS ("
-                "SELECT 1 FROM chat_messages WHERE chat_id = :id AND status = :running)",
-                {"id": chat_id, "running": ReplyStatus.RUNNING},
+                "SELECT 1 FROM chat_messages WHERE chat_id = :id AND status IN (:running, :cancelling))",
+                {
+                    "id": chat_id,
+                    "running": ReplyStatus.RUNNING,
+                    "cancelling": ReplyStatus.CANCELLING,
+                },
             )
             if cur.rowcount == 0:
                 return False
@@ -194,16 +198,39 @@ class ChatStore(SQLiteStore):
         )
 
     def cancel_reply(self, chat_id: str) -> bool:
-        """Cancels a reply that hasn't started yet. Returns False if there's none, or
-        it's already running. A running reply can't be stopped safely mid-step."""
+        """A pending reply is cancelled at once. A running one is marked cancelling, and
+        the worker stops it at its next step. Returns False if there's nothing to stop."""
         with self._connect() as conn:
             cur = conn.execute(
-                "UPDATE chat_messages SET status = ? WHERE id = ("
-                "SELECT id FROM chat_messages WHERE chat_id = ? AND status = ?"
+                "UPDATE chat_messages SET status = CASE status WHEN ? THEN ? ELSE ? END"
+                " WHERE id = ("
+                "SELECT id FROM chat_messages WHERE chat_id = ? AND status IN (?, ?)"
                 " ORDER BY id LIMIT 1)",
-                (ReplyStatus.CANCELLED, chat_id, ReplyStatus.PENDING),
+                (
+                    ReplyStatus.PENDING,
+                    ReplyStatus.CANCELLED,
+                    ReplyStatus.CANCELLING,
+                    chat_id,
+                    ReplyStatus.PENDING,
+                    ReplyStatus.RUNNING,
+                ),
             )
         return cur.rowcount > 0
+
+    def is_reply_cancelling(self, reply_id: int) -> bool:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM chat_messages WHERE id = ? AND status = ?",
+                (reply_id, ReplyStatus.CANCELLING),
+            ).fetchone()
+        return row is not None
+
+    def cancel_running_reply(self, reply_id: int, content: str):
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE chat_messages SET status = ?, content = ? WHERE id = ?",
+                (ReplyStatus.CANCELLED, content, reply_id),
+            )
 
     def add_step(self, reply_id: int, step: str):
         with self._connect() as conn:
@@ -239,8 +266,8 @@ class ChatStore(SQLiteStore):
         """Returns their IDs."""
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT chat_id FROM chat_messages WHERE status = ? ORDER BY id",
-                (ReplyStatus.RUNNING,),
+                "SELECT chat_id FROM chat_messages WHERE status IN (?, ?) ORDER BY id",
+                (ReplyStatus.RUNNING, ReplyStatus.CANCELLING),
             ).fetchall()
         return [row["chat_id"] for row in rows]
 
@@ -248,6 +275,6 @@ class ChatStore(SQLiteStore):
         """Delete their chats' sandboxes first."""
         with self._connect() as conn:
             conn.execute(
-                "UPDATE chat_messages SET status = ?, content = ? WHERE status = ?",
-                (ReplyStatus.FAILED, reason, ReplyStatus.RUNNING),
+                "UPDATE chat_messages SET status = ?, content = ? WHERE status IN (?, ?)",
+                (ReplyStatus.FAILED, reason, ReplyStatus.RUNNING, ReplyStatus.CANCELLING),
             )

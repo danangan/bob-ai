@@ -29,4 +29,5 @@ class ReplyStatus(StrEnum):
     RUNNING = "running"
     SUCCESS = "success"
     FAILED = "failed"
+    CANCELLING = "cancelling"
     CANCELLED = "cancelled"

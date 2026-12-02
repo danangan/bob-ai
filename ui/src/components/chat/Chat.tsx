@@ -83,9 +83,15 @@ export function Chat({ id, onSent, onDeleted }: Props) {
       footer={
         <div className="grid gap-3">
           {error && <ErrorAlert>Refresh failed: {error}</ErrorAlert>}
-          {last.status === 'pending' && (
-            <Button variant="outline" size="sm" className="justify-self-start" onClick={cancel}>
-              Stop
+          {(last.status === 'pending' || last.status === 'running' || last.status === 'cancelling') && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="justify-self-start"
+              disabled={last.status === 'cancelling'}
+              onClick={cancel}
+            >
+              {last.status === 'cancelling' ? 'Stopping…' : 'Stop'}
             </Button>
           )}
           <MessageInput onSend={send} disabled={isActive(last.status)} />

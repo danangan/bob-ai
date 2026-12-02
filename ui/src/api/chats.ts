@@ -1,7 +1,7 @@
 import { request } from './client'
 import { type Filters, type Page, bulkDelete, pageQuery } from './shared'
 
-export type ReplyStatus = 'pending' | 'running' | 'success' | 'failed' | 'cancelled'
+export type ReplyStatus = 'pending' | 'running' | 'cancelling' | 'success' | 'failed' | 'cancelled'
 
 export interface ChatMessage {
   id: number

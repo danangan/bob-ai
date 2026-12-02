@@ -263,9 +263,11 @@ class Agent:
         base_branch: str | None,
         model: str,
         on_step: Callable[[str], None],
+        is_stopping: Callable[[], bool] = lambda: False,
     ) -> list[BaseMessage]:
         """Returns the messages with the reply added. They may have been summarized.
-        Calls on_step with a description of each tool call."""
+        Calls on_step with a description of each tool call. Stops at the next step if
+        is_stopping becomes true, keeping the work done so far."""
         sandbox_provider = self._get_sandbox_provider()
         integration_tools = self._get_integration_tools()
         skills = self._get_skills()
@@ -293,6 +295,8 @@ class Agent:
                 config={"callbacks": [CallbackHandler()]},
                 stream_mode=["updates", "values"],
             ):
+                if is_stopping():
+                    break
                 if mode == "values":
                     messages = chunk["messages"]
                     continue

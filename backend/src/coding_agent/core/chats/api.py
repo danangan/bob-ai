@@ -79,7 +79,7 @@ def create_chat_router(
         check_changed(
             chat_store.cancel_reply(chat_id),
             lambda: chat_store.get_chat(chat_id) is not None,
-            "Only a reply that hasn't started can be cancelled",
+            "There's no reply to cancel",
         )
 
     @router.post("/bulk-delete")

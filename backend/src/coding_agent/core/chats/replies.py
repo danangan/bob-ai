@@ -41,10 +41,14 @@ def run_reply(reply: PendingReply, agent: Agent, chat_store: ChatStore):
             reply.base_branch,
             lambda: chat_store.get_chat(reply.chat_id)["model"],
             on_step=lambda step: chat_store.add_step(reply.id, step),
+            is_stopping=lambda: chat_store.is_reply_cancelling(reply.id),
         )
-        chat_store.finish_reply(
-            reply, str(messages[-1].text), messages_to_dict(messages)
-        )
+        if chat_store.is_reply_cancelling(reply.id):
+            chat_store.cancel_running_reply(reply.id, str(messages[-1].text))
+        else:
+            chat_store.finish_reply(
+                reply, str(messages[-1].text), messages_to_dict(messages)
+            )
     except Exception as e:
         logger.exception("Reply in chat %s failed", reply.chat_id)
         chat_store.fail_reply(reply.id, redact(str(e)) or type(e).__name__)

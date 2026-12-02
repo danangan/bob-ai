@@ -38,7 +38,7 @@ class FakeAgent:
         self.calls = []
         self._reply = reply
 
-    def reply(self, chat_id, messages, repo, base_branch, model, on_step):
+    def reply(self, chat_id, messages, repo, base_branch, model, on_step, is_stopping=lambda: False):
         self.calls.append((messages, repo, base_branch, model))
         on_step("run_command ls")
         return [*messages, AIMessage(self._reply())]
@@ -424,11 +424,25 @@ def test_pending_reply_can_be_cancelled(client, chat_store):
     assert client.post(f"/chats/{chat_id}/messages", json={"message": "Again"}).status_code == 202
 
 
-def test_running_reply_cannot_be_cancelled(client, chat_store):
+def test_running_reply_is_marked_cancelling(client, chat_store):
     chat_id = client.post("/chats", json={"message": "Hi"}).json()["id"]
-    assert chat_store.claim_reply() is not None
-    assert client.post(f"/chats/{chat_id}/cancel").status_code == 409
+    reply = chat_store.claim_reply()
+    assert reply is not None
+    assert client.post(f"/chats/{chat_id}/cancel").status_code == 202
+    assert chat_store.is_reply_cancelling(reply.id)
+    # It can't be deleted while it's still stopping
+    assert client.delete(f"/chats/{chat_id}").status_code == 409
 
 
 def test_cancelling_a_missing_chat_returns_404(client):
     assert client.post("/chats/missing/cancel").status_code == 404
+
+
+def test_a_cancelling_reply_keeps_partial_work(chat_store):
+    chat_id = create(chat_store, "Hi")
+    reply = chat_store.claim_reply()
+    assert chat_store.cancel_reply(chat_id)
+    assert chat_store.is_reply_cancelling(reply.id)
+    run_reply(reply, FakeAgent(lambda: "Partial answer"), chat_store)
+    last_msg = chat_store.get_chat(chat_id)["messages"][-1]
+    assert (last_msg["status"], last_msg["content"]) == ("cancelled", "Partial answer")
