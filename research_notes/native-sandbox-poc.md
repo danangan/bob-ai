@@ -1,5 +1,9 @@
 # PoC: native macOS sandbox via Virtualization.framework
 
+Status 2026-12-04: removed. `core/sandbox/native.py`, the `kernel`/`initrd`/`rootfs`
+settings and the `native` dependency extra are gone; Lima is the only VM provider.
+Kept for the entitlement finding below, which still applies if this is revisited.
+
 Goal: replace Lima with a native macOS sandbox provider using Apple's
 Virtualization.framework, reached through pyobjc. Scope: macOS only.
 
@@ -28,9 +32,10 @@ helper binary. This is the main integration constraint, not the pyobjc binding.
 
 ## What's still needed to make it a real provider
 
-Updated 2026-12-02 against commit db54c7e. Already done: `SandboxConfig` has `kernel`,
-`initrd` and `rootfs`, and `main.py` picks the native provider when both paths exist,
-falling back to Lima. Everything below is still open.
+Updated 2026-12-02 against commit db54c7e. At that point `SandboxConfig` had `kernel`,
+`initrd` and `rootfs`, and `main.py` picked the native provider when both paths existed,
+falling back to Lima. All of that was removed on 2026-12-04. Everything below is still
+open if the PoC is picked up again.
 
 1. Entitled host: run the VM lifecycle in the signed Tauri app (or a signed helper) that
    holds the virtualization entitlement.
@@ -44,7 +49,7 @@ falling back to Lima. Everything below is still open.
 5. Workspace sharing: map the per-sandbox workspace folder into the guest (virtio-fs
    `VZDirectoryShare` / `VZMultipleDirectoryShare`) so files persist like Lima's mount.
 
-## Reproduce
+## Reproduce (historical; the module no longer exists)
 
 ```
 cd backend

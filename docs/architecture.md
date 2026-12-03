@@ -36,7 +36,7 @@ flowchart TB
 | Run process | [core/worker/run_process.py](../backend/src/loom_code/core/worker/run_process.py) | One subprocess per task run, in its own process group, so cancellation and timeouts can kill the whole tree. |
 | Agent | [core/agent](../backend/src/loom_code/core/agent) | LangChain `create_agent` loop with tools, prompts, middleware, model selection, and the sandbox lifecycle. |
 | Database | [core/database](../backend/src/loom_code/core/database) | SQLite store base, schema versioning, upgrades, app-generated data (encryption salt). |
-| Sandbox | [core/sandbox](../backend/src/loom_code/core/sandbox) | Chooses and implements command isolation: Lima VM, native Virtualization.framework (PoC), or a bare workspace folder. |
+| Sandbox | [core/sandbox](../backend/src/loom_code/core/sandbox) | Chooses and implements command isolation: Lima VM or a bare workspace folder. |
 | Git/GitHub | [core/git](../backend/src/loom_code/core/git) | GitHub App or PAT authentication, REST calls, git credential injection, and a push guard. |
 | Settings | [core/settings](../backend/src/loom_code/core/settings) | Single-row user config: LLM, GitHub, sandbox. Secrets encrypted at rest. |
 | Integrations | [core/integrations](../backend/src/loom_code/core/integrations) | Jira, Linear, Sentry, Confluence, Notion, Context7 tool instances; tools run in the backend, not the sandbox. |
@@ -176,8 +176,7 @@ The id is the run's id for tasks and the chat's id for replies, because each run
 [main.py](../backend/src/loom_code/main.py) `_create_sandbox_provider` picks:
 
 1. `sandbox.enabled == false` → `WorkspaceSandboxProvider` (no isolation).
-2. A kernel and root filesystem are configured and exist → `NativeSandboxProvider`, falling back to Lima if Virtualization.framework is unavailable.
-3. Otherwise → `LimaSandboxProvider`, the working default.
+2. Otherwise → `LimaSandboxProvider`.
 
 ### Lifecycle
 
@@ -218,20 +217,6 @@ Gives each id a folder under `~/.loom-code/sandbox` and runs `bash -lc` directly
 - `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1`, `GIT_TERMINAL_PROMPT=0`, and `GIT_CEILING_DIRECTORIES` pointing at the sandbox root.
 
 There is no isolation: the agent can read and change anything the user can. The system prompt tells it not to, and the UI warns.
-
-### Native provider (proof of concept)
-
-[core/sandbox/native.py](../backend/src/loom_code/core/sandbox/native.py)
-
-Builds and validates a `VZVirtualMachineConfiguration` for a Linux guest using Apple's Virtualization.framework through pyobjc: direct kernel boot, virtio block rootfs, virtio console, NAT networking, and a virtio-vsock device intended for a guest agent.
-
-Current limits, documented in the module:
-
-- `run_command` raises `NotImplementedError`; the virtio-vsock guest agent doesn't exist yet.
-- The host process needs the `com.apple.security.virtualization` entitlement, so a bare Python process can't run it.
-- Kernel, initrd, and rootfs images aren't shipped.
-
-It is imported lazily and not wired into the normal path; Lima remains the working provider.
 
 ### Isolation boundaries and guardrails
 

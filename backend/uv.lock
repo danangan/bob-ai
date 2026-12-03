@@ -303,70 +303,6 @@ wheels = [
 ]
 
 [[package]]
-name = "loom-code"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "beautifulsoup4" },
-    { name = "cronsim" },
-    { name = "cryptography" },
-    { name = "deepeval" },
-    { name = "fastapi", extra = ["standard"] },
-    { name = "httpx" },
-    { name = "langchain" },
-    { name = "langchain-openai" },
-    { name = "openai" },
-    { name = "pydantic-settings" },
-    { name = "pyjwt", extra = ["crypto"] },
-    { name = "requests" },
-]
-
-[package.optional-dependencies]
-native = [
-    { name = "pyobjc-framework-virtualization" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "anthropic" },
-    { name = "deepeval" },
-    { name = "pyinstaller" },
-    { name = "pytest" },
-    { name = "ruff" },
-    { name = "testcontainers" },
-    { name = "ty" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "beautifulsoup4", specifier = ">=4.15.0" },
-    { name = "cronsim", specifier = ">=2.6" },
-    { name = "cryptography", specifier = ">=50.0.2" },
-    { name = "deepeval", specifier = ">=4.3.6" },
-    { name = "fastapi", extras = ["standard"], specifier = ">=0.165.0" },
-    { name = "httpx", specifier = ">=0.28.1" },
-    { name = "langchain", specifier = ">=1.5.2" },
-    { name = "langchain-openai", specifier = ">=1.8.5" },
-    { name = "openai", specifier = ">=3.60.0" },
-    { name = "pydantic-settings", specifier = ">=2.16.3" },
-    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.1" },
-    { name = "pyobjc-framework-virtualization", marker = "extra == 'native'", specifier = ">=13.1" },
-    { name = "requests", specifier = ">=2.34.2" },
-]
-provides-extras = ["native"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "anthropic", specifier = ">=2.13.0" },
-    { name = "deepeval", specifier = ">=4.3.6" },
-    { name = "pyinstaller", specifier = ">=6.22.3" },
-    { name = "pytest", specifier = ">=9.2.0" },
-    { name = "ruff", specifier = ">=0.17.6" },
-    { name = "testcontainers", specifier = ">=4.15.0" },
-    { name = "ty", specifier = ">=0.0.109" },
-]
-
-[[package]]
 name = "colorama"
 version = "0.4.6"
 source = { registry = "https://pypi.org/simple" }
@@ -1063,6 +999,63 @@ wheels = [
 ]
 
 [[package]]
+name = "loom-code"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "beautifulsoup4" },
+    { name = "cronsim" },
+    { name = "cryptography" },
+    { name = "deepeval" },
+    { name = "fastapi", extra = ["standard"] },
+    { name = "httpx" },
+    { name = "langchain" },
+    { name = "langchain-openai" },
+    { name = "openai" },
+    { name = "pydantic-settings" },
+    { name = "pyjwt", extra = ["crypto"] },
+    { name = "requests" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "anthropic" },
+    { name = "deepeval" },
+    { name = "pyinstaller" },
+    { name = "pytest" },
+    { name = "ruff" },
+    { name = "testcontainers" },
+    { name = "ty" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "beautifulsoup4", specifier = ">=4.15.0" },
+    { name = "cronsim", specifier = ">=2.6" },
+    { name = "cryptography", specifier = ">=50.0.2" },
+    { name = "deepeval", specifier = ">=4.3.6" },
+    { name = "fastapi", extras = ["standard"], specifier = ">=0.165.0" },
+    { name = "httpx", specifier = ">=0.28.1" },
+    { name = "langchain", specifier = ">=1.5.2" },
+    { name = "langchain-openai", specifier = ">=1.8.5" },
+    { name = "openai", specifier = ">=3.60.0" },
+    { name = "pydantic-settings", specifier = ">=2.16.3" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.1" },
+    { name = "requests", specifier = ">=2.34.2" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "anthropic", specifier = ">=2.13.0" },
+    { name = "deepeval", specifier = ">=4.3.6" },
+    { name = "pyinstaller", specifier = ">=6.22.3" },
+    { name = "pytest", specifier = ">=9.2.0" },
+    { name = "ruff", specifier = ">=0.17.6" },
+    { name = "testcontainers", specifier = ">=4.15.0" },
+    { name = "ty", specifier = ">=0.0.109" },
+]
+
+[[package]]
 name = "macholib"
 version = "1.16.4"
 source = { registry = "https://pypi.org/simple" }
@@ -1714,43 +1707,6 @@ wheels = [
 [package.optional-dependencies]
 crypto = [
     { name = "cryptography" },
-]
-
-[[package]]
-name = "pyobjc-core"
-version = "13.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/36/5f/b14b6b66a38f628af7a0983728f8d7360f17b68075bcd86631872aa7bb71/pyobjc_core-13.1.tar.gz", hash = "sha256:fd73c9020389c325d2045992134a8d89f8f554b46084c8ff36fe05a54bc9996e", size = 1084546, upload-time = "2026-11-24T20:24:42.003Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/57/7b/95f3b7efb688854077539dc045ff4bfb9747cdcf0fe02834e19f6f98681d/pyobjc_core-13.1-cp315-cp315-macosx_10_15_universal2.whl", hash = "sha256:3eaf6cff348f9237ab6a8052aaae028390283ef9f5832edd3d69ef474b5de73a", size = 767155, upload-time = "2026-11-24T20:13:16.018Z" },
-    { url = "https://files.pythonhosted.org/packages/2a/d2/efadf7f9d2013b9d163b41d5cb34ec5f8b4d2d14fcda5bcffab542b380c8/pyobjc_core-13.1-cp315-cp315t-macosx_10_15_universal2.whl", hash = "sha256:cdcabc26fbffa9b2266b52f451e87afff385171a9a164d6c6d7e3ab6390dcd5c", size = 810622, upload-time = "2026-11-24T20:13:17.44Z" },
-]
-
-[[package]]
-name = "pyobjc-framework-cocoa"
-version = "13.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "pyobjc-core" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/8d/f9/20f550e334092a7e762fc9a9e8214ea4750b622c08b594c20782910daa31/pyobjc_framework_cocoa-13.1.tar.gz", hash = "sha256:2f373dedbfffc236ed2f6278b45ea5f053940e621a486b2e9f4d23a06b06ba22", size = 3135708, upload-time = "2026-11-24T20:25:04.293Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/e1/f8/11406cb3d91847ea9fd878dadba5a55c0e0e51bc33ab9ba9445512b36d2c/pyobjc_framework_cocoa-13.1-cp315-cp315-macosx_10_15_universal2.whl", hash = "sha256:62094842ff8c139d9468b7278c8e49659beffd8b24f7743c542913b5222d45d0", size = 392239, upload-time = "2026-11-24T20:15:19.208Z" },
-    { url = "https://files.pythonhosted.org/packages/8b/a7/e01d915514fbfd78c8b0a6ad20e01484cf344965667fd5f911a29445bc15/pyobjc_framework_cocoa-13.1-cp315-cp315t-macosx_10_15_universal2.whl", hash = "sha256:4c30986901fa658a1160343993520a010dfbc44e35ab53ebb7852379d8c14ff1", size = 396175, upload-time = "2026-11-24T20:15:20.37Z" },
-]
-
-[[package]]
-name = "pyobjc-framework-virtualization"
-version = "13.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "pyobjc-core" },
-    { name = "pyobjc-framework-cocoa" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/d9/09/c09178f7b3cc45ef69753ef0db1518a370ea363a16db4243cef33333e317/pyobjc_framework_virtualization-13.1.tar.gz", hash = "sha256:72e4e5be39fe3c10e5e778d2a9c829630a230140496447215117c3662848426b", size = 59674, upload-time = "2026-11-24T20:26:47.996Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/73/82/cb731438768fac3d7bbc90faadd1f3deb015ed38204301be370bdb343cd2/pyobjc_framework_virtualization-13.1-cp315-cp315-macosx_10_15_universal2.whl", hash = "sha256:32db0b2c055c505d5c4153bc5bfaa2e1a5c850cf6aaccba718267aff454e2af0", size = 15778, upload-time = "2026-11-24T20:24:23.316Z" },
-    { url = "https://files.pythonhosted.org/packages/c8/5d/cc22956e92832516d1967e0b297e432041f947db3fd06493f95766469f7d/pyobjc_framework_virtualization-13.1-cp315-cp315t-macosx_10_15_universal2.whl", hash = "sha256:075a0372e3fc259df0eccc582ce142496212ea643796524d994182e45f66a6c9", size = 16018, upload-time = "2026-11-24T20:24:24.155Z" },
 ]
 
 [[package]]

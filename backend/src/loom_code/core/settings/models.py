@@ -96,29 +96,16 @@ class GitHubConfig(GitHubConfigPublic):
         return self
 
 
-class SandboxConfigPublic(BaseModel):
+class SandboxConfig(BaseModel):
     enabled: bool = Field(
         description="Runs tasks in a VM. Otherwise, they run directly on this computer."
-    )
-
-
-class SandboxConfig(SandboxConfigPublic):
-    kernel: str | None = Field(
-        default=None, description="Path to a Linux kernel for the native macOS sandbox"
-    )
-    initrd: str | None = Field(
-        default=None, description="Optional initrd for the native macOS sandbox"
-    )
-    rootfs: str | None = Field(
-        default=None,
-        description="Path to a Linux root filesystem image for the native sandbox",
     )
 
 
 class UserConfigPublic(BaseModel):
     llm: LLMConfigPublic | None
     github: GitHubConfigPublic | None
-    sandbox: SandboxConfigPublic
+    sandbox: SandboxConfig
 
 
 class UserConfig(BaseModel):

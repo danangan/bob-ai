@@ -69,7 +69,7 @@ Each has its own setting in the model, which is off in `baseline.cfg`. This way,
   - SQLite transactions and file locks work, including after a crash, and the Mac doesn't lose power.
   - A worker's lock is released when it dies.
   - A clone either creates a VM that can be deleted or leaves nothing, and killing a process group stops its clone.
-- **Not covered:** whether `cleanup-sandboxes` keeps VMs and folders that are in use (`test_cleanup_sandboxes.py` covers that), running it in the crash tests, the native macOS sandbox (`NativeSandboxProvider`, a proof of concept whose VMs live in the run's process), real Lima VMs, commands inside a VM, building the base VM, running without the sandbox, later replies in the same chat, database upgrades, launchd, PyInstaller and the Tauri app. The property also doesn't say how soon a VM is deleted.
+- **Not covered:** whether `cleanup-sandboxes` keeps VMs and folders that are in use (`test_cleanup_sandboxes.py` covers that), running it in the crash tests, real Lima VMs, commands inside a VM, building the base VM, running without the sandbox, later replies in the same chat, database upgrades, launchd, PyInstaller and the Tauri app. The property also doesn't say how soon a VM is deleted.
 - The crash test replaces the model's replies and DeepEval's tracing. It uses the real `ensure_sandbox` and `Agent._context`, but not `Agent.start_task` or `Agent.reply`. Review changes to those by hand.
 
 ## Update it

@@ -22,10 +22,6 @@ dependencies = [
     "requests>=2.34.2",
 ]
 
-[project.optional-dependencies]
-# macOS-only native sandbox PoC (Virtualization.framework via pyobjc)
-native = ["pyobjc-framework-Virtualization>=13.1"]
-
 [project.scripts]
 api = "loom_code.main:api"
 worker = "loom_code.main:worker"
