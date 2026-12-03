@@ -57,6 +57,7 @@ uv run package   # build/dist/*.dmg and *.pkg
 
 ## Documentation
 
+- [docs/architecture.md](docs/architecture.md) — app components, database models, sandbox design
 - [ui/README.md](ui/README.md) — desktop app, settings, sandbox, background service
 - [backend/README.md](backend/README.md) — API, worker, evals, sandbox cleanup
 - [build/README.md](build/README.md) — packaging, signing, notarization
