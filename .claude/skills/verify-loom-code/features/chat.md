@@ -49,7 +49,7 @@ Steps:
 ## Gotchas
 
 - During a reply, `Send` is replaced by `Stop`. Wait for the reply before sending another message.
-- `Delete` in `Chat options` is disabled while a reply is pending, running or cancelling.
+- `Delete` in `Chat options` is disabled while a reply is running or cancelling.
 - The confirmation's `Delete` button has the same name as the menu item that opens it. Wait for the question before choosing it.
 - The stub only answers `[slow]` after 2 minutes, and the reply stops after that, so `Stopping…` stays for up to 2 minutes.
 - The stub's title is the first line of the first message, so the title doesn't change. The `title` request in `v logs llm` shows that it was asked for.

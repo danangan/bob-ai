@@ -38,6 +38,6 @@ Steps:
 - A link under the pointer looks different, which can hide its highlight. Click something else before the capture.
 - The limit of 5 chats and an open task's highlight in the recent lists aren't covered.
 - Use exact names. `Chats` and `Tasks` are links in the menu, while `Recent chats` and `Recent tasks` are buttons that open and close those lists. A list with nothing in it isn't shown.
-- Reloading the page opens both submenus and both recent lists again.
+- Reloading the page opens Settings and both recent lists again.
 - Errors in the recent lists can't be caused here, so they aren't covered.
 - Open the screenshots to check which item is highlighted.
