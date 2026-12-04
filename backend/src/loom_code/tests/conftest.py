@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from loom_code.core.api.app import create_app
 from loom_code.core.chats.store import ChatStore
 from loom_code.core.config import Config
-from loom_code.core.database.sqlite import SQLiteStore
+from loom_code.core.database.store import Store
 from loom_code.core.git.github import GitHubUnavailableError
 from loom_code.core.git.models import Repository
 from loom_code.core.integrations.manager import IntegrationManager
@@ -40,7 +40,7 @@ APP_DATA_DIR = Config.model_fields["database_path"].default.parent
 def test_database_path() -> Generator[Path]:
     """Keeps tests and evals out of the app's DB. Config, including in subprocesses,
     uses this path instead, and opening a DB in the app's default folder fails."""
-    open_store = SQLiteStore.__init__
+    open_store = Store.__init__
 
     def open_test_store(self, path: Path, *args, **kwargs):
         if path.resolve().is_relative_to(APP_DATA_DIR.resolve()):
@@ -52,7 +52,7 @@ def test_database_path() -> Generator[Path]:
         path = Path(folder) / "test.db"
         with pytest.MonkeyPatch.context() as monkeypatch:
             monkeypatch.setenv("DATABASE_PATH", str(path))
-            monkeypatch.setattr(SQLiteStore, "__init__", open_test_store)
+            monkeypatch.setattr(Store, "__init__", open_test_store)
             yield path
 
 

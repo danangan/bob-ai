@@ -3,10 +3,11 @@
 import logging
 import os
 import signal
-import sqlite3
 import subprocess
 import time
 from collections.abc import Callable
+
+from sqlalchemy.exc import SQLAlchemyError
 
 from ..tasks.run_store import RunStore
 
@@ -28,7 +29,7 @@ def _kill(process: subprocess.Popen):
 def _is_cancelling(run_id: str, run_store: RunStore) -> bool:
     try:
         return run_store.is_cancelling(run_id)
-    except sqlite3.Error:
+    except SQLAlchemyError:
         logger.exception("Could not check if run %s was cancelled", run_id)
         return False
 

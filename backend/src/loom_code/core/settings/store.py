@@ -2,10 +2,15 @@ import json
 import logging
 from pathlib import Path
 
-from ..database.sqlite import SQLiteStore, now
+from sqlalchemy import func, select
+from sqlalchemy.dialects.sqlite import insert
+
+from ..database.orm import now
+from ..database.store import Store
 from ..database.system_data import SystemDataStore
 from ..security.encryption import DecryptionError, SecretCipher, load_or_create_key
 from .models import GitHubConfig, LLMConfig, SandboxConfig, UserConfig
+from .tables import UserConfigRow
 
 logger = logging.getLogger(__name__)
 
@@ -17,16 +22,8 @@ class NotConfiguredError(Exception):
     pass
 
 
-class UserConfigStore(SQLiteStore):
+class UserConfigStore(Store):
     """Stores the user's settings as JSON in a single row, with secrets encrypted."""
-
-    schema = """
-    CREATE TABLE IF NOT EXISTS user_config (
-        id INTEGER PRIMARY KEY CHECK (id = 1),
-        config TEXT NOT NULL CHECK (json_valid(config)),
-        updated_at TEXT NOT NULL
-    )
-    """
 
     def __init__(self, path: Path, cipher: SecretCipher):
         super().__init__(path)
@@ -34,9 +31,8 @@ class UserConfigStore(SQLiteStore):
 
     def get(self) -> UserConfig:
         """Leaves out sections whose secret can't be decrypted, so they can be re-entered."""
-        with self._connect() as conn:
-            row = conn.execute("SELECT config FROM user_config").fetchone()
-        config = json.loads(row["config"]) if row else {}
+        with self._session() as session:
+            config = session.scalar(select(UserConfigRow.config)) or {}
         for section, fields in SECRET_FIELDS.items():
             if section not in config:
                 continue
@@ -82,17 +78,23 @@ class UserConfigStore(SQLiteStore):
             if values[field] is not None:
                 values[field] = self._cipher.encrypt(values[field].get_secret_value())
         # One statement, so saving one section can't overwrite a change to another
-        with self._connect() as conn:
-            conn.execute(
-                "INSERT INTO user_config (id, config, updated_at)"
-                " VALUES (1, json_set('{}', :path, json(:section)), :now)"
-                " ON CONFLICT (id) DO UPDATE SET"
-                " config = json_set(config, :path, json(:section)), updated_at = :now",
-                {
-                    "path": f"$.{section}",
-                    "section": json.dumps(values),
-                    "now": now(),
-                },
+        path, section_json, time = f"$.{section}", json.dumps(values), now()
+        with self._session() as session:
+            statement = insert(UserConfigRow).values(
+                id=1,
+                config=func.json_set("{}", path, func.json(section_json)),
+                updated_at=time,
+            )
+            session.execute(
+                statement.on_conflict_do_update(
+                    index_elements=[UserConfigRow.id],
+                    set_={
+                        "config": func.json_set(
+                            UserConfigRow.config, path, func.json(section_json)
+                        ),
+                        "updated_at": time,
+                    },
+                )
             )
 
 

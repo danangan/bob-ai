@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.15"
 dependencies = [
+    "alembic>=1.20.1",
     "beautifulsoup4>=4.15.0",
     "cronsim>=2.6",
     "cryptography>=50.0.2",
@@ -20,11 +21,12 @@ dependencies = [
     "pydantic-settings>=2.16.3",
     "pyjwt[crypto]>=2.15.1",
     "requests>=2.34.2",
+    "sqlalchemy>=2.1.9",
 ]
 
 [project.scripts]
-api = "loom_code.main:api"
-worker = "loom_code.main:worker"
+api = "loom_code.api:api"
+worker = "loom_code.worker:worker"
 cleanup-sandboxes = "loom_code.core.sandbox.cleanup:main"
 
 [tool.pytest.ini_options]

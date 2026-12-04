@@ -69,7 +69,7 @@ def install_points(role: str, test_dir: Path):
     """Records each point, and kills this process at the chosen one."""
     from loom_code.core.worker import run_process
     from loom_code.core.sandbox import lima
-    from loom_code.core.database.sqlite import SQLiteStore
+    from loom_code.core.database.store import Store
 
     crash_at = int(os.environ["CRASH_AT"]) if os.environ["CRASH_ROLE"] == role else 0
     labels: list[str] = []
@@ -96,15 +96,18 @@ def install_points(role: str, test_dir: Path):
             frame = frame.f_back
         raise RuntimeError("Unknown DB commit")
 
-    connect = SQLiteStore._connect
+    def record_commits(open_session):
+        @contextmanager
+        def open_and_record(self):
+            with open_session(self) as session:
+                yield session
+                # What the commit would write
+                session.flush()
+                changes = session.connection().connection.driver_connection.total_changes
+            if changes:
+                point(f"after {store_method()}")
 
-    @contextmanager
-    def connect_and_record(self):
-        with connect(self) as conn:
-            yield conn
-            changes = conn.total_changes
-        if changes:
-            point(f"after {store_method()}")
+        return open_and_record
 
     run_limactl = lima.limactl
 
@@ -122,7 +125,8 @@ def install_points(role: str, test_dir: Path):
         point("after Popen")
         return process
 
-    SQLiteStore._connect = connect_and_record
+    Store._session = record_commits(Store._session)
+    Store._transaction = record_commits(Store._transaction)
     lima.limactl = limactl_and_record
     run_process.subprocess = SimpleNamespace(
         Popen=popen_and_record,
@@ -184,8 +188,7 @@ def child(role: str, *args: str):
     from loom_code.core.chats import replies
     from loom_code.core.worker import run_process, worker
 
-    # Not `from loom_code import main`, which is a function
-    app = importlib.import_module("loom_code.main")
+    app = importlib.import_module("loom_code.worker")
     check_source(app.__file__)
     worker.SCAN_SECONDS = 0.2
     worker.STOP_CHECK_SECONDS = 0.05

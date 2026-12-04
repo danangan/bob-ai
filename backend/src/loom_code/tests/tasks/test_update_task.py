@@ -1,6 +1,6 @@
 import pytest
 
-from loom_code.core.database.sqlite import to_text
+from loom_code.core.database.orm import to_text
 from loom_code.core.tasks.models import RunStatus, TaskRequest, TaskStatus
 from loom_code.core.tasks.run_store import RunStore
 from loom_code.core.tasks.schedule import next_run

@@ -25,7 +25,7 @@ Preconditions:
 
 Steps:
 
-- **Check the upgrade and backup.** Run `v db "PRAGMA user_version"`, `v db "PRAGMA user_version" backup`, `v db "SELECT id FROM tasks ORDER BY id" backup` and `v db "SELECT COUNT(*) AS without_title FROM tasks WHERE title IS NULL"`. The database has the `VERSION` in `core/tasks/database.py`, and the backup has the old version. Both have all five tasks, none with a title.
+- **Check the upgrade and backup.** Run `v db "PRAGMA user_version"`, `v db "PRAGMA user_version" backup`, `v db "SELECT id FROM tasks ORDER BY id" backup` and `v db "SELECT COUNT(*) AS without_title FROM tasks WHERE title IS NULL"`. The database has `ALEMBIC_USER_VERSION` from `core/database/schema.py`, and the backup has the old version. Both have all five tasks, none with a title.
 - **See old results.** Open the finished task from the history. Run `v click link "Tasks"`, `v open "Old finished job"`, `v wait "Second attempt worked"`, `v wait "First attempt broke"` and `v capture upgrade/history`. Both runs are listed, newest first, with the result and the error already shown.
 - **See old logs.** Check which run has the log. Run `v db "SELECT run_id, json_extract(log, '$.content') AS content FROM logs WHERE run_id IN ('old-run-1', 'old-run-2') ORDER BY run_id"` and `v api GET /runs/old-run-2/logs`. Each run still has its own log.
 - **See a task that never ran.** Open it. Run `v click link "Tasks"`, `v open "Old unstarted job"`, `v wait "Cancelled"`, `v wait "No runs match"` and `v capture upgrade/never-ran`. It's still cancelled, with no runs.

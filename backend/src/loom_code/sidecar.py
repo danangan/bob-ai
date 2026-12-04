@@ -67,14 +67,18 @@ def main():
             sys.exit("usage: sidecar api|worker [--service <log file>] | run <id>")
 
     # Slow to import, so the app may already have closed
-    from loom_code.main import api, run, worker
-
     match sys.argv[1]:
         case "api":
+            from loom_code.api import api
+
             api()
         case "worker":
+            from loom_code.worker import worker
+
             worker()
         case "run":
+            from loom_code.worker import run
+
             run(sys.argv[2])
 
 

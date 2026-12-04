@@ -1,6 +1,5 @@
 import os
 import signal
-import sqlite3
 import subprocess
 import sys
 import time
@@ -8,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Thread
 
 import pytest
+from sqlalchemy.exc import OperationalError
 
 from loom_code.core.tasks.models import RunStatus, TaskRequest, TaskStatus
 from loom_code.core.tasks.run_store import RunStore
@@ -19,6 +19,7 @@ REQUEST = TaskRequest(instruction="Fix the bug", repo="owner/repo", model="model
 # Starts a command like the agent does, then waits for it
 RUN_COMMAND = """
 import pathlib, subprocess, sys
+from sqlalchemy.exc import OperationalError
 child = subprocess.Popen(["bash", "-lc", "sleep 300 & sleep 300; true"])
 pathlib.Path(sys.argv[1]).write_text(str(child.pid))
 child.wait()
@@ -178,7 +179,7 @@ def test_crashed_run_fails_even_if_its_sandbox_cannot_be_deleted(runs, run):
 
 def test_database_errors_do_not_stop_a_run(runs, run, monkeypatch, tmp_path):
     def fail(run_id):
-        raise sqlite3.OperationalError("database is locked")
+        raise OperationalError(None, None, Exception("database is locked"))
 
     monkeypatch.setattr(runs, "is_cancelling", fail)
     done = tmp_path / "done"

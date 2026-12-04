@@ -1,14 +1,17 @@
 import json
 import re
-import sqlite3
 import uuid
 from dataclasses import dataclass
 
-from ..database.sqlite import now, to_text
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+from ..database.orm import now, rowid, to_text
+from ..database.store import Store
 from ..security.redaction import redact_log
-from .database import STATUS, TaskDatabase
 from .models import RunStatus
 from .schedule import next_run
+from .tables import Log, Run, Task
 
 UNFINISHED = (RunStatus.RUNNING, RunStatus.CANCELLING)
 
@@ -27,78 +30,61 @@ class RunInput:
     timeout_minutes: int
 
 
-def _next_run_at(task: sqlite3.Row) -> str | None:
-    if task["schedule"] is None:
-        return None
-    return to_text(next_run(task["schedule"], task["timezone"]))
+def _run_input(run_id: str, task: Task) -> RunInput:
+    return RunInput(
+        id=run_id,
+        task_id=task.id,
+        instruction=task.instruction,
+        repo=task.repo,
+        repos=task.repos,
+        model=task.model,
+        system_prompt=task.system_prompt,
+        timeout_minutes=task.timeout_minutes,
+    )
 
 
-class RunStore(TaskDatabase):
+class RunStore(Store):
     """Starts and ends runs, and stores their logs."""
 
     def start_next_run(self) -> RunInput | None:
         """Starts a run of the task that's been due the longest, or of the oldest
         pending one if no scheduled task is due or pending."""
         # Locks the DB first, so the task can't be deleted or started twice in between
-        with self._transaction() as conn:
-            task = conn.execute(
-                "SELECT * FROM tasks WHERE queued"
-                f" OR (next_run_at <= ? AND {STATUS} NOT IN (?, ?))"
-                " ORDER BY schedule IS NULL, next_run_at, created_at LIMIT 1",
-                (now(), *UNFINISHED),
-            ).fetchone()
+        with self._transaction() as session:
+            task = session.scalars(
+                select(Task)
+                .where(
+                    Task.queued
+                    | ((Task.next_run_at <= now()) & Task.status.not_in(UNFINISHED))
+                )
+                .order_by(Task.schedule.is_(None), Task.next_run_at, Task.created_at)
+                .limit(1)
+            ).first()
             if task is None:
                 return None
             run_id = str(uuid.uuid4())
-            conn.execute(
-                "INSERT INTO runs (id, task_id, status, started_at)"
-                " VALUES (?, ?, ?, ?)",
-                (run_id, task["id"], RunStatus.RUNNING, now()),
+            session.add(
+                Run(
+                    id=run_id,
+                    task_id=task.id,
+                    status=RunStatus.RUNNING,
+                    started_at=now(),
+                )
             )
-            conn.execute("UPDATE tasks SET queued = 0 WHERE id = ?", (task["id"],))
-            self._set_next_run(conn, task["id"])
-        return RunInput(
-            id=run_id,
-            task_id=task["id"],
-            instruction=task["instruction"],
-            repo=task["repo"],
-            repos=json.loads(task["repos"]),
-            model=task["model"],
-            system_prompt=task["system_prompt"],
-            timeout_minutes=task["timeout_minutes"],
-        )
+            task.queued = False
+            _set_next_run(task)
+        return _run_input(run_id, task)
 
-    def get_task_model(self, task_id: str) -> str:
-        with self._connect() as conn:
-            row = conn.execute(
-                "SELECT model FROM tasks WHERE id = ?", (task_id,)
-            ).fetchone()
-        return row["model"]
-
-    def _set_next_run(self, conn: sqlite3.Connection, task_id: str):
-        """Called when a run starts and ends. Both set it to a future time, so missed
-        ones run once, and ones due during a run of the same task are skipped."""
-        task = conn.execute(
-            "SELECT schedule, timezone FROM tasks WHERE id = ?", (task_id,)
-        ).fetchone()
-        conn.execute(
-            "UPDATE tasks SET next_run_at = ?, updated_at = ? WHERE id = ?",
-            (_next_run_at(task), now(), task_id),
-        )
+    def get_task_model(self, task_id: str) -> str | None:
+        with self._session() as session:
+            return session.scalars(select(Task.model).where(Task.id == task_id)).one()
 
     def get_run_input(self, run_id: str) -> RunInput | None:
-        with self._connect() as conn:
-            row = conn.execute(
-                "SELECT runs.id, task_id, instruction, repo, repos, model,"
-                " system_prompt, timeout_minutes"
-                " FROM runs JOIN tasks ON tasks.id = task_id WHERE runs.id = ?",
-                (run_id,),
-            ).fetchone()
-        if row is None:
-            return None
-        data = dict(row)
-        data["repos"] = json.loads(data["repos"])
-        return RunInput(**data)
+        with self._session() as session:
+            task = session.scalars(
+                select(Task).join(Run, Run.task_id == Task.id).where(Run.id == run_id)
+            ).first()
+        return _run_input(run_id, task) if task else None
 
     def list_runs(
         self,
@@ -109,15 +95,14 @@ class RunStore(TaskDatabase):
         order: str = "desc",
     ) -> dict:
         """Returns a page of runs and the total. Filter by status; sort by start date."""
-        direction = "ASC" if order == "asc" else "DESC"
-        page = self._get_page(
-            "id, status, result, started_at, finished_at",
-            "runs WHERE task_id = ? AND (? IS NULL OR status = ?)",
-            f"started_at {direction}, rowid {direction}",
-            limit,
-            offset,
-            (task_id, status, status),
-        )
+        query = select(
+            Run.id, Run.status, Run.result, Run.started_at, Run.finished_at
+        ).where(Run.task_id == task_id)
+        if status is not None:
+            query = query.where(Run.status == status)
+        columns = (Run.started_at, rowid(Run))
+        sort = [c.asc() if order == "asc" else c.desc() for c in columns]
+        page = self._get_page(query, sort, limit, offset)
         for run in page["items"]:
             run["pr_url"] = _find_pr_url(run["result"])
             run["results"] = _find_results(run["result"])
@@ -125,78 +110,88 @@ class RunStore(TaskDatabase):
 
     def finish_run(self, run_id: str, status: RunStatus, result: str):
         """Does nothing if the run has already ended."""
-        with self._transaction() as conn:
-            self._end(conn, run_id, status, result)
-
-    def _end(
-        self,
-        conn: sqlite3.Connection,
-        run_id: str,
-        status: RunStatus,
-        result: str | None,
-    ):
-        run = conn.execute(
-            "UPDATE runs SET status = ?, result = ?, finished_at = ?"
-            " WHERE id = ? AND status IN (?, ?) RETURNING task_id",
-            (status, result, now(), run_id, *UNFINISHED),
-        ).fetchone()
-        if run is None:
-            return
-        if status == RunStatus.FAILED:
-            self._add_log(conn, run_id, {"type": "error", "content": result})
-        elif status == RunStatus.CANCELLED:
-            log = {"type": "cancelled", "content": "Cancelled by the user"}
-            self._add_log(conn, run_id, log)
-        self._set_next_run(conn, run["task_id"])
+        with self._transaction() as session:
+            _end(session, run_id, status, result)
 
     def list_unfinished_runs(self) -> list[str]:
         """Returns their IDs."""
-        with self._connect() as conn:
-            rows = conn.execute(
-                "SELECT id FROM runs WHERE status IN (?, ?) ORDER BY rowid", UNFINISHED
-            ).fetchall()
-        return [row["id"] for row in rows]
+        with self._session() as session:
+            return list(
+                session.scalars(
+                    select(Run.id)
+                    .where(Run.status.in_(UNFINISHED))
+                    .order_by(rowid(Run))
+                )
+            )
 
     def end_interrupted_runs(self, reason: str):
         """Marks running runs as failed and cancelling ones as cancelled. Only for the
         worker, which does one run at a time. Delete their sandboxes first."""
-        with self._transaction() as conn:
-            runs = conn.execute(
-                "SELECT id, status FROM runs WHERE status IN (?, ?)", UNFINISHED
-            ).fetchall()
-            for run in runs:
-                if run["status"] == RunStatus.CANCELLING:
-                    self._end(conn, run["id"], RunStatus.CANCELLED, None)
+        with self._transaction() as session:
+            runs = session.execute(
+                select(Run.id, Run.status).where(Run.status.in_(UNFINISHED))
+            ).all()
+            for run_id, status in runs:
+                if status == RunStatus.CANCELLING:
+                    _end(session, run_id, RunStatus.CANCELLED, None)
                 else:
-                    self._end(conn, run["id"], RunStatus.FAILED, reason)
+                    _end(session, run_id, RunStatus.FAILED, reason)
 
     def is_cancelling(self, run_id: str) -> bool:
-        with self._connect() as conn:
-            row = conn.execute(
-                "SELECT 1 FROM runs WHERE id = ? AND status = ?",
-                (run_id, RunStatus.CANCELLING),
-            ).fetchone()
-        return row is not None
+        with self._session() as session:
+            found = session.scalar(
+                select(Run.id).where(
+                    Run.id == run_id, Run.status == RunStatus.CANCELLING
+                )
+            )
+        return found is not None
 
     def add_log(self, run_id: str, log: dict):
-        with self._connect() as conn:
-            self._add_log(conn, run_id, log)
-
-    def _add_log(self, conn: sqlite3.Connection, run_id: str, log: dict):
-        conn.execute(
-            "INSERT INTO logs (run_id, log) VALUES (?, ?)",
-            (run_id, json.dumps(redact_log(log) | {"created_at": now()})),
-        )
+        with self._session() as session:
+            _add_log(session, run_id, log)
 
     def get_logs(self, run_id: str, after: int = 0) -> list[dict]:
         """Returns the logs whose `seq` is greater than `after`, oldest first."""
-        with self._connect() as conn:
-            rows = conn.execute(
-                "SELECT rowid AS seq, log FROM logs WHERE run_id = ? AND rowid > ?"
-                " ORDER BY rowid",
-                (run_id, after),
-            ).fetchall()
-        return [json.loads(row["log"]) | {"seq": row["seq"]} for row in rows]
+        with self._session() as session:
+            logs = session.scalars(
+                select(Log).where(Log.run_id == run_id, Log.id > after).order_by(Log.id)
+            ).all()
+        return [log.log | {"seq": log.id} for log in logs]
+
+
+def _set_next_run(task: Task):
+    """Called when a run starts and ends. Both set it to a future time, so missed
+    ones run once, and ones due during a run of the same task are skipped."""
+    task.next_run_at = None
+    if task.schedule:
+        assert task.timezone, "A schedule has a timezone"
+        task.next_run_at = to_text(next_run(task.schedule, task.timezone))
+    task.updated_at = now()
+
+
+def _end(session: Session, run_id: str, status: RunStatus, result: str | None):
+    task_id = session.scalar(
+        update(Run)
+        .where(Run.id == run_id, Run.status.in_(UNFINISHED))
+        .values(status=status, result=result, finished_at=now())
+        .returning(Run.task_id),
+        execution_options={"synchronize_session": False},
+    )
+    if task_id is None:
+        return
+    if status == RunStatus.FAILED:
+        _add_log(session, run_id, {"type": "error", "content": result})
+    elif status == RunStatus.CANCELLED:
+        _add_log(
+            session, run_id, {"type": "cancelled", "content": "Cancelled by the user"}
+        )
+    task = session.get(Task, task_id)
+    assert task
+    _set_next_run(task)
+
+
+def _add_log(session: Session, run_id: str, log: dict):
+    session.add(Log(run_id=run_id, log=redact_log(log) | {"created_at": now()}))
 
 
 _PR_URL = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+")

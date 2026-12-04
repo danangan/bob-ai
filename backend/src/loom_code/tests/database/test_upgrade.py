@@ -3,13 +3,23 @@ import sqlite3
 import stat
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 
 import pytest
+from alembic.autogenerate import produce_migrations
+from alembic.runtime.migration import MigrationContext
 
-from loom_code.core.database.upgrade import needs_upgrade, upgrade
+from loom_code.core.database import legacy_upgrade
+from loom_code.core.database.autogenerate import (
+    compare_type,
+    ignore_nullable_primary_keys,
+)
+from loom_code.core.database.engine import create_sqlite_engine
+from loom_code.core.database.metadata import metadata
+from loom_code.core.database.schema import ALEMBIC_USER_VERSION, OutdatedDatabaseError
+from loom_code.core.database.upgrade import backup_path, needs_upgrade, upgrade
 from loom_code.core.integrations.store import InstanceStore
-from loom_code.core.tasks.database import VERSION, OutdatedDatabaseError
 from loom_code.core.tasks.models import TaskRequest, TaskStatus
 from loom_code.core.tasks.run_store import RunStore
 from loom_code.core.tasks.store import TaskStore
@@ -124,7 +134,7 @@ def path(tmp_path):
 
 @pytest.fixture
 def backup(path):
-    return path.with_name(f"{path.name}.before-v{VERSION}")
+    return backup_path(path)
 
 
 def execute(path, sql, *args):
@@ -228,7 +238,9 @@ def test_upgrade_keeps_everything(latest, backup):
         for i in range(len(run_statuses)):
             assert contents(runs, f"{id}-{i}") == [f"log {i}"]
     assert execute(latest, "SELECT * FROM runs ORDER BY rowid") == runs_before
-    assert execute(latest, "SELECT rowid, * FROM logs ORDER BY rowid") == logs_before
+    # Their rowid is now their id
+    logs = execute(latest, "SELECT id, run_id, log FROM logs ORDER BY id")
+    assert logs == logs_before
     assert execute(latest, "PRAGMA integrity_check") == [("ok",)]
 
     queued = []
@@ -270,7 +282,7 @@ def test_upgraded_and_new_databases_have_the_same_tables(path, tmp_path, schema)
     assert tables(path) == tables(new)
     assert indexes(path) == indexes(new)
     for db in (path, new):
-        assert execute(db, "PRAGMA user_version") == [(VERSION,)]
+        assert execute(db, "PRAGMA user_version") == [(ALEMBIC_USER_VERSION,)]
 
 
 def test_upgrade_from_version_1_keeps_everything(path, backup):
@@ -410,7 +422,7 @@ def test_failed_upgrade_from_version_2_changes_nothing(path, monkeypatch):
         conn.execute("DROP TABLE tasks")
         raise RuntimeError("Out of disk space")
 
-    monkeypatch.setattr("loom_code.core.database.upgrade._make_tasks_general", fail)
+    monkeypatch.setattr(legacy_upgrade, "_make_tasks_general", fail)
     with pytest.raises(RuntimeError):
         upgrade(path)
     assert dump(path) == before
@@ -515,10 +527,20 @@ def test_stores_do_not_change_other_versions(latest, store):
     assert dump(latest) == before
 
     upgrade(latest)
-    execute(latest, f"PRAGMA user_version = {VERSION + 1}")
+    newer = dump(latest)
+    execute(latest, f"PRAGMA user_version = {ALEMBIC_USER_VERSION + 1}")
     with pytest.raises(OutdatedDatabaseError):
         store(latest)
     assert not needs_upgrade(latest)
+
+    execute(latest, f"PRAGMA user_version = {ALEMBIC_USER_VERSION}")
+    execute(latest, "UPDATE alembic_version SET version_num = 'from_a_newer_app'")
+    newer = dump(latest)
+    with pytest.raises(OutdatedDatabaseError):
+        store(latest)
+    assert not needs_upgrade(latest)
+    upgrade(latest)
+    assert dump(latest) == newer
 
 
 def test_app_waits_for_an_older_worker_before_upgrading(latest):
@@ -531,10 +553,10 @@ def test_app_waits_for_an_older_worker_before_upgrading(latest):
     )
     start = (
         "import pathlib, sys, types\n"
-        "from loom_code.main import _upgrade_database\n"
+        "from loom_code.bootstrap import upgrade_database\n"
         "path = pathlib.Path(sys.argv[1])\n"
         "print('ready', flush=True)\n"
-        "_upgrade_database(types.SimpleNamespace(database_path=path))\n"
+        "upgrade_database(types.SimpleNamespace(database_path=path))\n"
     )
     before = dump(latest)
     lock_path = str(latest.with_suffix(".worker.lock"))
@@ -557,3 +579,54 @@ def test_app_waits_for_an_older_worker_before_upgrading(latest):
             older_worker.kill()
             assert app.wait(20) == 0
     assert not needs_upgrade(latest)
+
+
+def test_upgrade_from_the_last_version_before_alembic(path, backup):
+    create(path, VERSION_3_SCHEMA)
+    with closing(sqlite3.connect(path, isolation_level=None)) as conn:
+        legacy_upgrade.upgrade(conn)
+    execute(
+        path,
+        "INSERT INTO tasks (id, instruction, queued, created_at, updated_at)"
+        " VALUES ('a', 'Hi', 0, '1', '2')",
+    )
+    add_run(path, "run", "a", "success", "1", "result")
+    for rowid in (4, 9):
+        execute(
+            path,
+            "INSERT INTO logs (rowid, run_id, log) VALUES (?, 'run', json_object('content', ?))",
+            rowid,
+            f"log {rowid}",
+        )
+    before = dump(path)
+    assert needs_upgrade(path)
+    upgrade(path)
+
+    assert dump(backup) == before
+    assert execute(path, "PRAGMA user_version") == [(ALEMBIC_USER_VERSION,)]
+    logs = RunStore(path).get_logs("run")
+    assert [(log["seq"], log["content"]) for log in logs] == [
+        (4, "log 4"),
+        (9, "log 9"),
+    ]
+    task = TaskStore(path).get_task("a")
+    assert task and task["status"] == TaskStatus.SUCCESS
+    assert execute(path, "PRAGMA integrity_check") == [("ok",)]
+
+
+def test_tables_match_the_migrations(path):
+    TaskStore(path)
+    with create_sqlite_engine(path).connect() as conn:
+        context = MigrationContext.configure(
+            conn, opts={"compare_type": compare_type, "target_metadata": metadata}
+        )
+        script = produce_migrations(context, metadata)
+    ignore_nullable_primary_keys(context, None, [script])
+    assert script.upgrade_ops
+    assert script.upgrade_ops.is_empty()
+
+
+def test_threads_can_create_databases_at_once(tmp_path):
+    with ThreadPoolExecutor(8) as pool:
+        stores = list(pool.map(lambda i: TaskStore(tmp_path / f"{i}.db"), range(32)))
+    assert all(store.list_tasks(1)["total"] == 0 for store in stores)

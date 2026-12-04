@@ -197,7 +197,7 @@ async function down() {
 
 function backupPath() {
   const dir = path.dirname(paths.db)
-  const names = readdirSync(dir).filter((name) => name.startsWith(`${path.basename(paths.db)}.before-v`))
+  const names = readdirSync(dir).filter((name) => name.startsWith(`${path.basename(paths.db)}.before-`))
   if (names.length !== 1) throw new Error(`Expected one backup, but found ${names.length}`)
   return path.join(dir, names[0])
 }

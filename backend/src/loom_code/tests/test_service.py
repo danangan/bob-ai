@@ -18,8 +18,7 @@ def test_service_logs_to_the_file_and_ignores_closed_stdin(tmp_path):
         "    print('from the service', flush=True)\n"
         "    subprocess.run(['echo', 'from its command'])\n"
         "    time.sleep(60)\n"
-        "main = types.SimpleNamespace(api=api, run=None, worker=None)\n"
-        "sys.modules['loom_code.main'] = main\n"
+        "sys.modules['loom_code.api'] = types.SimpleNamespace(api=api)\n"
         "sys.argv = ['sidecar', 'api', '--service', sys.argv[1]]\n"
         "sidecar.main()\n"
     )
@@ -68,8 +67,7 @@ def test_service_and_its_commands_stop_if_the_launcher_is_killed(tmp_path):
         "def worker():\n"
         "    print('started', flush=True)\n"
         "    subprocess.run(['sleep', '300'])\n"
-        "main = types.SimpleNamespace(api=None, run=None, worker=worker)\n"
-        "sys.modules['loom_code.main'] = main\n"
+        "sys.modules['loom_code.worker'] = types.SimpleNamespace(worker=worker)\n"
         f"sys.argv = ['sidecar', 'worker', '--service', {str(log)!r}]\n"
         "sidecar.main()\n"
     )

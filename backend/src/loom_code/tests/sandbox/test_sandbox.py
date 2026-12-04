@@ -12,7 +12,7 @@ from loom_code.core.agent.agent import Agent
 from loom_code.core.sandbox.lima import LimaSandboxProvider
 from loom_code.core.sandbox.workspace import WorkspaceSandboxProvider
 from loom_code.core.settings.models import LLMConfig, SandboxConfig
-from loom_code.main import _create_sandbox_provider
+from loom_code.worker import _create_sandbox_provider
 
 
 @pytest.fixture

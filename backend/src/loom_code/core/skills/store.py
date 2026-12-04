@@ -1,28 +1,18 @@
-from ..database.sqlite import SQLiteStore, now
+from sqlalchemy import delete, select, update
+from sqlalchemy.dialects.sqlite import insert
+
+from ..database.orm import now
+from ..database.store import Store, rows_changed
 from .models import Skill, SkillUpdate
+from .tables import SkillRow
 
-COLUMNS = "name, description, content, source, enabled, updated_at"
 
-
-class SkillStore(SQLiteStore):
-    schema = """
-    CREATE TABLE IF NOT EXISTS skills (
-        name TEXT PRIMARY KEY,
-        description TEXT NOT NULL,
-        content TEXT NOT NULL,
-        source TEXT NOT NULL, -- The file or URL it's from
-        enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
-        updated_at TEXT NOT NULL
-    )
-    """
-
+class SkillStore(Store):
     def list_skills(self) -> list[Skill]:
         """Sorted by name."""
-        with self._connect() as conn:
-            rows = conn.execute(
-                f"SELECT {COLUMNS} FROM skills ORDER BY name"
-            ).fetchall()
-        return [Skill.model_validate(dict(row)) for row in rows]
+        with self._session() as session:
+            rows = session.scalars(select(SkillRow).order_by(SkillRow.name)).all()
+        return [Skill.model_validate(row, from_attributes=True) for row in rows]
 
     def list_enabled(self) -> list[Skill]:
         return [skill for skill in self.list_skills() if skill.enabled]
@@ -30,25 +20,36 @@ class SkillStore(SQLiteStore):
     def save(self, name: str, skill: SkillUpdate):
         """Replaces the one with the same name, if there is one, but doesn't change
         whether it's enabled."""
-        with self._connect() as conn:
-            conn.execute(
-                "INSERT INTO skills (name, description, content, source, updated_at)"
-                " VALUES (?, ?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET"
-                " description = excluded.description, content = excluded.content,"
-                " source = excluded.source, updated_at = excluded.updated_at",
-                (name, skill.description, skill.content, skill.source, now()),
+        statement = insert(SkillRow).values(
+            name=name,
+            description=skill.description,
+            content=skill.content,
+            source=skill.source,
+            updated_at=now(),
+        )
+        with self._session() as session:
+            session.execute(
+                statement.on_conflict_do_update(
+                    index_elements=[SkillRow.name],
+                    set_={
+                        "description": statement.excluded.description,
+                        "content": statement.excluded.content,
+                        "source": statement.excluded.source,
+                        "updated_at": statement.excluded.updated_at,
+                    },
+                )
             )
 
     def set_enabled(self, name: str, enabled: bool) -> bool:
         """Returns False if it doesn't exist."""
-        with self._connect() as conn:
-            cur = conn.execute(
-                "UPDATE skills SET enabled = ? WHERE name = ?", (enabled, name)
+        with self._session() as session:
+            statement = (
+                update(SkillRow).where(SkillRow.name == name).values(enabled=enabled)
             )
-        return cur.rowcount > 0
+            return rows_changed(session, statement) > 0
 
     def delete(self, name: str) -> bool:
         """Returns False if it doesn't exist."""
-        with self._connect() as conn:
-            cur = conn.execute("DELETE FROM skills WHERE name = ?", (name,))
-        return cur.rowcount > 0
+        with self._session() as session:
+            statement = delete(SkillRow).where(SkillRow.name == name)
+            return rows_changed(session, statement) > 0

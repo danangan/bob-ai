@@ -1,11 +1,11 @@
 import os
 import signal
-import sqlite3
 import subprocess
 import sys
 import time
 
 import pytest
+from sqlalchemy.exc import OperationalError
 
 from loom_code.core.chats.models import ChatRequest, ReplyStatus
 from loom_code.core.tasks.models import TaskRequest, TaskStatus
@@ -78,7 +78,7 @@ def test_run_stores_the_error(tasks, runs):
 
 def test_failing_to_save_a_log_does_not_fail_the_run(tasks, runs, monkeypatch):
     def fail(*args):
-        raise sqlite3.OperationalError("database is locked")
+        raise OperationalError(None, None, Exception("database is locked"))
 
     monkeypatch.setattr(runs, "add_log", fail)
     task_id = tasks.create_task(REQUEST)

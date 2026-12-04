@@ -35,7 +35,7 @@ flowchart TB
 | Worker | [core/worker](../backend/src/loom_code/core/worker) | Single-writer loop. Starts due or pending task runs, serves chat replies on a separate thread, cleans up interrupted sandboxes. |
 | Run process | [core/worker/run_process.py](../backend/src/loom_code/core/worker/run_process.py) | One subprocess per task run, in its own process group, so cancellation and timeouts can kill the whole tree. |
 | Agent | [core/agent](../backend/src/loom_code/core/agent) | LangChain `create_agent` loop with tools, prompts, middleware, model selection, and the sandbox lifecycle. |
-| Database | [core/database](../backend/src/loom_code/core/database) | SQLite store base, schema versioning, upgrades, app-generated data (encryption salt). |
+| Database | [core/database](../backend/src/loom_code/core/database) | SQLAlchemy store base and engine, Alembic migrations, upgrades from before Alembic, app-generated data (encryption salt). |
 | Sandbox | [core/sandbox](../backend/src/loom_code/core/sandbox) | Chooses and implements command isolation: Lima VM or a bare workspace folder. |
 | Git/GitHub | [core/git](../backend/src/loom_code/core/git) | GitHub App or PAT authentication, REST calls, git credential injection, and a push guard. |
 | Settings | [core/settings](../backend/src/loom_code/core/settings) | Single-row user config: LLM, GitHub, sandbox. Secrets encrypted at rest. |
@@ -43,7 +43,7 @@ flowchart TB
 | Skills | [core/skills](../backend/src/loom_code/core/skills) | Saved instruction files, extracted from text or a GitHub source, shown to the agent on demand. |
 | Variables | [core/variables](../backend/src/loom_code/core/variables) | Named secrets (encrypted) and plain variables available to integrations. |
 | Security | [core/security](../backend/src/loom_code/core/security) | Fernet encryption, secret redaction, private file permissions. |
-| Entry points | [main.py](../backend/src/loom_code/main.py), [sidecar.py](../backend/src/loom_code/sidecar.py) | `api`, `worker`, and `run <id>` commands. The sidecar wraps them for the desktop app. |
+| Entry points | [api.py](../backend/src/loom_code/api.py), [worker.py](../backend/src/loom_code/worker.py), [sidecar.py](../backend/src/loom_code/sidecar.py) | `api`, `worker`, and `run <id>` commands. The sidecar wraps them for the desktop app. |
 
 ### Process and concurrency model
 
@@ -71,10 +71,11 @@ All routes except `/healthz` require `Authorization: Bearer <token>` from `~/.lo
 
 ## Database models
 
-One SQLite database at `~/.loom-code/data/loom-code.db`. Every store subclasses [`SQLiteStore`](../backend/src/loom_code/core/database/sqlite.py):
+One SQLite database at `~/.loom-code/data/loom-code.db`, accessed with the [SQLAlchemy ORM](https://docs.sqlalchemy.org/en/20/orm/). Each domain defines its tables in a `tables.py`. Every store subclasses [`Store`](../backend/src/loom_code/core/database/store.py):
 
-- A new connection per call, so API threads don't share one.
-- `BEGIN IMMEDIATE` for transactions that read before writing.
+- A new connection per session (`NullPool`), so API threads don't share one ([engine.py](../backend/src/loom_code/core/database/engine.py)).
+- `_session()` begins with `BEGIN`. `_transaction()` begins with `BEGIN IMMEDIATE`, for anything that reads before it writes: a deferred transaction that has read fails at once, instead of waiting, if the other process is writing.
+- Check-then-write operations that must be atomic, like `claim_reply` and `delete_task`, are single `UPDATE`/`DELETE` statements run through `rows_changed`.
 - 30-second busy timeout for the other process.
 - Timestamps stored as fixed-width UTC text so they sort correctly.
 - The database file is `chmod 600` because `user_config` holds encrypted secrets.
@@ -90,7 +91,7 @@ Standalone tables: `user_config`, `variables`, `integration_instances`, `skills`
 
 ### tasks
 
-[core/tasks/database.py](../backend/src/loom_code/core/tasks/database.py)
+[core/tasks/tables.py](../backend/src/loom_code/core/tasks/tables.py)
 
 | Column | Notes |
 | --- | --- |
@@ -113,11 +114,11 @@ One row per attempt. `status` is `running`, `success`, `failed`, `cancelling`, o
 
 ### logs
 
-One row per log entry, `{run_id, log JSON}`. The SQLite `rowid` is the sequence number the UI uses for incremental polling. Logs are redacted before insert.
+One row per log entry, `{id, run_id, log JSON}`. `id` is the `INTEGER PRIMARY KEY` (the SQLite `rowid`) and the sequence number the UI uses for incremental polling. Logs are redacted before insert.
 
 ### chats and chat_messages
 
-[core/chats/store.py](../backend/src/loom_code/core/chats/store.py)
+[core/chats/tables.py](../backend/src/loom_code/core/chats/tables.py)
 
 - `chats` holds the repo set, base branch, model, and a JSON `history` (the summarized message list).
 - `chat_messages` holds every message with `role`, `content`, `status`, a JSON `steps` list of tool calls, and `in_history`.
@@ -148,9 +149,11 @@ Key-value store for app-generated data. Currently the encryption salt.
 
 ### Versioning and upgrades
 
-- `VERSION` lives in [tasks/database.py](../backend/src/loom_code/core/tasks/database.py) and is stored in `PRAGMA user_version`. Current version: 8.
-- Opening a database with a different version raises `OutdatedDatabaseError`.
-- [upgrade.py](../backend/src/loom_code/core/database/upgrade.py) upgrades in one transaction, after backing up the file to `loom-code.db.before-v<N>`. Each version's SQL is frozen in that file so it doesn't drift with the current schema.
+- [Alembic](https://alembic.sqlalchemy.org/) migrations live in [database/migrations/versions](../backend/src/loom_code/core/database/migrations/versions). `0001_baseline` is the schema of version 8, the last before Alembic.
+- `PRAGMA user_version` is 9 once Alembic manages the database, so apps from before Alembic refuse it. Versions 0–8 are first upgraded by [legacy_upgrade.py](../backend/src/loom_code/core/database/legacy_upgrade.py), whose SQL is frozen.
+- A store opening a new database migrates it to the latest revision. Opening one at any other revision raises `OutdatedDatabaseError` ([schema.py](../backend/src/loom_code/core/database/schema.py)).
+- [upgrade.py](../backend/src/loom_code/core/database/upgrade.py) upgrades in one transaction, after backing up the file to `loom-code.db.before-<revision>`.
+- To change a table, edit its `tables.py`, then generate a migration from `backend/` against a scratch database ([alembic.ini](../backend/alembic.ini)): `uv run alembic upgrade head && uv run alembic revision --autogenerate --rev-id 0003_<name> -m "<what changes>"`. Review it, since SQLite changes often need batch mode. `test_tables_match_the_migrations` fails until the migration matches the tables.
 - Upgrades take the worker lock, because an older worker or run would still be reading the old tables. A failed upgrade rolls back and leaves the database unchanged.
 
 ## Sandbox design and implementation
@@ -173,7 +176,7 @@ The id is the run's id for tasks and the chat's id for replies, because each run
 
 ### Selection
 
-[main.py](../backend/src/loom_code/main.py) `_create_sandbox_provider` picks:
+[worker.py](../backend/src/loom_code/worker.py) `_create_sandbox_provider` picks:
 
 1. `sandbox.enabled == false` → `WorkspaceSandboxProvider` (no isolation).
 2. Otherwise → `LimaSandboxProvider`.

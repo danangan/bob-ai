@@ -4,16 +4,20 @@ import argparse
 import json
 import re
 import shutil
-import sqlite3
 import subprocess
 import sys
 import time
-from contextlib import closing
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from sqlalchemy import select, union
+from sqlalchemy.exc import SQLAlchemyError
+
+from ..chats.tables import Chat
 from ..config import Config
+from ..database.engine import create_sqlite_engine
 from ..tasks.run_store import UNFINISHED
+from ..tasks.tables import Run
 from .lima import VM_ID_LENGTH, VM_PREFIX, WORKSPACE_DIR
 
 # Run and chat ids are UUIDs: the app's have dashes, the evals' don't
@@ -85,13 +89,10 @@ def find_sandboxes(workspace_root: Path) -> dict[str, Sandbox]:
 def find_keys_in_use(database_path: Path) -> set[str]:
     """Chats use their folder again, and unfinished runs don't always have a VM."""
     # Not the stores, which would create a missing database
-    uri = f"{database_path.resolve().as_uri()}?mode=ro"
-    with closing(sqlite3.connect(uri, uri=True)) as conn:
-        rows = conn.execute(
-            "SELECT id FROM chats UNION SELECT id FROM runs WHERE status IN (?, ?)",
-            UNFINISHED,
-        ).fetchall()
-    return {id[:VM_ID_LENGTH] for (id,) in rows}
+    query = union(select(Chat.id), select(Run.id).where(Run.status.in_(UNFINISHED)))
+    with create_sqlite_engine(database_path, read_only=True).connect() as conn:
+        ids = conn.scalars(query).all()
+    return {id[:VM_ID_LENGTH] for id in ids}
 
 
 def disk_usage(path: Path) -> int:
@@ -123,7 +124,7 @@ def main():
     try:
         # After finding the sandboxes, so it includes every chat and run they're for
         in_use = find_keys_in_use(database_path)
-    except sqlite3.Error as e:
+    except SQLAlchemyError as e:
         sys.exit(f"Nothing was deleted, because {database_path} can't be read: {e}")
     cutoff = time.time() - args.hours * 3600
     stale = {
