@@ -6,7 +6,7 @@ Read this before driving the app, then follow the matching feature file.
 
 - Define `v` as shown in [SKILL.md](../SKILL.md#launch), with your own run name.
 - Use a new run for each feature file: `v up` (or the command in its preconditions), then `v doctor` with every check `ok`.
-- Unless the file says otherwise, the run has no chats or tasks. It has the stub LLM server's settings but no GitHub App, and its sandbox setting is on.
+- Unless the file says otherwise, the run has no chats or tasks. It has the stub LLM server's settings but no GitHub settings, and its sandbox setting is on.
 - Never drive a run you didn't start.
 
 ## Driving conventions
@@ -40,6 +40,6 @@ Only describe user paths, stable handles, required state, commands and proof, no
 - [Search the history](./search-history.md): searching and filtering chats and tasks, and task titles.
 - [Bulk delete](./bulk-delete.md): selecting and deleting several chats or tasks, and keeping ones that are running.
 - [Skills](./skills.md): finding skills in files, reviewing, saving and replacing them, and using them. **GitHub can't be reached.**
-- [Menu](./menu.md): new chats and tasks, the history and settings submenus, skills, and the recent lists.
+- [Menu](./menu.md): new chats and tasks, the settings submenu, skills, and the recent lists.
 - [Theme](./theme.md): system, light and dark themes, code blocks and small windows.
-- [Settings](./settings.md): LLM server, saved secrets and the sandbox warning. Saving GitHub settings isn't covered.
+- [Settings](./settings.md): LLM server, saved secrets, a GitHub token and the sandbox warning. A GitHub App isn't covered.
